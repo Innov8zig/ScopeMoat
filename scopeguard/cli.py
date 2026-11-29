@@ -40,23 +40,34 @@ def load_baseline(path):
 
 
 def load_fixture(path):
-    with open(path, encoding="utf-8") as f:
-        spec = json.load(f)
+    spec = load_json(path)
     overrides = {(a, b): seg for a, b, seg in spec.get("overrides", [])}
     conn = relate.connect(":memory:")
     environment.load(conn, overrides)
     return conn, spec
 
 
-def load_change(path):
+def _no_duplicate_members(pairs):
+    keys = [k for k, _ in pairs]
+    dup = sorted({k for k in keys if keys.count(k) > 1})
+    if dup:
+        raise ValueError(f"duplicate JSON member(s) {', '.join(dup)}; JSON would silently keep only the last")
+    return dict(pairs)
+
+
+def load_json(path):
+    """Load JSON, refusing duplicate object members anywhere in the document."""
     with open(path, encoding="utf-8") as f:
-        spec = json.load(f)
+        return json.load(f, object_pairs_hook=_no_duplicate_members)
+
+
+def load_change(path):
+    spec = load_json(path)
     if not isinstance(spec.get("ops"), list) or not spec["ops"]:
         raise ValueError(f"{path}: change has no ops")
     replaces = None
     if spec.get("replaces"):
-        with open(os.path.join(os.path.dirname(path), spec["replaces"]), encoding="utf-8") as f:
-            replaces = json.load(f)["ops"]
+        replaces = load_json(os.path.join(os.path.dirname(path), spec["replaces"]))["ops"]
     return spec, replaces
 
 

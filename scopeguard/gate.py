@@ -83,23 +83,6 @@ def _review(out, summary, problems):
     return EXIT[engine.REVIEW]
 
 
-def _validate_head_store(root):
-    """Open HEAD's store read-only and validate it; raises on any problem."""
-    tmp = tempfile.mkdtemp(prefix="scopeguard-gate-")
-    path = os.path.join(tmp, "baseline.rl")
-    try:
-        with open(path, "wb") as f:
-            f.write(_git(["show", f"HEAD:{STORE}"], root, binary=True))
-        conn, _ = store.open_baseline(path)
-        conn.close()
-    finally:
-        try:
-            os.remove(path)
-            os.rmdir(tmp)
-        except OSError:
-            pass
-
-
 def run(cwd=".", out=print):
     root = _git(["rev-parse", "--show-toplevel"], cwd).strip()
     staged = set(filter(None, _git(["diff", "--cached", "--name-only", "--no-renames", "-z"], root).split("\0")))
@@ -107,19 +90,19 @@ def run(cwd=".", out=print):
     if STORE in staged:
         return _review(out, f"this commit changes {STORE}",
                        ["a change to the baseline itself needs human review; commit it on its own"])
-    if COMPOSE not in staged:
-        if _exists("HEAD", root) and _exists(f"HEAD:{STORE}", root):
-            _validate_head_store(root)  # an invalid baseline blocks every commit, not only compose changes
-        out(f"VERDICT:  PASS: no staged change to {COMPOSE}")
-        out(engine.COVERAGE)
-        return 0
+    # Every commit is judged against a validated baseline: the store and compose.yaml at HEAD.
+    # There is no fast path: a commit that touches neither file still validates both.
     if not _exists("HEAD", root):
-        raise GitError("no commit yet: the baseline store must be committed before changes are gated")
+        raise GitError("no commit yet: commit the baseline store before installing the gate")
     if not _exists(f"HEAD:{STORE}", root):
-        raise GitError(f"{STORE} is not committed at HEAD")
+        raise GitError(f"{STORE} is not committed at HEAD; there is no baseline to judge against")
 
-    head_text = _git(["show", f"HEAD:{COMPOSE}"], root) if _exists(f"HEAD:{COMPOSE}", root) else ""
-    staged_text = _git(["show", f":{COMPOSE}"], root) if _exists(f":{COMPOSE}", root) else ""
+    head_text = _git(["show", f"HEAD:{COMPOSE}"], root) if _exists(f"HEAD:{COMPOSE}", root) else None
+    if COMPOSE in staged:
+        staged_text = _git(["show", f":{COMPOSE}"], root) if _exists(f":{COMPOSE}", root) else None
+    else:
+        out(f"Staged:   no change to {COMPOSE}; validating the baseline at HEAD")
+        staged_text = head_text
     try:
         head_links, staged_links = compose.links(head_text), compose.links(staged_text)
         names = compose.services(head_text) | compose.services(staged_text)

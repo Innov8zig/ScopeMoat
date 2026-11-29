@@ -96,10 +96,11 @@ def validate_graph(conn):
     if len(set(names)) != len(names):
         problems.append("System names are not unique")
     for row in conn.execute(
-        "MATCH (s:System) WHERE NOT coalesce(s.zone IS :: STRING NOT NULL AND s.zone <> '', false) "
-        "RETURN s.name AS n ORDER BY n"
+        "MATCH (s:System) WHERE NOT coalesce(s.zone IS :: STRING NOT NULL AND s.zone <> '' "
+        "AND s.zone = trim(s.zone), false) RETURN s.name AS n ORDER BY n"
     ):
-        problems.append(f"System '{row['n']}' has no zone (R1S needs it to find systems on the same segment)")
+        problems.append(f"System '{row['n']}' has no usable zone (missing, blank or padded with spaces; "
+                        "R1S compares zones to find systems on the same segment)")
     for row in conn.execute(
         "MATCH (s:System) WHERE NOT coalesce(s.stores_pan IN [true, false], false) "
         "OR NOT coalesce(s.processes_pan IN [true, false], false) RETURN s.name AS n ORDER BY n"

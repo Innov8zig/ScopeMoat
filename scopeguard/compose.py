@@ -26,6 +26,25 @@ ALLOWED_SERVICE_KEYS = ("image", "build", "command", "entrypoint", "environment"
                         "depends_on", "restart", "healthcheck", "labels", "working_dir",
                         "container_name", "networks")
 ALLOWED_TOP_LEVEL = ("services", "networks", "name", "version", "volumes", "configs", "secrets")
+ALLOWED_BUILD_KEYS = ("context", "dockerfile", "args", "target", "labels")
+
+
+class _StrictLoader(yaml.SafeLoader):
+    """SafeLoader that refuses duplicate mapping keys (YAML would keep only the last)."""
+
+
+def _no_duplicates(loader, node, deep=False):
+    seen = set()
+    for key_node, _ in node.value:
+        key = loader.construct_object(key_node, deep=deep)
+        if key in seen:
+            raise ComposeError(f"duplicate key '{key}' at line {key_node.start_mark.line + 1}; "
+                               "YAML would silently keep only the last value")
+        seen.add(key)
+    return yaml.SafeLoader.construct_mapping(loader, node, deep)
+
+
+_StrictLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _no_duplicates)
 
 
 class ComposeError(ValueError):
@@ -37,18 +56,18 @@ class Unsupported(ValueError):
 
 
 def _load(text):
-    if not text.strip():
+    """Parse compose text. None means the file does not exist (no services);
+    any present text, even empty, must be a valid compose mapping."""
+    if text is None:
         return {"services": {}, "networks": {}}
     try:
-        doc = yaml.safe_load(text)
+        doc = yaml.load(text, Loader=_StrictLoader)  # noqa: S506 (SafeLoader subclass)
     except yaml.YAMLError as e:
         raise ComposeError(f"compose.yaml is not valid YAML: {e}") from None
     if not isinstance(doc, dict):
-        raise ComposeError("compose.yaml must be a mapping")
-    if doc.get("services") is None:
-        doc["services"] = {}
-    if not isinstance(doc["services"], dict):
-        raise ComposeError("top-level services must be a mapping")
+        raise ComposeError("compose.yaml must be a mapping (an empty file is not a compose file)")
+    if not isinstance(doc.get("services"), dict):
+        raise ComposeError("top-level services must be present and be a mapping")
     for name, svc in doc["services"].items():
         if not isinstance(svc, dict):
             raise ComposeError(f"service '{name}' must be a mapping, not {type(svc).__name__}")
@@ -68,12 +87,12 @@ def _load(text):
 
 
 def services(text):
-    """Return the set of service names in compose text."""
+    """Return the set of service names in compose text (None: no file)."""
     return {str(name) for name in (_load(text).get("services") or {})}
 
 
 def memberships(text):
-    """Return {network: set(services)} for compose text ('' means no file)."""
+    """Return {network: set(services)} for compose text (None means no file)."""
     doc = _load(text)
     declared = set(doc.get("networks") or {}) | {"default"}
     nets = {}
@@ -81,6 +100,14 @@ def memberships(text):
         for key in svc:
             if key not in ALLOWED_SERVICE_KEYS and not str(key).startswith("x-"):
                 raise Unsupported(f"service '{name}' uses '{key}', which ScopeGuard does not model")
+        build = svc.get("build")
+        if isinstance(build, dict):
+            for key in build:
+                if key not in ALLOWED_BUILD_KEYS:
+                    raise Unsupported(f"service '{name}' sets build.{key}, which ScopeGuard does not model "
+                                      "(build-time networking and privileges need review)")
+        elif build is not None and not isinstance(build, str):
+            raise ComposeError(f"service '{name}': build must be a path or a mapping")
         attached = svc.get("networks")
         if attached in (None, [], {}):
             attached = ["default"]  # compose attaches services with no or empty networks to default

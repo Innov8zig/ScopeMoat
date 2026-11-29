@@ -214,6 +214,33 @@ try:
 except ValueError as _e:
     _ok = "pos-terminals" in str(_e)
 _c.close()
+_dj = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
+_dj.write('{"ops":[{"op":"add","rel":"SENDS","source":"checkout-api","target":"data-warehouse","data":"PAN"}],'
+          '"ops":[{"op":"add","rel":"SENDS","source":"orders-api","target":"data-warehouse","data":"TOKEN"}]}')
+_dj.close()
+_p = subprocess.run([sys.executable, "-m", "scopeguard", "check", "graph/brightline.rl", _dj.name],
+                    cwd=HERE, capture_output=True, text=True, encoding="utf-8")
+os.remove(_dj.name)
+check("I2 change file repeating 'ops' (first one blocks): ERROR, never PASS",
+      _p.returncode == 3 and "duplicate JSON member(s) ops" in _p.stdout and "VERDICT:  PASS" not in _p.stdout,
+      f"exit {_p.returncode}")
+_c = relate.connect(":memory:")
+environment.load(_c)
+_c.execute("MATCH (s:System {name:'wiki'}) SET s.zone = '   '")
+try:
+    validate_graph(_c)
+    _blank = False
+except ValueError as _e:
+    _blank = "wiki" in str(_e)
+_c.execute("MATCH (s:System {name:'wiki'}) SET s.zone = ' office'")
+try:
+    validate_graph(_c)
+    _pad = False
+except ValueError as _e:
+    _pad = "wiki" in str(_e)
+_c.close()
+check("I7 whitespace-only or padded zone fails validation", _blank and _pad,
+      f"blank rejected {_blank}, padded rejected {_pad}")
 check("G3 a System missing its stores_pan flag fails validation (no silent CDE seed loss)", _ok, "pos-terminals rejected" if _ok else "accepted")
 
 # T2 (store): the persistent baseline in graph/brightline.rl.
@@ -377,7 +404,9 @@ repos = []
 try:
     r = Repo(); repos.append(r)
     code, out = r.gate()
-    check("T2g no staged compose change: PASS", code == 0 and "no staged change" in out, f"exit {code}")
+    check("T2g no staged compose change: baseline validated, PASS",
+          code == 0 and "no change to deploy/compose.yaml; validating the baseline" in out
+          and "VERDICT:  PASS" in out, f"exit {code}")
 
     r.stage(RISKY)
     code, out = r.gate()
@@ -517,7 +546,7 @@ try:
     _z.close()
     code_z, out_z = run_path(zs, "bi_to_orders")
     check("H1 store with a System missing its zone: ERROR (R1S cannot find segment peers)",
-          code_z == 3 and "has no zone" in out_z and "VERDICT:  PASS" not in out_z, f"exit {code_z}")
+          code_z == 3 and "has no usable zone" in out_z and "VERDICT:  PASS" not in out_z, f"exit {code_z}")
 
     sock = Repo(); repos.append(sock)
     sock.stage(BASE_COMPOSE.replace("    image: brightline/orders-api:3.0\n",
@@ -551,6 +580,50 @@ try:
         code, out = ty.gate()
         check(f"H4 malformed compose ({label}): ERROR, not silently defaulted",
               code == 3 and "must be a mapping" in out and "VERDICT:  PASS" not in out, f"exit {code}")
+
+    # I: round-4 review regressions (Nov 28), using the reviewer's inputs.
+    dup = Repo(); repos.append(dup)
+    dup.stage(BASE_COMPOSE.replace("    image: brightline/orders-api:3.0\n    networks: [orders-db-net]\n",
+                                   "    image: brightline/orders-api:3.0\n    networks: [checkout-net, orders-db-net]\n"
+                                   "    networks: [orders-db-net]\n"))
+    code, out = dup.gate()
+    check("I1 duplicate YAML key hides a new network attachment: ERROR, never PASS",
+          code == 3 and "duplicate key 'networks'" in out and "VERDICT:  PASS" not in out, f"exit {code}")
+
+    bld = Repo(); repos.append(bld)
+    bld.stage(BASE_COMPOSE.replace("    image: postgres:16\n", "    build: {context: ., network: host}\n    image: postgres:16\n"))
+    code, out = bld.gate()
+    check("I4 build-time host networking (build.network): REVIEW REQUIRED",
+          code == 2 and "build.network" in out, f"exit {code}")
+
+    nul = Repo(); repos.append(nul)
+    nul.stage("services: null\n")
+    code, out = nul.gate()
+    check("I6 staged 'services: null' is not an empty deployment: ERROR",
+          code == 3 and "services must be present and be a mapping" in out, f"exit {code}")
+    nul.stage("")
+    code, out = nul.gate()
+    check("I6 staged empty compose.yaml (file present, no content): ERROR",
+          code == 3 and "must be a mapping" in out, f"exit {code}")
+
+    def note_only(repo):
+        with open(os.path.join(repo.dir, "note.txt"), "w") as _n:
+            _n.write("review")
+        repo.git("add", "note.txt")
+        return repo.gate()
+
+    ns = Repo(); repos.append(ns)
+    ns.git("rm", "-q", "--cached", "graph/brightline.rl")
+    ns.git(*GIT_ID, "commit", "-q", "--no-verify", "-m", "drop store")
+    code, out = note_only(ns)
+    check("I3 no committed store at HEAD, unrelated commit: ERROR, never PASS",
+          code == 3 and "not committed at HEAD" in out and "VERDICT:  PASS" not in out, f"exit {code}")
+
+    priv = Repo(head_compose=BASE_COMPOSE.replace("    image: postgres:16\n", "    image: postgres:16\n    privileged: true\n"))
+    repos.append(priv)
+    code, out = note_only(priv)
+    check("I5 unsupported setting in HEAD compose, unrelated commit: REVIEW REQUIRED (HEAD compose validated too)",
+          code == 2 and "'privileged'" in out and "VERDICT:  PASS" not in out, f"exit {code}")
 
     h = Repo(); repos.append(h)
     env = dict(os.environ, PYTHONPATH=HERE)

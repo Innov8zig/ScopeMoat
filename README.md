@@ -30,15 +30,42 @@ Expected exit codes: `check` and `gate` return 0 PASS, 1 BLOCK, 2 REVIEW REQUIRE
 
 ### From a zip (no git history)
 
-The zip includes `graph/brightline.rl`, so the demo and `check` run as-is. The commit gate and the hook need a git repository:
+The zip includes `graph/brightline.rl`, so the demo and `check` run as-is. The commit gate needs a git repository with the baseline committed.
+
+Windows PowerShell 5.1 (one command per line; `&&` is not available in 5.1):
 
 ```
-python -m pip install -r requirements.txt
-python demo.py
-python -m scopeguard check graph/brightline.rl changes/pan_to_warehouse.json   # exit 1, BLOCK
-git init && git add -A && git commit -m baseline                               # only to try the gate
-python -m scopeguard install-hook
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe demo.py
+.\.venv\Scripts\python.exe -m scopeguard check graph\brightline.rl changes\pan_to_warehouse.json
+# expected: exit 1, BLOCK, 6 systems move into the CDE ($LASTEXITCODE shows the exit code)
+git init
+git config user.name "Your Name"
+git config user.email "you@example.com"
+git add -A
+git commit -m baseline
+.\.venv\Scripts\python.exe -m scopeguard install-hook
 ```
+
+If `python -m venv` opens the Microsoft Store, install Python from python.org (or use the `py` launcher: `py -3 -m venv .venv`).
+
+macOS / Linux:
+
+```
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python demo.py
+.venv/bin/python -m scopeguard check graph/brightline.rl changes/pan_to_warehouse.json   # exit 1, BLOCK
+git init
+git config user.name "Your Name"
+git config user.email "you@example.com"
+git add -A
+git commit -m baseline
+.venv/bin/python -m scopeguard install-hook
+```
+
+The gate needs the baseline committed first: with no committed `graph/brightline.rl`, every commit is blocked with ERROR.
 
 If `graph/brightline.rl` is missing, rebuild it with `python -m scopeguard build-store`.
 
@@ -91,7 +118,10 @@ It fails closed. These all block the commit:
 
 - invalid YAML or a checker exception (ERROR)
 - any commit that edits, renames or deletes `graph/brightline.rl` (REVIEW REQUIRED: baseline changes need a human)
-- an invalid baseline at HEAD, on any commit, including commits that touch neither compose.yaml nor the store (ERROR)
+- an invalid or missing baseline at HEAD, on any commit, including commits that touch neither compose.yaml nor the store (ERROR); `deploy/compose.yaml` at HEAD is validated on every commit too
+- duplicate keys in compose.yaml, or duplicate members in a JSON change or fixture file (ERROR: the parser would keep only the last)
+- an explicit `services: null` or an empty compose.yaml (ERROR: a present file must be a compose mapping)
+- `build` settings outside `context`, `dockerfile`, `args`, `target`, `labels`, such as `build.network: host` (REVIEW REQUIRED)
 - any service key outside a short allowlist (`image`, `build`, `command`, `entrypoint`, `environment`, `env_file`, `depends_on`, `restart`, `healthcheck`, `labels`, `working_dir`, `container_name`, `networks`): for example `ports`, `network_mode`, `links`, `extends`, `volumes`, `privileged` or `use_api_socket`, which can change reachability or grant access to the host or container engine (REVIEW REQUIRED)
 - network options or definitions with settings (for example `external`), and top-level keys such as `include` (REVIEW REQUIRED)
 - a malformed file: a service or top-level `networks` that is not a mapping (ERROR)

@@ -121,7 +121,73 @@ check("T5d tokenized redesign: PASS, shows removed PAN flow and remaining depend
 check("T5e pass wording", "VERDICT:  PASS: no modeled scope expansion" in out_t and "compliant" not in out_t.lower(),
       "uses 'no modeled scope expansion', never 'compliant'")
 
-pending("T2 staged-patch gate", "next milestone, after these pass on Windows")
+# T2 (store): the persistent baseline in graph/brightline.rl.
+import glob  # noqa: E402
+import hashlib  # noqa: E402
+import shutil  # noqa: E402
+import tempfile  # noqa: E402
+from scopeguard import store  # noqa: E402
+
+STORE = os.path.join(HERE, "graph", "brightline.rl")
+
+
+def run_path(baseline, change):
+    p = subprocess.run(
+        [sys.executable, "-m", "scopeguard", "check", baseline, f"changes/{change}.json"],
+        cwd=HERE, capture_output=True, text=True, encoding="utf-8",
+    )
+    return p.returncode, p.stdout + p.stderr
+
+
+def graph_dir_state():
+    return {f: hashlib.sha256(open(f, "rb").read()).hexdigest()
+            for f in sorted(glob.glob(os.path.join(HERE, "graph", "**"), recursive=True)) if os.path.isfile(f)}
+
+
+if not os.path.isfile(STORE):
+    check("T2a store present and matches environment.py", False, f"missing {STORE}; run: python -m scopeguard build-store")
+else:
+    check("T2a store present and matches environment.py", store.matches_source(STORE),
+          f"graph/brightline.rl sha256 {store.sha256(STORE)[:12]}")
+    state_before = graph_dir_state()
+    same, diffs = True, []
+    for change in ("bi_to_orders", "pan_to_warehouse", "tokenized_redesign", "pan_to_siem",
+                   "unknown_endpoint", "invalid_json"):
+        c1, o1 = run("brightline", change)
+        c2, o2 = run_path("graph/brightline.rl", change)
+        body1, body2 = o1.split("\n", 1)[-1], o2.split("\n", 1)[-1]
+        if c1 != c2 or body1 != body2:
+            same = False
+            diffs.append(change)
+    check("T2b store gives the same verdicts and findings as the in-memory fixture",
+          same, "6 changes identical" if same else f"differs on {diffs}")
+    state_after = graph_dir_state()
+    check("T2c store unchanged after every check (bytes and file list)",
+          state_before == state_after, f"{len(state_after)} file(s) in graph/, hashes identical")
+
+tmp = tempfile.mkdtemp(prefix="scopeguard-t2-")
+try:
+    code_n, out_n = run_path(os.path.join(tmp, "absent.rl"), "bi_to_orders")
+    check("T2d missing store: ERROR, exit 3, no pass shown",
+          code_n == 3 and "VERDICT:  ERROR" in out_n and "PASS" not in out_n, f"exit {code_n}")
+    junk = os.path.join(tmp, "corrupt.rl")
+    with open(junk, "wb") as f:
+        f.write(b"not a relate store" * 100)
+    code_c, out_c = run_path(junk, "bi_to_orders")
+    check("T2e corrupt store: ERROR, exit 3, no pass shown",
+          code_c == 3 and "VERDICT:  ERROR" in out_c and "PASS" not in out_c, f"exit {code_c}")
+    rogue = os.path.join(tmp, "rogue.rl")
+    store.build(rogue)
+    rconn = relate.connect(rogue)
+    rconn.execute("CREATE (:Firewall {name:'fw-1'})")
+    rconn.close()
+    code_r, out_r = run_path(rogue, "bi_to_orders")
+    check("T2f store with an unsupported label: ERROR, never judged on a partial graph",
+          code_r == 3 and "unsupported node label" in out_r and "PASS" not in out_r, f"exit {code_r}")
+finally:
+    shutil.rmtree(tmp, ignore_errors=True)
+
+pending("T2 staged compose.yaml gate", "next: read the staged change from git, fail closed")
 pending("T3 agent repair", "after T2")
 pending("T4 benchmark", "after T3; expectations reviewed by Daniel first")
 

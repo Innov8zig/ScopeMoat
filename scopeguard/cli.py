@@ -1,6 +1,11 @@
 """ScopeGuard command line.
 
-  python -m scopeguard check FIXTURE CHANGE
+  python -m scopeguard check BASELINE CHANGE
+      BASELINE is a Relate store (.rl, opened read-only) or a JSON fixture
+      (Brightline loaded in memory with segmentation overrides).
+  python -m scopeguard build-store [PATH] [--force]
+      Write the Brightline baseline to a single-file Relate store
+      (default graph/brightline.rl).
 
 Exit codes: 0 PASS (no modeled scope expansion), 1 BLOCK, 2 REVIEW REQUIRED,
 3 ERROR. Any error exits 3 and never prints PASS.
@@ -11,10 +16,19 @@ import sys
 
 import relate
 
-from scopeguard import environment
+from scopeguard import environment, store
 from scopeguard.engine import BLOCK, PASS, REVIEW, evaluate
 
 EXIT = {PASS: 0, BLOCK: 1, REVIEW: 2}
+
+
+def load_baseline(path):
+    """Return (working connection, label) for a .rl store or a JSON fixture."""
+    if path.lower().endswith(".rl"):
+        conn, info = store.open_baseline(path)
+        return conn, f"Relate store, read-only, sha256 {info['sha256'][:12]}; {info['description']}"
+    conn, spec = load_fixture(path)
+    return conn, spec.get("description", "")
 
 
 def load_fixture(path):
@@ -39,14 +53,14 @@ def load_change(path):
 
 
 def check(fixture_path, change_path, out=print):
-    conn, fixture = load_fixture(fixture_path)
+    conn, baseline = load_baseline(fixture_path)
     try:
         change, replaces = load_change(change_path)
         result = evaluate(conn, change["ops"], replaces)
     finally:
         conn.close()
 
-    out(f"Baseline: {fixture_path}  ({fixture.get('description', '')})")
+    out(f"Baseline: {fixture_path}  ({baseline})")
     out(f"Change:   {change_path}  ({change.get('description', '')})")
     if result.before:
         cde = sum(1 for f in result.before.values() if f.category == "CDE")
@@ -82,6 +96,18 @@ def check(fixture_path, change_path, out=print):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "build-store":
+        args = [a for a in argv[1:] if a != "--force"]
+        if len(args) > 1:
+            print(__doc__)
+            return 3
+        try:
+            path = store.build(args[0] if args else store.DEFAULT_STORE, force="--force" in argv)
+        except Exception as e:
+            print(f"ERROR: {type(e).__name__}: {e}")
+            return 3
+        print(f"Wrote {path} (sha256 {store.sha256(path)[:12]})")
+        return 0
     if len(argv) != 3 or argv[0] != "check":
         print(__doc__)
         return 3

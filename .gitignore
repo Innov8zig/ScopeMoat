@@ -10,3 +10,6 @@ secrets*
 .idea/
 Thumbs.db
 desktop.ini
+
+# internal Obsidian/Relate planning vault
+vault/

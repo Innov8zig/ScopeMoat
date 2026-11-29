@@ -17,6 +17,15 @@ python demo.py
 - Decides PCI scope by walking the graph and explains each decision with the exact path back to card data.
 - Simulates a proposed change ("what if this service connects to that one?") inside a rolled-back transaction and reports which systems would newly enter scope.
 
+## Where the data lives
+
+The Brightline baseline is a single-file Relate store committed to this repo: `graph/brightline.rl`.
+
+- Checks open it read-only, copy it into an in-memory Relate database, and run each what-if there in a rolled-back transaction. The committed file never changes; `acceptance.py` verifies its hash before and after.
+- Inspect it with the Relate CLI: `relate --database graph/brightline.rl --read-only "MATCH (s:System) RETURN s.zone AS zone, count(*) AS systems ORDER BY zone"`
+- Rebuild it from `scopeguard/environment.py`: `python -m scopeguard build-store --force`
+- Check a change against it: `python -m scopeguard check graph/brightline.rl changes/pan_to_warehouse.json`
+
 ## Design principle: the graph decides
 
 ScopeGuard never asks an AI whether a system is in PCI scope. Every verdict comes from deterministic rules over the Relate graph, with the path that proves it. Same input, same answer, every time.

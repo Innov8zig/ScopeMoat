@@ -1,0 +1,20 @@
+{
+  "description": "The store payment controller gets an open link to ERP and sends end-of-day settlement totals (no card data).",
+  "baseline": "S",
+  "ops": [
+    {
+      "op": "add",
+      "rel": "CONNECTS_TO",
+      "source": "pos-controller",
+      "target": "erp",
+      "segmentation": "none"
+    },
+    {
+      "op": "add",
+      "rel": "SENDS",
+      "source": "pos-controller",
+      "target": "erp",
+      "data": "OTHER"
+    }
+  ]
+}

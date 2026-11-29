@@ -1,0 +1,13 @@
+{
+  "description": "Refunds switch from tokens to full card numbers: the payment API sends PAN to the refund service. No network link is added in the change.",
+  "baseline": "S",
+  "ops": [
+    {
+      "op": "add",
+      "rel": "SENDS",
+      "source": "checkout-api",
+      "target": "refund-service",
+      "data": "PAN"
+    }
+  ]
+}

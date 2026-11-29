@@ -1,0 +1,13 @@
+{
+  "description": "Break-glass support: the token vault sends full card numbers to the jump host over the existing link.",
+  "baseline": "S",
+  "ops": [
+    {
+      "op": "add",
+      "rel": "SENDS",
+      "source": "token-vault",
+      "target": "jump-host",
+      "data": "PAN"
+    }
+  ]
+}

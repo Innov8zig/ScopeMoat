@@ -1,0 +1,13 @@
+{
+  "description": "Data science gets an open admin link from the notebooks to the bastion, to pull payment app logs.",
+  "baseline": "S",
+  "ops": [
+    {
+      "op": "add",
+      "rel": "CONNECTS_TO",
+      "source": "ml-notebooks",
+      "target": "jump-host",
+      "segmentation": "none"
+    }
+  ]
+}

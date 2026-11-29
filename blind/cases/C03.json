@@ -1,0 +1,20 @@
+{
+  "description": "Fraud scoring fetches tokens straight from the vault over a new open link.",
+  "baseline": "S",
+  "ops": [
+    {
+      "op": "add",
+      "rel": "CONNECTS_TO",
+      "source": "fraud-scoring",
+      "target": "token-vault",
+      "segmentation": "none"
+    },
+    {
+      "op": "add",
+      "rel": "SENDS",
+      "source": "token-vault",
+      "target": "fraud-scoring",
+      "data": "TOKEN"
+    }
+  ]
+}

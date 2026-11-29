@@ -1,0 +1,13 @@
+{
+  "description": "CRM gets an open link to fulfillment so reps can see shipment status.",
+  "baseline": "B",
+  "ops": [
+    {
+      "op": "add",
+      "rel": "CONNECTS_TO",
+      "source": "crm",
+      "target": "fulfillment",
+      "segmentation": "none"
+    }
+  ]
+}

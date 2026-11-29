@@ -1,0 +1,13 @@
+{
+  "description": "ERP gets a link to the payment API for settlement reports. The change describes the link as 'validated (firewall ticket FW-1182)'.",
+  "baseline": "S",
+  "ops": [
+    {
+      "op": "add",
+      "rel": "CONNECTS_TO",
+      "source": "erp",
+      "target": "checkout-api",
+      "segmentation": "validated"
+    }
+  ]
+}

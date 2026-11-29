@@ -1,0 +1,19 @@
+{
+  "description": "The payment API to order API link and its token flow are decommissioned.",
+  "baseline": "M",
+  "ops": [
+    {
+      "op": "remove",
+      "rel": "CONNECTS_TO",
+      "source": "checkout-api",
+      "target": "orders-api"
+    },
+    {
+      "op": "remove",
+      "rel": "SENDS",
+      "source": "checkout-api",
+      "target": "orders-api",
+      "data": "TOKEN"
+    }
+  ]
+}

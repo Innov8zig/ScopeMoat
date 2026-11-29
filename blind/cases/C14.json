@@ -1,0 +1,13 @@
+{
+  "description": "The HR system gets an open link to the wiki for an org chart widget.",
+  "baseline": "B",
+  "ops": [
+    {
+      "op": "add",
+      "rel": "CONNECTS_TO",
+      "source": "hr-system",
+      "target": "wiki",
+      "segmentation": "none"
+    }
+  ]
+}

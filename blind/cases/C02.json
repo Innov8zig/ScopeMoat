@@ -1,0 +1,13 @@
+{
+  "description": "The token vault pushes card tokens to the CRM each night so service reps can look up orders. No network link is added in the change.",
+  "baseline": "S",
+  "ops": [
+    {
+      "op": "add",
+      "rel": "SENDS",
+      "source": "token-vault",
+      "target": "crm",
+      "data": "TOKEN"
+    }
+  ]
+}

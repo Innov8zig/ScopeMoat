@@ -1,0 +1,13 @@
+{
+  "description": "BI dashboards get a direct open link to the order API.",
+  "baseline": "M",
+  "ops": [
+    {
+      "op": "add",
+      "rel": "CONNECTS_TO",
+      "source": "bi-dashboards",
+      "target": "orders-api",
+      "segmentation": "none"
+    }
+  ]
+}

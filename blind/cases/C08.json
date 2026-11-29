@@ -1,0 +1,13 @@
+{
+  "description": "Marketing email gets an open link to the CMS to pull page content.",
+  "baseline": "S",
+  "ops": [
+    {
+      "op": "add",
+      "rel": "CONNECTS_TO",
+      "source": "marketing-email",
+      "target": "cms",
+      "segmentation": "none"
+    }
+  ]
+}

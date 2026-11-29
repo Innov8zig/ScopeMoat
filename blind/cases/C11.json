@@ -1,0 +1,12 @@
+{
+  "description": "Admins lose direct access to the payment API: the jump-host to checkout-api link is removed (the jump host keeps its link to the vault).",
+  "baseline": "S",
+  "ops": [
+    {
+      "op": "remove",
+      "rel": "CONNECTS_TO",
+      "source": "jump-host",
+      "target": "checkout-api"
+    }
+  ]
+}

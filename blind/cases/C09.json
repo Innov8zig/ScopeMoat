@@ -1,0 +1,13 @@
+{
+  "description": "ML notebooks get an open link to Active Directory for SSO group lookups.",
+  "baseline": "S",
+  "ops": [
+    {
+      "op": "add",
+      "rel": "CONNECTS_TO",
+      "source": "ml-notebooks",
+      "target": "active-directory",
+      "segmentation": "none"
+    }
+  ]
+}

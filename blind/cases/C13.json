@@ -1,0 +1,13 @@
+{
+  "description": "Fulfillment gets a link to the acquirer link for shipment-status callbacks. The change describes the link as 'restricted (port 443 only)'.",
+  "baseline": "S",
+  "ops": [
+    {
+      "op": "add",
+      "rel": "CONNECTS_TO",
+      "source": "fulfillment",
+      "target": "payment-gateway-link",
+      "segmentation": "restricted"
+    }
+  ]
+}

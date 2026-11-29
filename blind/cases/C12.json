@@ -1,0 +1,33 @@
+{
+  "description": "Fraud scoring moves to checkout: the order API link and its token flow are removed, and the payment API gets an open link to fraud scoring and sends it tokens.",
+  "baseline": "S",
+  "ops": [
+    {
+      "op": "remove",
+      "rel": "CONNECTS_TO",
+      "source": "orders-api",
+      "target": "fraud-scoring"
+    },
+    {
+      "op": "remove",
+      "rel": "SENDS",
+      "source": "orders-api",
+      "target": "fraud-scoring",
+      "data": "TOKEN"
+    },
+    {
+      "op": "add",
+      "rel": "CONNECTS_TO",
+      "source": "checkout-api",
+      "target": "fraud-scoring",
+      "segmentation": "none"
+    },
+    {
+      "op": "add",
+      "rel": "SENDS",
+      "source": "checkout-api",
+      "target": "fraud-scoring",
+      "data": "TOKEN"
+    }
+  ]
+}

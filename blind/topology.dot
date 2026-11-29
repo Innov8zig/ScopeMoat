@@ -1,0 +1,82 @@
+graph G {
+rankdir=LR; splines=true; nodesep=0.3; ranksep=0.6;
+node [shape=box, style="rounded,filled", fillcolor=white, fontname=Helvetica, fontsize=10];
+edge [fontname=Helvetica, fontsize=8];
+subgraph cluster_dmz { label="zone: dmz"; style=dashed; fontname=Helvetica;
+"checkout-web" [fillcolor=mistyrose];
+}
+subgraph cluster_cde { label="zone: cde"; style=dashed; fontname=Helvetica;
+"checkout-api" [fillcolor=mistyrose];
+"token-vault" [fillcolor=mistyrose];
+"payment-gateway-link" [fillcolor=mistyrose];
+"chargeback-tool" [fillcolor=mistyrose];
+}
+subgraph cluster_store { label="zone: store"; style=dashed; fontname=Helvetica;
+"pos-terminals" [fillcolor=mistyrose];
+"pos-controller" [fillcolor=mistyrose];
+}
+subgraph cluster_corp { label="zone: corp"; style=dashed; fontname=Helvetica;
+"active-directory" [fillcolor=white];
+"siem" [fillcolor=white];
+"patch-server" [fillcolor=white];
+"log-aggregator" [fillcolor=white];
+"jump-host" [fillcolor=white];
+"backup-server" [fillcolor=white];
+}
+subgraph cluster_app { label="zone: app"; style=dashed; fontname=Helvetica;
+"orders-db" [fillcolor=white];
+"orders-api" [fillcolor=white];
+"customer-db" [fillcolor=white];
+"crm" [fillcolor=white];
+"fulfillment" [fillcolor=white];
+"erp" [fillcolor=white];
+"refund-service" [fillcolor=white];
+"fraud-scoring" [fillcolor=white];
+}
+subgraph cluster_analytics { label="zone: analytics"; style=dashed; fontname=Helvetica;
+"data-warehouse" [fillcolor=white];
+"bi-dashboards" [fillcolor=white];
+"ml-notebooks" [fillcolor=white];
+}
+subgraph cluster_marketing { label="zone: marketing"; style=dashed; fontname=Helvetica;
+"marketing-email" [fillcolor=white];
+"ad-pixel-service" [fillcolor=white];
+"cms" [fillcolor=white];
+}
+subgraph cluster_office { label="zone: office"; style=dashed; fontname=Helvetica;
+"hr-system" [fillcolor=white];
+"wiki" [fillcolor=white];
+"dev-laptops" [fillcolor=white];
+}
+"checkout-web" -- "checkout-api" [color=gray40, style=solid, label=""];
+"checkout-api" -- "token-vault" [color=gray40, style=solid, label=""];
+"checkout-api" -- "payment-gateway-link" [color=gray40, style=solid, label=""];
+"pos-terminals" -- "pos-controller" [color=gray40, style=solid, label=""];
+"pos-controller" -- "token-vault" [color=gray40, style=solid, label=""];
+"chargeback-tool" -- "token-vault" [color=gray40, style=solid, label=""];
+"jump-host" -- "checkout-api" [color=gray40, style=solid, label=""];
+"jump-host" -- "token-vault" [color=gray40, style=solid, label=""];
+"dev-laptops" -- "jump-host" [color=darkgreen, style=bold, label="validated"];
+"checkout-api" -- "orders-api" [color=blue, penwidth=2, label="S: validated / M: missing / B: restricted", fontcolor=blue];
+"orders-api" -- "orders-db" [color=gray40, style=solid, label=""];
+"orders-api" -- "fulfillment" [color=gray40, style=solid, label=""];
+"orders-api" -- "refund-service" [color=gray40, style=solid, label=""];
+"refund-service" -- "token-vault" [color=darkgreen, style=bold, label="validated"];
+"orders-api" -- "fraud-scoring" [color=gray40, style=solid, label=""];
+"orders-db" -- "data-warehouse" [color=gray40, style=solid, label=""];
+"customer-db" -- "crm" [color=gray40, style=solid, label=""];
+"customer-db" -- "data-warehouse" [color=gray40, style=solid, label=""];
+"data-warehouse" -- "bi-dashboards" [color=blue, penwidth=2, label="S, M: validated / B: none", fontcolor=blue];
+"data-warehouse" -- "ml-notebooks" [color=gray40, style=solid, label=""];
+"data-warehouse" -- "marketing-email" [color=gray40, style=solid, label=""];
+"marketing-email" -- "ad-pixel-service" [color=gray40, style=solid, label=""];
+"cms" -- "checkout-web" [color=darkgreen, style=bold, label="validated"];
+"erp" -- "orders-api" [color=gray40, style=solid, label=""];
+"hr-system" -- "active-directory" [color=darkgreen, style=bold, label="validated"];
+"wiki" -- "dev-laptops" [color=gray40, style=solid, label=""];
+"backup-server" -- "orders-db" [color=gray40, style=solid, label=""];
+"backup-server" -- "token-vault" [color=darkgreen, style=bold, label="validated"];
+"log-aggregator" -- "siem" [color=gray40, style=solid, label=""];
+"dev-laptops" -- "log-aggregator" [color=gray40, style=solid, label=""];
+"orders-api" -- "log-aggregator" [color=gray40, style=solid, label=""];
+}

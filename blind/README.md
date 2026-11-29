@@ -3,6 +3,7 @@
 Purpose: you write down the scope outcome you expect for each case, as a PCI practitioner, before the engine is run on any of them. Your answers are committed to git first. Afterwards a scorer runs the engine on the same cases and lists every disagreement. Each disagreement is then classified as an engine bug, a documented model limitation, or a reviewer call, and the classification is recorded with the result.
 
 Rules for this session
+- Judge against CRITERIA.md, which you approved and committed before answering.
 - Do not run ScopeGuard on these cases, and do not open acceptance output for them, until your answers are committed.
 - Judge as you would in a real scoping review. Where you think the model cannot represent something that matters, answer anyway and say so in notes.
 - Time box: about 10 minutes for Part A, about 45 minutes for Part B. If you are unsure, pick an answer and set confidence to low. Do not leave a verdict blank.
@@ -173,7 +174,8 @@ Columns to fill, one row per case:
 - enters_cde: systems out of scope before the change that become CDE.
 - enters_other: systems out of scope before the change that become other in scope.
 - moves_to_cde: systems already other in scope that become CDE.
-- review: systems that would enter scope or the CDE only if missing evidence turned out to be open.
+- review: systems whose classification is unresolved and could expand scope (missing evidence, or the C7a / C7b situations in CRITERIA.md).
+- reductions_pending: systems the change would remove from scope or downgrade, pending validation (C7d).
 - confidence: high, medium or low.
 - notes: anything that explains your call, or where the model falls short.
 

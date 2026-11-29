@@ -1,31 +1,31 @@
 system,zone,S_expected,B_expected,notes
-checkout-web,dmz,,,
-checkout-api,cde,,,
-token-vault,cde,,,
-payment-gateway-link,cde,,,
-pos-terminals,store,,,
-pos-controller,store,,,
-chargeback-tool,cde,,,
-active-directory,corp,,,
-siem,corp,,,
-patch-server,corp,,,
-log-aggregator,corp,,,
-jump-host,corp,,,
-backup-server,corp,,,
-orders-db,app,,,
-orders-api,app,,,
-customer-db,app,,,
-crm,app,,,
-fulfillment,app,,,
-erp,app,,,
-refund-service,app,,,
-fraud-scoring,app,,,
-data-warehouse,analytics,,,
-bi-dashboards,analytics,,,
-ml-notebooks,analytics,,,
-marketing-email,marketing,,,
-ad-pixel-service,marketing,,,
-cms,marketing,,,
-hr-system,office,,,
-wiki,office,,,
-dev-laptops,office,,,
+checkout-web,dmz,CDE,CDE,C1a: processes PAN; sends PAN to checkout-api
+checkout-api,cde,CDE,CDE,"C1a: receives, processes and sends PAN; zone and orders-api link immaterial"
+token-vault,cde,CDE,CDE,C1a (stores/processes/transmits PAN) and C5a (tokenization system)
+payment-gateway-link,cde,CDE,CDE,"C1a: processes PAN flag, inbound PAN flow corroborates"
+pos-terminals,store,CDE,CDE,C1a: processes and transmits PAN
+pos-controller,store,CDE,CDE,C1a: processes and transmits PAN; C1b and C1c also apply
+chargeback-tool,cde,CDE,CDE,C1a: stores PAN; receives PAN (not tokens) from token-vault
+active-directory,corp,OTHER,OTHER,"C2c: identity for CDE systems (checkout-api, token-vault, pos-controller)"
+siem,corp,OTHER,OTHER,C2c: monitors checkout-api and token-vault
+patch-server,corp,OTHER,OTHER,C2c: patches CDE systems; no links or flows modeled
+log-aggregator,corp,OTHER,OTHER,"Revised from S=UNRESOLVED after jump-host: reaches jump-host (CDE) on flat corp segment, C7c/C2a; no evidence establishes C1. B also via C6b"
+jump-host,corp,CDE,CDE,"C1b: open (unrestricted) links to checkout-api and token-vault, both PAN handlers"
+backup-server,corp,OTHER,OTHER,"Reaches jump-host (CDE) on flat corp segment, C2a/C7c; handles no CHD/SAD (fixture: flags and flows exhaustive; vault backups not stored here); no evidence establishes C1"
+orders-db,app,UNRESOLVED,OTHER,"S: tokens only; open links to in-scope intermediaries (orders-api, backup-server) without established usable path or isolation (C7b; TOK 3.1.2). B: C6b path orders-db -> orders-api -> checkout-api"
+orders-api,app,OTHER,OTHER,S: CDE-initiated direct token push is restricted connectivity from the CDE (C2a); reviewer reads S 'validated' label as restricted-verified. B: C6a restricted. No C1 basis
+customer-db,app,UNRESOLVED,OTHER,"S: reaches orders-api (OTHER) on flat app segment; usable CDE path or security impact unresolved (C7b). B: flat segment to orders-api, then C6b onward restricted access (C2b); no C1 basis"
+crm,app,UNRESOLVED,OTHER,S: reaches orders-api on flat app segment; effective isolation unresolved (C7b). B: flat segment to orders-api plus C6b (C2b); no C1 basis
+fulfillment,app,UNRESOLVED,OTHER,"S: open link to orders-api (OTHER); token-push restriction blocks one path, isolation unresolved (C7b). B: fulfillment -> orders-api -> checkout-api usable restricted (C6b, C2b)"
+erp,app,UNRESOLVED,OTHER,S: open link to orders-api; isolation unresolved (C7b). B: C6b usable restricted path (C2b); empty flow list irrelevant
+refund-service,app,UNRESOLVED,OTHER,"C7b/C6b/C2b: In S, blocked detokenization and the outbound-only token push leave broader isolation unverified. In B, its open link to orders-api gives it stipulated restricted access to checkout-api through that intermediary."
+fraud-scoring,app,UNRESOLVED,OTHER,"C7b/C6b/C2b: In S, token receipt and an open link to orders-api leave CDE access and security impact unresolved. In B, that link qualifies for stipulated restricted onward access."
+data-warehouse,analytics,UNRESOLVED,UNRESOLVED,C7b: The warehouse reaches orders-db and customer-db. B grants those databases onward access via orders-api but does not establish that the warehouse can use either database to reach orders-api or affect CDE security.
+bi-dashboards,analytics,UNRESOLVED,UNRESOLVED,"C3d/C7b: In S, the fixture does not explain what the validated control blocks on the shared flat segment. In B, the open warehouse link confirms immediate reachability, while effective CDE access or security impact remains unresolved."
+ml-notebooks,analytics,UNRESOLVED,UNRESOLVED,C7b: Open access to data-warehouse establishes the first hop. The fixture supplies neither a usable onward path nor verified isolation from CDE access or security impact.
+marketing-email,marketing,UNRESOLVED,UNRESOLVED,C7a/C7b: The OTHER feed and open warehouse link establish communication. Whether that link can be used to reach or affect the CDE remains unresolved in both baselines.
+ad-pixel-service,marketing,UNRESOLVED,UNRESOLVED,C7b: It can reach marketing-email and cms on the flat marketing segment. The fixture leaves indirect CDE access and security impact through those systems unresolved.
+cms,marketing,UNRESOLVED,UNRESOLVED,C2d/C3d/C7b: The validated checkout-web link addresses one boundary. The fixture leaves open whether CMS can affect checkout content or use its flat-segment access to marketing-email to reach or affect the CDE.
+hr-system,office,UNRESOLVED,UNRESOLVED,"C3d/C7b: The validated active-directory link addresses one path. Flat office adjacency gives HR access to dev-laptops, and effective isolation via their log-aggregator connection remains unresolved."
+wiki,office,UNRESOLVED,UNRESOLVED,C7b: Its open link to dev-laptops establishes immediate reachability. The fixture leaves open whether the wiki can use the workstations' access to log-aggregator to reach or affect the CDE.
+dev-laptops,office,UNRESOLVED,UNRESOLVED,"C2a/C7b: MFA and firewall validation do not specify whether the laptops retain approved access to the CDE bastion, which would itself establish scope. Their open log-aggregator link also leaves a separate potential route unresolved."

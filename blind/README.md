@@ -1,5 +1,7 @@
 # Blind review: expected outcomes (engine correctness)
 
+Provenance: expected outcomes are Daniel's, ChatGPT-assisted, recorded by Claude in chat without comment. Claude built the engine and did not suggest answers.
+
 Purpose: you write down the scope outcome you expect for each case, as a PCI practitioner, before the engine is run on any of them. Your answers are committed to git first. Afterwards a scorer runs the engine on the same cases and lists every disagreement. Each disagreement is then classified as an engine bug, a documented model limitation, or a reviewer call, and the classification is recorded with the result.
 
 Rules for this session
@@ -24,6 +26,11 @@ All three are the same fictional merchant, Brightline Outfitters (30 systems). T
 - Links (CONNECTS_TO) carry segmentation evidence: validated (a tested control blocks access to the CDE), restricted (a tested control limits access, for example to specific ports), none (open path), missing (no evidence either way).
 - Flows (SENDS) carry a data class: PAN, TOKEN or OTHER.
 - SECURES means the provider delivers a security service (identity, logging, patching) to the protected system.
+- payment-gateway-link is the application component that receives PAN from checkout-api and forwards it to the acquirer (a system, not a network edge).
+- checkout-api -- orders-api in S (validated): the tested control permits only a checkout-api-initiated outbound token push to orders-api; orders-api cannot initiate any connection into the CDE, and everything else on that path is blocked. In B the token firewall is restricted and the permitted path is real (CRITERIA C6a): it permits systems that reach orders-api over open links to reach checkout-api through it for a restricted operation (C6b). This applies to every system that can reach orders-api, including by sharing its flat app segment; there is no list of selected clients. In S the checkout-api connection supports only a CDE-initiated token push and gives no onward access through orders-api. In M there is no evidence.
+- patch-server: network links and data flows: none modeled. CDE systems install patches supplied by patch-server.
+- Card data flags and PAN/SAD flows are the complete record of account data: a system with no PAN flag and no PAN flow does not store, process or transmit CHD or SAD.
+- backup-server: the vault's backups are made by the vault's own tool and are not kept on backup-server.
 - A tokenizer swaps PAN for tokens. Token-only systems have no detokenization access in this model.
 
 Your recorded decisions, which apply here:
@@ -143,7 +150,7 @@ Pink boxes have card data flags. Green links are validated. Blue links differ by
 
 ## Part A: baseline scope (expected_baseline.csv)
 
-For every system, write CDE, OTHER (other in scope: connected-to or security-impacting) or OUT, once for baseline S and once for baseline B. M is not asked: it is S with one link's evidence missing.
+For every system, write CDE, OTHER (other in scope: connected-to or security-impacting), UNRESOLVED (classification unresolved, OUT withheld, CRITERIA C7b) or OUT, once for baseline S and once for baseline B. M is not asked: it is S with one link's evidence missing.
 
 ## Part B: changes (expected_changes.csv)
 

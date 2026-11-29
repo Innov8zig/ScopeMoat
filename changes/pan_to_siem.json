@@ -1,0 +1,6 @@
+{
+  "description": "Security alerts start including full card numbers: the payment API sends PAN to the SIEM.",
+  "ops": [
+    {"op": "add", "rel": "SENDS", "source": "checkout-api", "target": "siem", "data": "PAN"}
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "description": "Redesign of pan_to_warehouse: the warehouse gets tokens from the order API through the firewall instead of card numbers from the payment API.",
+  "replaces": "pan_to_warehouse.json",
+  "ops": [
+    {"op": "add", "rel": "CONNECTS_TO", "source": "orders-api", "target": "data-warehouse", "segmentation": "validated"},
+    {"op": "add", "rel": "SENDS", "source": "orders-api", "target": "data-warehouse", "data": "TOKEN"}
+  ]
+}

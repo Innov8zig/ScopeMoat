@@ -1,0 +1,6 @@
+{
+  "description": "BI dashboards get a direct open connection to the order API.",
+  "ops": [
+    {"op": "add", "rel": "CONNECTS_TO", "source": "bi-dashboards", "target": "orders-api", "segmentation": "none"}
+  ]
+}

@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.env.*
+*.key
+secrets*
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

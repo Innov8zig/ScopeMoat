@@ -1,0 +1,7 @@
+{
+  "description": "Brightline core. No segmentation evidence for the payment API to order API link. Warehouse to BI link is segmented.",
+  "overrides": [
+    ["checkout-api", "orders-api", "missing"],
+    ["data-warehouse", "bi-dashboards", "validated"]
+  ]
+}

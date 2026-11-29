@@ -1,0 +1,7 @@
+{
+  "description": "Analytics asks for full card numbers: the payment API sends PAN to the warehouse.",
+  "ops": [
+    {"op": "add", "rel": "CONNECTS_TO", "source": "checkout-api", "target": "data-warehouse", "segmentation": "none"},
+    {"op": "add", "rel": "SENDS", "source": "checkout-api", "target": "data-warehouse", "data": "PAN"}
+  ]
+}

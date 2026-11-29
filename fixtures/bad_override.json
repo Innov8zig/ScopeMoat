@@ -1,0 +1,4 @@
+{
+  "description": "Negative test: overrides a link that does not exist. Must error, never pass.",
+  "overrides": [["bi-dashboards", "token-vault", "validated"]]
+}

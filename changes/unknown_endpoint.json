@@ -1,0 +1,6 @@
+{
+  "description": "Connects BI to a system that is not in the model.",
+  "ops": [
+    {"op": "add", "rel": "CONNECTS_TO", "source": "bi-dashboards", "target": "payments-replica", "segmentation": "none"}
+  ]
+}

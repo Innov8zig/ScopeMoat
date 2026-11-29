@@ -1,0 +1,48 @@
+{
+  "description": "One-way grant: Y (CDE member) may start traffic to X; X may not start traffic to Y (validated).",
+  "graph": {
+    "systems": [
+      {
+        "name": "card",
+        "zone": "z-card",
+        "stores_pan": false,
+        "processes_pan": true
+      },
+      {
+        "name": "Y",
+        "zone": "z-y",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "X",
+        "zone": "z-x",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "Z",
+        "zone": "z-z",
+        "stores_pan": false,
+        "processes_pan": false
+      }
+    ],
+    "links": [
+      {
+        "a": "Y",
+        "b": "card",
+        "segmentation": "none"
+      },
+      {
+        "a": "X",
+        "b": "Y",
+        "segmentation": "none",
+        "from": {
+          "X": "validated"
+        }
+      }
+    ],
+    "flows": [],
+    "secures": []
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "description": "Two-pair change for the one-pair prune: remove u -- c, add u -- v and x -- w. x can reach the CDE only through both new links, if w and u forward traffic. The baseline already has u in the CDE, so a prune that ignores the second pair drops x.",
+  "graph": {
+    "systems": [
+      {
+        "name": "c",
+        "zone": "z-c",
+        "stores_pan": true,
+        "processes_pan": true
+      },
+      {
+        "name": "u",
+        "zone": "z-u",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "v",
+        "zone": "z-v",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "w",
+        "zone": "z-w",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "x",
+        "zone": "z-x",
+        "stores_pan": false,
+        "processes_pan": false
+      }
+    ],
+    "links": [
+      {
+        "a": "u",
+        "b": "c",
+        "segmentation": "none"
+      },
+      {
+        "a": "v",
+        "b": "c",
+        "segmentation": "none"
+      },
+      {
+        "a": "w",
+        "b": "u",
+        "segmentation": "none"
+      }
+    ],
+    "flows": [],
+    "secures": []
+  }
+}

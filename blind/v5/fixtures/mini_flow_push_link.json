@@ -1,0 +1,57 @@
+{
+  "description": "Flow D: as mini_flow_push, plus an independently recorded A -- B connection whose initiation is undocumented (segmentation missing).",
+  "graph": {
+    "systems": [
+      {
+        "name": "card",
+        "zone": "z-card",
+        "stores_pan": false,
+        "processes_pan": true
+      },
+      {
+        "name": "A",
+        "zone": "z-a",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "B",
+        "zone": "z-b",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "C",
+        "zone": "z-c",
+        "stores_pan": false,
+        "processes_pan": false
+      }
+    ],
+    "links": [
+      {
+        "a": "A",
+        "b": "card",
+        "segmentation": "none"
+      },
+      {
+        "a": "C",
+        "b": "B",
+        "segmentation": "none"
+      },
+      {
+        "a": "A",
+        "b": "B",
+        "segmentation": "missing"
+      }
+    ],
+    "flows": [
+      {
+        "source": "A",
+        "target": "B",
+        "data": "TOKEN",
+        "mechanism": "direct"
+      }
+    ],
+    "secures": []
+  }
+}

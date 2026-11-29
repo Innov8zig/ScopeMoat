@@ -1,0 +1,73 @@
+{
+  "description": "Oracle counterexample: removing a link inside a flat zone deletes a verified relay denial; the implicit zone link brings back an unknown relay. v5 passed it before the fix (a deleted relay record was not counted as a change).",
+  "graph": {
+    "systems": [
+      {
+        "name": "s0",
+        "zone": "z1",
+        "stores_pan": true,
+        "processes_pan": true
+      },
+      {
+        "name": "s1",
+        "zone": "z0",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "s2",
+        "zone": "z0",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "s3",
+        "zone": "z0",
+        "stores_pan": false,
+        "processes_pan": false
+      }
+    ],
+    "links": [
+      {
+        "a": "s3",
+        "b": "s1",
+        "segmentation": "validated",
+        "relay": {
+          "s1": {
+            "status": "usable"
+          }
+        }
+      },
+      {
+        "a": "s2",
+        "b": "s1",
+        "segmentation": "none",
+        "relay": {
+          "s2": {
+            "status": "none"
+          }
+        }
+      },
+      {
+        "a": "s1",
+        "b": "s0",
+        "segmentation": "restricted",
+        "from": {
+          "s1": "missing"
+        },
+        "relay": {
+          "s0": {
+            "status": "unknown"
+          }
+        }
+      }
+    ],
+    "flows": [],
+    "secures": [
+      [
+        "s2",
+        "s0"
+      ]
+    ]
+  }
+}

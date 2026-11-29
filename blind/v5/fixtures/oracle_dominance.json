@@ -1,0 +1,183 @@
+{
+  "description": "Oracle counterexample that kills a reversed superset prune (a route needing fewer unknowns must never be dropped for one needing more).",
+  "graph": {
+    "systems": [
+      {
+        "name": "s0",
+        "zone": "z0",
+        "stores_pan": true,
+        "processes_pan": true
+      },
+      {
+        "name": "s1",
+        "zone": "flat",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "s2",
+        "zone": "z2",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "s3",
+        "zone": "z3",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "s4",
+        "zone": "z4",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "s5",
+        "zone": "flat",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "s6",
+        "zone": "z6",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "s7",
+        "zone": "flat",
+        "stores_pan": false,
+        "processes_pan": false
+      }
+    ],
+    "links": [
+      {
+        "a": "s0",
+        "b": "s1",
+        "segmentation": "missing",
+        "relay": {
+          "s0": {
+            "status": "usable"
+          },
+          "s1": {
+            "status": "unknown"
+          }
+        }
+      },
+      {
+        "a": "s1",
+        "b": "s2",
+        "segmentation": "none",
+        "relay": {
+          "s1": {
+            "status": "usable"
+          },
+          "s2": {
+            "status": "usable"
+          }
+        },
+        "operation": "token-push"
+      },
+      {
+        "a": "s2",
+        "b": "s3",
+        "segmentation": "validated",
+        "from": {
+          "s3": "missing"
+        },
+        "relay": {
+          "s3": {
+            "status": "usable"
+          }
+        }
+      },
+      {
+        "a": "s3",
+        "b": "s4",
+        "segmentation": "missing",
+        "from": {
+          "s3": "validated"
+        },
+        "relay": {
+          "s3": {
+            "status": "none"
+          }
+        }
+      },
+      {
+        "a": "s4",
+        "b": "s5",
+        "segmentation": "restricted",
+        "relay": {
+          "s4": {
+            "status": "none"
+          },
+          "s5": {
+            "status": "unknown"
+          }
+        }
+      },
+      {
+        "a": "s5",
+        "b": "s6",
+        "segmentation": "validated",
+        "relay": {
+          "s6": {
+            "status": "none"
+          }
+        }
+      },
+      {
+        "a": "s6",
+        "b": "s7",
+        "segmentation": "validated",
+        "relay": {
+          "s6": {
+            "status": "usable"
+          },
+          "s7": {
+            "status": "none"
+          }
+        }
+      },
+      {
+        "a": "s0",
+        "b": "s2",
+        "segmentation": "validated",
+        "relay": {
+          "s2": {
+            "status": "unknown"
+          }
+        }
+      },
+      {
+        "a": "s0",
+        "b": "s4",
+        "segmentation": "none",
+        "relay": {
+          "s0": {
+            "status": "unknown"
+          },
+          "s4": {
+            "status": "usable"
+          }
+        }
+      }
+    ],
+    "flows": [
+      {
+        "source": "s4",
+        "target": "s3",
+        "data": "TOKEN",
+        "mechanism": "direct"
+      }
+    ],
+    "secures": [
+      [
+        "s6",
+        "s0"
+      ]
+    ]
+  }
+}

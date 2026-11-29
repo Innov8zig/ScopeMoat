@@ -1,0 +1,61 @@
+{
+  "description": "Two unresolved endpoints: U1 and U2 each reach the CDE only through G, whose forwarding is unknown.",
+  "graph": {
+    "systems": [
+      {
+        "name": "card",
+        "zone": "z-card",
+        "stores_pan": false,
+        "processes_pan": true
+      },
+      {
+        "name": "bastion",
+        "zone": "z-admin",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "G",
+        "zone": "z-g",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "U1",
+        "zone": "z-u1",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "U2",
+        "zone": "z-u2",
+        "stores_pan": false,
+        "processes_pan": false
+      }
+    ],
+    "links": [
+      {
+        "a": "bastion",
+        "b": "card",
+        "segmentation": "none"
+      },
+      {
+        "a": "G",
+        "b": "bastion",
+        "segmentation": "none"
+      },
+      {
+        "a": "U1",
+        "b": "G",
+        "segmentation": "none"
+      },
+      {
+        "a": "U2",
+        "b": "G",
+        "segmentation": "none"
+      }
+    ],
+    "flows": [],
+    "secures": []
+  }
+}

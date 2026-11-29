@@ -1,0 +1,77 @@
+{
+  "description": "Bystander table: Z rides through Y (Y forwards toward I1). Y reaches the CDE only if I1 forwards (unknown). The change will add Y -- I2, a second way in that needs different unknowns.",
+  "graph": {
+    "systems": [
+      {
+        "name": "card",
+        "zone": "z-card",
+        "stores_pan": false,
+        "processes_pan": true
+      },
+      {
+        "name": "bastion",
+        "zone": "z-admin",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "I1",
+        "zone": "z-i1",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "I2",
+        "zone": "z-i2",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "Y",
+        "zone": "z-y",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "Z",
+        "zone": "z-z",
+        "stores_pan": false,
+        "processes_pan": false
+      }
+    ],
+    "links": [
+      {
+        "a": "bastion",
+        "b": "card",
+        "segmentation": "none"
+      },
+      {
+        "a": "I1",
+        "b": "bastion",
+        "segmentation": "none"
+      },
+      {
+        "a": "I2",
+        "b": "bastion",
+        "segmentation": "none"
+      },
+      {
+        "a": "Y",
+        "b": "I1",
+        "segmentation": "none",
+        "relay": {
+          "Y": {
+            "status": "usable"
+          }
+        }
+      },
+      {
+        "a": "Z",
+        "b": "Y",
+        "segmentation": "none"
+      }
+    ],
+    "flows": [],
+    "secures": []
+  }
+}

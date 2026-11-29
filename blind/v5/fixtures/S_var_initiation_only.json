@@ -1,0 +1,30 @@
+{
+  "description": "S variant, initiation only: orders-api may also start traffic to checkout-api; relay still none.",
+  "overrides": [
+    {
+      "a": "checkout-api",
+      "b": "orders-api",
+      "segmentation": "restricted",
+      "operation": "token-push",
+      "relay": {
+        "orders-api": {
+          "status": "none"
+        }
+      }
+    },
+    [
+      "data-warehouse",
+      "bi-dashboards",
+      "validated"
+    ]
+  ],
+  "flow_facts": [
+    {
+      "source": "checkout-api",
+      "target": "orders-api",
+      "data": "TOKEN",
+      "mechanism": "direct"
+    }
+  ],
+  "restricted_hops": "review"
+}

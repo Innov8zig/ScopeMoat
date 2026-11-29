@@ -1,0 +1,140 @@
+{
+  "description": "Oracle counterexample that kills the one-pair prune when it adds a forwarding fact the upstream route would not add (relay recorded on that pair).",
+  "graph": {
+    "systems": [
+      {
+        "name": "s0",
+        "zone": "z0",
+        "stores_pan": true,
+        "processes_pan": true
+      },
+      {
+        "name": "s1",
+        "zone": "flat",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "s2",
+        "zone": "z2",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "s3",
+        "zone": "flat",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "s4",
+        "zone": "z4",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "s5",
+        "zone": "z5",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "s6",
+        "zone": "flat",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "s7",
+        "zone": "z7",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "s8",
+        "zone": "flat",
+        "stores_pan": false,
+        "processes_pan": false
+      }
+    ],
+    "links": [
+      {
+        "a": "s0",
+        "b": "s1",
+        "segmentation": "none"
+      },
+      {
+        "a": "s1",
+        "b": "s2",
+        "segmentation": "none",
+        "relay": {
+          "s2": {
+            "status": "unknown"
+          }
+        }
+      },
+      {
+        "a": "s2",
+        "b": "s3",
+        "segmentation": "restricted"
+      },
+      {
+        "a": "s3",
+        "b": "s4",
+        "segmentation": "none",
+        "relay": {
+          "s4": {
+            "status": "usable"
+          }
+        }
+      },
+      {
+        "a": "s4",
+        "b": "s5",
+        "segmentation": "none",
+        "relay": {
+          "s5": {
+            "status": "usable"
+          }
+        }
+      },
+      {
+        "a": "s5",
+        "b": "s6",
+        "segmentation": "restricted",
+        "relay": {
+          "s6": {
+            "status": "usable"
+          }
+        },
+        "operation": "token-push"
+      },
+      {
+        "a": "s6",
+        "b": "s7",
+        "segmentation": "validated",
+        "relay": {
+          "s6": {
+            "status": "unknown"
+          }
+        },
+        "operation": "token-push"
+      },
+      {
+        "a": "s7",
+        "b": "s8",
+        "segmentation": "validated"
+      },
+      {
+        "a": "s5",
+        "b": "s1",
+        "segmentation": "missing",
+        "from": {
+          "s1": "validated"
+        }
+      }
+    ],
+    "flows": [],
+    "secures": []
+  }
+}

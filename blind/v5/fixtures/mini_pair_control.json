@@ -1,0 +1,47 @@
+{
+  "description": "Same-pair control across zones: x (zone x) -- h (zone app); traffic started by x is blocked (validated). h reaches card over a restricted link and forwards.",
+  "graph": {
+    "systems": [
+      {
+        "name": "card",
+        "zone": "z-card",
+        "stores_pan": false,
+        "processes_pan": true
+      },
+      {
+        "name": "h",
+        "zone": "app",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "x",
+        "zone": "z-x",
+        "stores_pan": false,
+        "processes_pan": false
+      }
+    ],
+    "links": [
+      {
+        "a": "h",
+        "b": "card",
+        "segmentation": "restricted",
+        "relay": {
+          "h": {
+            "status": "usable"
+          }
+        }
+      },
+      {
+        "a": "x",
+        "b": "h",
+        "segmentation": "none",
+        "from": {
+          "x": "validated"
+        }
+      }
+    ],
+    "flows": [],
+    "secures": []
+  }
+}

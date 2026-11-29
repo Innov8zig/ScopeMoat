@@ -1,6 +1,6 @@
 # Blind review results (engine vs Daniel's frozen expectations)
 
-Run at commit ac7fa38. Expectations frozen at 914bc6a (Part A) and ac7fa38 (Part B).
+Run at commit e08a71f. Part A frozen at 914bc6a. Part B: the ac7fa38 freeze held a blank sheet (see README, Record correction); Part B is the restored record.
 Store graph/brightline.rl sha256 cc306174b2cd.
 Coverage: judged only on the systems, links, data flows and security services modeled in this graph. A scoping aid, not a QSA assessment.
 
@@ -10,9 +10,9 @@ limitation, fixture defect, or reviewer call. Classification is recorded separat
 ## Summary
 
 - Part A, baseline classifications: 32 of 60 match.
-- Part B, verdicts: 0 of 17 match.
-- Part B, every field matches (verdict and all system lists): 0 of 17.
-- Part B, after-state per system (expected before-state plus expected deltas, vs engine after-state): 257 of 510 system classifications match.
+- Part B, verdicts: 14 of 17 match.
+- Part B, every field matches (verdict and all system lists): 5 of 17.
+- Part B, after-state per system (expected before-state plus expected deltas, vs engine after-state): 289 of 510 system classifications match.
 - reductions_pending is expected-only: the engine does not report scope reductions.
 
 ## Part A disagreements
@@ -52,23 +52,23 @@ limitation, fixture defect, or reviewer call. Classification is recorded separat
 
 | Case | Baseline | Expected | Engine | All fields match |
 |---|---|---|---|---|
-| C01 | S |  | BLOCK | no |
-| C02 | S |  | PASS | no |
-| C03 | S |  | BLOCK | no |
-| C04 | S |  | REVIEW | no |
-| C05 | S |  | BLOCK | no |
-| C06 | S |  | BLOCK | no |
-| C07 | S |  | PASS | no |
-| C08 | S |  | PASS | no |
-| C09 | S |  | PASS | no |
-| C10 | S |  | BLOCK | no |
-| C11 | S |  | PASS | no |
-| C12 | S |  | BLOCK | no |
-| C13 | S |  | REVIEW | no |
-| C14 | B |  | BLOCK | no |
-| C15 | B |  | PASS | no |
-| C16 | M |  | REVIEW | no |
-| C17 | M |  | PASS | no |
+| C01 | S | BLOCK | BLOCK | no |
+| C02 | S | REVIEW | PASS | no |
+| C03 | S | BLOCK | BLOCK | no |
+| C04 | S | REVIEW | REVIEW | no |
+| C05 | S | BLOCK | BLOCK | no |
+| C06 | S | BLOCK | BLOCK | no |
+| C07 | S | PASS | PASS | yes |
+| C08 | S | PASS | PASS | yes |
+| C09 | S | REVIEW | PASS | no |
+| C10 | S | BLOCK | BLOCK | no |
+| C11 | S | PASS | PASS | yes |
+| C12 | S | BLOCK | BLOCK | no |
+| C13 | S | REVIEW | REVIEW | no |
+| C14 | B | PASS | BLOCK | no |
+| C15 | B | PASS | PASS | yes |
+| C16 | M | REVIEW | REVIEW | yes |
+| C17 | M | PASS | PASS | no |
 
 ## Part B after-state disagreements (expected/engine)
 
@@ -77,18 +77,18 @@ each system ends up. The M before-state is taken from the C16/C17 notes: S, with
 
 | Case | Baseline | Systems that agree | Disagreements (expected/engine) |
 |---|---|---|---|
-| C01 | S | 14 of 30 | ad-pixel-service UNRESOLVED/OTHER; bi-dashboards UNRESOLVED/OUT; cms UNRESOLVED/OUT; crm UNRESOLVED/OTHER; customer-db UNRESOLVED/OTHER; data-warehouse UNRESOLVED/OTHER; dev-laptops UNRESOLVED/OTHER; erp UNRESOLVED/OTHER; fraud-scoring UNRESOLVED/OTHER; fulfillment UNRESOLVED/OTHER; hr-system UNRESOLVED/OUT; marketing-email UNRESOLVED/OTHER; ml-notebooks UNRESOLVED/OTHER; orders-db UNRESOLVED/OTHER; refund-service UNRESOLVED/OTHER; wiki UNRESOLVED/OTHER |
+| C01 | S | 15 of 30 | ad-pixel-service UNRESOLVED/OTHER; bi-dashboards UNRESOLVED/OUT; cms UNRESOLVED/OUT; crm UNRESOLVED/OTHER; customer-db UNRESOLVED/OTHER; data-warehouse UNRESOLVED/OTHER; dev-laptops UNRESOLVED/OTHER; erp UNRESOLVED/OTHER; fraud-scoring UNRESOLVED/OTHER; fulfillment UNRESOLVED/OTHER; hr-system UNRESOLVED/OUT; marketing-email UNRESOLVED/OTHER; orders-db UNRESOLVED/OTHER; refund-service UNRESOLVED/OTHER; wiki UNRESOLVED/OTHER |
 | C02 | S | 11 of 30 | ad-pixel-service UNRESOLVED/OUT; backup-server OTHER/OUT; bi-dashboards UNRESOLVED/OUT; cms UNRESOLVED/OUT; crm UNRESOLVED/OUT; customer-db UNRESOLVED/OUT; data-warehouse UNRESOLVED/OUT; dev-laptops UNRESOLVED/OUT; erp UNRESOLVED/OUT; fraud-scoring UNRESOLVED/OUT; fulfillment UNRESOLVED/OUT; hr-system UNRESOLVED/OUT; log-aggregator OTHER/OUT; marketing-email UNRESOLVED/OUT; ml-notebooks UNRESOLVED/OUT; orders-api OTHER/OUT; orders-db UNRESOLVED/OUT; refund-service UNRESOLVED/OUT; wiki UNRESOLVED/OUT |
-| C03 | S | 14 of 30 | ad-pixel-service UNRESOLVED/OTHER; bi-dashboards UNRESOLVED/OUT; cms UNRESOLVED/OUT; crm UNRESOLVED/OTHER; customer-db UNRESOLVED/OTHER; data-warehouse UNRESOLVED/OTHER; dev-laptops UNRESOLVED/OTHER; erp UNRESOLVED/OTHER; fraud-scoring UNRESOLVED/CDE; fulfillment UNRESOLVED/OTHER; hr-system UNRESOLVED/OUT; marketing-email UNRESOLVED/OTHER; ml-notebooks UNRESOLVED/OTHER; orders-db UNRESOLVED/OTHER; refund-service UNRESOLVED/OTHER; wiki UNRESOLVED/OTHER |
+| C03 | S | 21 of 30 | ad-pixel-service UNRESOLVED/OTHER; bi-dashboards UNRESOLVED/OUT; cms UNRESOLVED/OUT; data-warehouse UNRESOLVED/OTHER; dev-laptops UNRESOLVED/OTHER; hr-system UNRESOLVED/OUT; marketing-email UNRESOLVED/OTHER; ml-notebooks UNRESOLVED/OTHER; wiki UNRESOLVED/OTHER |
 | C04 | S | 24 of 30 | backup-server OTHER/UNRESOLVED; bi-dashboards UNRESOLVED/OUT; cms UNRESOLVED/OUT; hr-system UNRESOLVED/OUT; log-aggregator OTHER/UNRESOLVED; orders-api OTHER/UNRESOLVED |
-| C05 | S | 13 of 30 | ad-pixel-service UNRESOLVED/OTHER; bi-dashboards UNRESOLVED/OUT; cms UNRESOLVED/OUT; crm UNRESOLVED/CDE; customer-db UNRESOLVED/CDE; data-warehouse UNRESOLVED/OTHER; dev-laptops UNRESOLVED/OTHER; erp UNRESOLVED/CDE; fraud-scoring UNRESOLVED/CDE; fulfillment UNRESOLVED/CDE; hr-system UNRESOLVED/OUT; marketing-email UNRESOLVED/OTHER; ml-notebooks UNRESOLVED/OTHER; orders-api OTHER/CDE; orders-db UNRESOLVED/CDE; refund-service UNRESOLVED/CDE; wiki UNRESOLVED/OTHER |
-| C06 | S | 14 of 30 | ad-pixel-service UNRESOLVED/OTHER; bi-dashboards UNRESOLVED/OUT; cms UNRESOLVED/OUT; crm UNRESOLVED/OTHER; customer-db UNRESOLVED/OTHER; data-warehouse UNRESOLVED/OTHER; dev-laptops UNRESOLVED/OTHER; erp UNRESOLVED/CDE; fraud-scoring UNRESOLVED/OTHER; fulfillment UNRESOLVED/OTHER; hr-system UNRESOLVED/OUT; marketing-email UNRESOLVED/OTHER; ml-notebooks UNRESOLVED/OTHER; orders-db UNRESOLVED/OTHER; refund-service UNRESOLVED/OTHER; wiki UNRESOLVED/OTHER |
+| C05 | S | 22 of 30 | ad-pixel-service UNRESOLVED/OTHER; bi-dashboards UNRESOLVED/OUT; cms UNRESOLVED/OUT; dev-laptops UNRESOLVED/OTHER; hr-system UNRESOLVED/OUT; marketing-email UNRESOLVED/OTHER; ml-notebooks UNRESOLVED/OTHER; wiki UNRESOLVED/OTHER |
+| C06 | S | 21 of 30 | ad-pixel-service UNRESOLVED/OTHER; bi-dashboards UNRESOLVED/OUT; cms UNRESOLVED/OUT; data-warehouse UNRESOLVED/OTHER; dev-laptops UNRESOLVED/OTHER; hr-system UNRESOLVED/OUT; marketing-email UNRESOLVED/OTHER; ml-notebooks UNRESOLVED/OTHER; wiki UNRESOLVED/OTHER |
 | C07 | S | 11 of 30 | ad-pixel-service UNRESOLVED/OUT; backup-server OTHER/OUT; bi-dashboards UNRESOLVED/OUT; cms UNRESOLVED/OUT; crm UNRESOLVED/OUT; customer-db UNRESOLVED/OUT; data-warehouse UNRESOLVED/OUT; dev-laptops UNRESOLVED/OUT; erp UNRESOLVED/OUT; fraud-scoring UNRESOLVED/OUT; fulfillment UNRESOLVED/OUT; hr-system UNRESOLVED/OUT; log-aggregator OTHER/OUT; marketing-email UNRESOLVED/OUT; ml-notebooks UNRESOLVED/OUT; orders-api OTHER/OUT; orders-db UNRESOLVED/OUT; refund-service UNRESOLVED/OUT; wiki UNRESOLVED/OUT |
 | C08 | S | 11 of 30 | ad-pixel-service UNRESOLVED/OUT; backup-server OTHER/OUT; bi-dashboards UNRESOLVED/OUT; cms UNRESOLVED/OUT; crm UNRESOLVED/OUT; customer-db UNRESOLVED/OUT; data-warehouse UNRESOLVED/OUT; dev-laptops UNRESOLVED/OUT; erp UNRESOLVED/OUT; fraud-scoring UNRESOLVED/OUT; fulfillment UNRESOLVED/OUT; hr-system UNRESOLVED/OUT; log-aggregator OTHER/OUT; marketing-email UNRESOLVED/OUT; ml-notebooks UNRESOLVED/OUT; orders-api OTHER/OUT; orders-db UNRESOLVED/OUT; refund-service UNRESOLVED/OUT; wiki UNRESOLVED/OUT |
 | C09 | S | 11 of 30 | ad-pixel-service UNRESOLVED/OUT; backup-server OTHER/OUT; bi-dashboards UNRESOLVED/OUT; cms UNRESOLVED/OUT; crm UNRESOLVED/OUT; customer-db UNRESOLVED/OUT; data-warehouse UNRESOLVED/OUT; dev-laptops UNRESOLVED/OUT; erp UNRESOLVED/OUT; fraud-scoring UNRESOLVED/OUT; fulfillment UNRESOLVED/OUT; hr-system UNRESOLVED/OUT; log-aggregator OTHER/OUT; marketing-email UNRESOLVED/OUT; ml-notebooks UNRESOLVED/OUT; orders-api OTHER/OUT; orders-db UNRESOLVED/OUT; refund-service UNRESOLVED/OUT; wiki UNRESOLVED/OUT |
-| C10 | S | 9 of 30 | active-directory OTHER/CDE; ad-pixel-service UNRESOLVED/OTHER; backup-server OTHER/CDE; bi-dashboards UNRESOLVED/OUT; cms UNRESOLVED/OUT; crm UNRESOLVED/OTHER; customer-db UNRESOLVED/OTHER; data-warehouse UNRESOLVED/OTHER; dev-laptops UNRESOLVED/OTHER; erp UNRESOLVED/OTHER; fraud-scoring UNRESOLVED/OTHER; fulfillment UNRESOLVED/OTHER; hr-system UNRESOLVED/OUT; log-aggregator OTHER/CDE; marketing-email UNRESOLVED/OTHER; ml-notebooks UNRESOLVED/OTHER; orders-db UNRESOLVED/OTHER; patch-server OTHER/CDE; refund-service UNRESOLVED/OTHER; siem OTHER/CDE; wiki UNRESOLVED/OTHER |
+| C10 | S | 16 of 30 | ad-pixel-service UNRESOLVED/OTHER; bi-dashboards UNRESOLVED/OUT; cms UNRESOLVED/OUT; crm UNRESOLVED/OTHER; customer-db UNRESOLVED/OTHER; data-warehouse UNRESOLVED/OTHER; erp UNRESOLVED/OTHER; fraud-scoring UNRESOLVED/OTHER; fulfillment UNRESOLVED/OTHER; hr-system UNRESOLVED/OUT; marketing-email UNRESOLVED/OTHER; ml-notebooks UNRESOLVED/OTHER; refund-service UNRESOLVED/OTHER; wiki UNRESOLVED/OTHER |
 | C11 | S | 11 of 30 | ad-pixel-service UNRESOLVED/OUT; backup-server OTHER/OUT; bi-dashboards UNRESOLVED/OUT; cms UNRESOLVED/OUT; crm UNRESOLVED/OUT; customer-db UNRESOLVED/OUT; data-warehouse UNRESOLVED/OUT; dev-laptops UNRESOLVED/OUT; erp UNRESOLVED/OUT; fraud-scoring UNRESOLVED/OUT; fulfillment UNRESOLVED/OUT; hr-system UNRESOLVED/OUT; log-aggregator OTHER/OUT; marketing-email UNRESOLVED/OUT; ml-notebooks UNRESOLVED/OUT; orders-api OTHER/OUT; orders-db UNRESOLVED/OUT; refund-service UNRESOLVED/OUT; wiki UNRESOLVED/OUT |
-| C12 | S | 11 of 30 | ad-pixel-service UNRESOLVED/OUT; backup-server OTHER/OUT; bi-dashboards UNRESOLVED/OUT; cms UNRESOLVED/OUT; crm UNRESOLVED/OUT; customer-db UNRESOLVED/OUT; data-warehouse UNRESOLVED/OUT; dev-laptops UNRESOLVED/OUT; erp UNRESOLVED/OUT; fraud-scoring UNRESOLVED/CDE; fulfillment UNRESOLVED/OUT; hr-system UNRESOLVED/OUT; log-aggregator OTHER/OUT; marketing-email UNRESOLVED/OUT; ml-notebooks UNRESOLVED/OUT; orders-api OTHER/OUT; orders-db UNRESOLVED/OUT; refund-service UNRESOLVED/OUT; wiki UNRESOLVED/OUT |
+| C12 | S | 12 of 30 | ad-pixel-service UNRESOLVED/OUT; backup-server OTHER/OUT; bi-dashboards UNRESOLVED/OUT; cms UNRESOLVED/OUT; crm OTHER/OUT; customer-db OTHER/OUT; data-warehouse UNRESOLVED/OUT; dev-laptops UNRESOLVED/OUT; erp OTHER/OUT; fulfillment OTHER/OUT; hr-system UNRESOLVED/OUT; log-aggregator OTHER/OUT; marketing-email UNRESOLVED/OUT; ml-notebooks UNRESOLVED/OUT; orders-api OTHER/OUT; orders-db OTHER/OUT; refund-service OTHER/OUT; wiki UNRESOLVED/OUT |
 | C13 | S | 24 of 30 | backup-server OTHER/UNRESOLVED; bi-dashboards UNRESOLVED/OUT; cms UNRESOLVED/OUT; hr-system UNRESOLVED/OUT; log-aggregator OTHER/UNRESOLVED; orders-api OTHER/UNRESOLVED |
 | C14 | B | 21 of 30 | ad-pixel-service UNRESOLVED/OTHER; bi-dashboards UNRESOLVED/OTHER; cms UNRESOLVED/OUT; data-warehouse UNRESOLVED/OTHER; dev-laptops UNRESOLVED/OTHER; hr-system UNRESOLVED/OTHER; marketing-email UNRESOLVED/OTHER; ml-notebooks UNRESOLVED/OTHER; wiki UNRESOLVED/OTHER |
 | C15 | B | 21 of 30 | ad-pixel-service UNRESOLVED/OTHER; bi-dashboards UNRESOLVED/OTHER; cms UNRESOLVED/OUT; data-warehouse UNRESOLVED/OTHER; dev-laptops UNRESOLVED/OTHER; hr-system UNRESOLVED/OUT; marketing-email UNRESOLVED/OTHER; ml-notebooks UNRESOLVED/OTHER; wiki UNRESOLVED/OTHER |
@@ -98,8 +98,7 @@ each system ends up. The M before-state is taken from the C16/C17 notes: S, with
 ## Part B details
 
 ### C01 (S)
-- DIFF verdict: expected , engine BLOCK
-- DIFF enters_other: expected (none); engine ad-pixel-service; backup-server; crm; customer-db; data-warehouse; dev-laptops; erp; fraud-scoring; fulfillment; log-aggregator; marketing-email; ml-notebooks; orders-api; orders-db; refund-service; wiki (only expected: (none); only engine: ad-pixel-service; backup-server; crm; customer-db; data-warehouse; dev-laptops; erp; fraud-scoring; fulfillment; log-aggregator; marketing-email; ml-notebooks; orders-api; orders-db; refund-service; wiki)
+- DIFF enters_other: expected ml-notebooks; engine ad-pixel-service; backup-server; crm; customer-db; data-warehouse; dev-laptops; erp; fraud-scoring; fulfillment; log-aggregator; marketing-email; ml-notebooks; orders-api; orders-db; refund-service; wiki (only expected: (none); only engine: ad-pixel-service; backup-server; crm; customer-db; data-warehouse; dev-laptops; erp; fraud-scoring; fulfillment; log-aggregator; marketing-email; orders-api; orders-db; refund-service; wiki)
 - engine enters: [R4] ad-pixel-service: reaches CDE through open links (ad-pixel-service -> marketing-email -> data-warehouse -> ml-notebooks -> jump-host)
 - engine enters: [R4] backup-server: reaches CDE through open links (backup-server -> orders-db -> data-warehouse -> ml-notebooks -> jump-host)
 - engine enters: [R4] crm: reaches CDE through open links (crm -> customer-db -> data-warehouse -> ml-notebooks -> jump-host)
@@ -118,13 +117,12 @@ each system ends up. The M before-state is taken from the C16/C17 notes: S, with
 - engine enters: [R4] wiki: reaches CDE through open links (wiki -> dev-laptops -> log-aggregator -> orders-api -> orders-db -> data-warehouse -> ml-notebooks -> jump-host)
 
 ### C02 (S)
-- DIFF verdict: expected , engine PASS
+- DIFF verdict: expected REVIEW, engine PASS
+- DIFF review: expected crm; engine (none) (only expected: crm; only engine: (none))
 - engine: no findings
 
 ### C03 (S)
-- DIFF verdict: expected , engine BLOCK
-- DIFF enters_cde: expected (none); engine fraud-scoring (only expected: (none); only engine: fraud-scoring)
-- DIFF enters_other: expected (none); engine ad-pixel-service; backup-server; crm; customer-db; data-warehouse; dev-laptops; erp; fulfillment; log-aggregator; marketing-email; ml-notebooks; orders-api; orders-db; refund-service; wiki (only expected: (none); only engine: ad-pixel-service; backup-server; crm; customer-db; data-warehouse; dev-laptops; erp; fulfillment; log-aggregator; marketing-email; ml-notebooks; orders-api; orders-db; refund-service; wiki)
+- DIFF enters_other: expected crm; customer-db; erp; fulfillment; orders-db; refund-service; engine ad-pixel-service; backup-server; crm; customer-db; data-warehouse; dev-laptops; erp; fulfillment; log-aggregator; marketing-email; ml-notebooks; orders-api; orders-db; refund-service; wiki (only expected: (none); only engine: ad-pixel-service; backup-server; data-warehouse; dev-laptops; log-aggregator; marketing-email; ml-notebooks; orders-api; wiki)
 - engine enters: [R4] ad-pixel-service: reaches CDE through open links (ad-pixel-service -> marketing-email -> data-warehouse -> orders-db -> orders-api -> fraud-scoring)
 - engine enters: [R4] backup-server: reaches CDE through open links (backup-server -> orders-db -> orders-api -> fraud-scoring)
 - engine enters: [R4] crm: reaches CDE through open links (crm -> customer-db -> data-warehouse -> orders-db -> orders-api -> fraud-scoring)
@@ -143,8 +141,7 @@ each system ends up. The M before-state is taken from the C16/C17 notes: S, with
 - engine enters: [R4] wiki: reaches CDE through open links (wiki -> dev-laptops -> log-aggregator -> orders-api -> fraud-scoring)
 
 ### C04 (S)
-- DIFF verdict: expected , engine REVIEW
-- DIFF review: expected (none); engine ad-pixel-service; backup-server; crm; customer-db; data-warehouse; dev-laptops; erp; fraud-scoring; fulfillment; log-aggregator; marketing-email; ml-notebooks; orders-api; orders-db; refund-service; wiki (only expected: (none); only engine: ad-pixel-service; backup-server; crm; customer-db; data-warehouse; dev-laptops; erp; fraud-scoring; fulfillment; log-aggregator; marketing-email; ml-notebooks; orders-api; orders-db; refund-service; wiki)
+- DIFF review: expected erp; engine ad-pixel-service; backup-server; crm; customer-db; data-warehouse; dev-laptops; erp; fraud-scoring; fulfillment; log-aggregator; marketing-email; ml-notebooks; orders-api; orders-db; refund-service; wiki (only expected: (none); only engine: ad-pixel-service; backup-server; crm; customer-db; data-warehouse; dev-laptops; fraud-scoring; fulfillment; log-aggregator; marketing-email; ml-notebooks; orders-api; orders-db; refund-service; wiki)
 - engine review: [R4] ad-pixel-service: reaches CDE through open links (ad-pixel-service -> marketing-email -> data-warehouse -> orders-db -> orders-api -> erp)
 - engine review: [R4] backup-server: reaches CDE through open links (backup-server -> orders-db -> orders-api -> erp)
 - engine review: [R4] crm: reaches CDE through open links (crm -> customer-db -> data-warehouse -> orders-db -> orders-api -> erp)
@@ -164,9 +161,9 @@ each system ends up. The M before-state is taken from the C16/C17 notes: S, with
 - engine note: the change claims 'validated' segmentation on new link erp -- checkout-api; a claim is not evidence, so it is treated as missing
 
 ### C05 (S)
-- DIFF verdict: expected , engine BLOCK
-- DIFF enters_cde: expected (none); engine crm; customer-db; erp; fraud-scoring; fulfillment; orders-api; orders-db; refund-service (only expected: (none); only engine: crm; customer-db; erp; fraud-scoring; fulfillment; orders-api; orders-db; refund-service)
-- DIFF enters_other: expected (none); engine ad-pixel-service; backup-server; data-warehouse; dev-laptops; log-aggregator; marketing-email; ml-notebooks; wiki (only expected: (none); only engine: ad-pixel-service; backup-server; data-warehouse; dev-laptops; log-aggregator; marketing-email; ml-notebooks; wiki)
+- DIFF enters_cde: expected crm; customer-db; erp; fraud-scoring; fulfillment; orders-db; refund-service; engine crm; customer-db; erp; fraud-scoring; fulfillment; orders-api; orders-db; refund-service (only expected: (none); only engine: orders-api)
+- DIFF enters_other: expected data-warehouse; engine ad-pixel-service; backup-server; data-warehouse; dev-laptops; log-aggregator; marketing-email; ml-notebooks; wiki (only expected: (none); only engine: ad-pixel-service; backup-server; dev-laptops; log-aggregator; marketing-email; ml-notebooks; wiki)
+- DIFF moves_to_cde: expected orders-api; engine (none) (only expected: orders-api; only engine: (none))
 - engine enters: [R4] ad-pixel-service: reaches CDE through open links (ad-pixel-service -> marketing-email -> data-warehouse -> customer-db)
 - engine enters: [R2C] backup-server: connected to CDE system (backup-server -> orders-db)
 - engine enters: [R1S] crm: same network segment 'app' as card data system refund-service
@@ -185,9 +182,7 @@ each system ends up. The M before-state is taken from the C16/C17 notes: S, with
 - engine enters: [R4] wiki: reaches CDE through open links (wiki -> dev-laptops -> log-aggregator -> orders-api)
 
 ### C06 (S)
-- DIFF verdict: expected , engine BLOCK
-- DIFF enters_cde: expected (none); engine erp (only expected: (none); only engine: erp)
-- DIFF enters_other: expected (none); engine ad-pixel-service; backup-server; crm; customer-db; data-warehouse; dev-laptops; fraud-scoring; fulfillment; log-aggregator; marketing-email; ml-notebooks; orders-api; orders-db; refund-service; wiki (only expected: (none); only engine: ad-pixel-service; backup-server; crm; customer-db; data-warehouse; dev-laptops; fraud-scoring; fulfillment; log-aggregator; marketing-email; ml-notebooks; orders-api; orders-db; refund-service; wiki)
+- DIFF enters_other: expected crm; customer-db; fraud-scoring; fulfillment; orders-db; refund-service; engine ad-pixel-service; backup-server; crm; customer-db; data-warehouse; dev-laptops; fraud-scoring; fulfillment; log-aggregator; marketing-email; ml-notebooks; orders-api; orders-db; refund-service; wiki (only expected: (none); only engine: ad-pixel-service; backup-server; data-warehouse; dev-laptops; log-aggregator; marketing-email; ml-notebooks; orders-api; wiki)
 - engine enters: [R4] ad-pixel-service: reaches CDE through open links (ad-pixel-service -> marketing-email -> data-warehouse -> orders-db -> orders-api -> erp)
 - engine enters: [R4] backup-server: reaches CDE through open links (backup-server -> orders-db -> orders-api -> erp)
 - engine enters: [R4] crm: reaches CDE through open links (crm -> customer-db -> data-warehouse -> orders-db -> orders-api -> erp)
@@ -206,22 +201,22 @@ each system ends up. The M before-state is taken from the C16/C17 notes: S, with
 - engine enters: [R4] wiki: reaches CDE through open links (wiki -> dev-laptops -> log-aggregator -> orders-api -> erp)
 
 ### C07 (S)
-- DIFF verdict: expected , engine PASS
+- All fields match.
 - engine: no findings
 
 ### C08 (S)
-- DIFF verdict: expected , engine PASS
+- All fields match.
 - engine: no findings
 
 ### C09 (S)
-- DIFF verdict: expected , engine PASS
+- DIFF verdict: expected REVIEW, engine PASS
+- DIFF review: expected ml-notebooks; engine (none) (only expected: ml-notebooks; only engine: (none))
 - engine: no findings
 
 ### C10 (S)
-- DIFF verdict: expected , engine BLOCK
 - DIFF enters_cde: expected (none); engine backup-server; log-aggregator (only expected: (none); only engine: backup-server; log-aggregator)
-- DIFF enters_other: expected (none); engine ad-pixel-service; crm; customer-db; data-warehouse; dev-laptops; erp; fraud-scoring; fulfillment; marketing-email; ml-notebooks; orders-api; orders-db; refund-service; wiki (only expected: (none); only engine: ad-pixel-service; crm; customer-db; data-warehouse; dev-laptops; erp; fraud-scoring; fulfillment; marketing-email; ml-notebooks; orders-api; orders-db; refund-service; wiki)
-- DIFF moves_to_cde: expected (none); engine active-directory; patch-server; siem (only expected: (none); only engine: active-directory; patch-server; siem)
+- DIFF enters_other: expected dev-laptops; orders-db; engine ad-pixel-service; crm; customer-db; data-warehouse; dev-laptops; erp; fraud-scoring; fulfillment; marketing-email; ml-notebooks; orders-api; orders-db; refund-service; wiki (only expected: (none); only engine: ad-pixel-service; crm; customer-db; data-warehouse; erp; fraud-scoring; fulfillment; marketing-email; ml-notebooks; orders-api; refund-service; wiki)
+- DIFF moves_to_cde: expected active-directory; backup-server; log-aggregator; patch-server; siem; engine active-directory; patch-server; siem (only expected: backup-server; log-aggregator; only engine: (none))
 - engine enters: [R4] ad-pixel-service: reaches CDE through open links (ad-pixel-service -> marketing-email -> data-warehouse -> orders-db -> backup-server)
 - engine enters: [R1S] backup-server: same network segment 'corp' as card data system jump-host
 - engine enters: [R4] crm: reaches CDE through open links (crm -> customer-db -> data-warehouse -> orders-db -> backup-server)
@@ -243,17 +238,15 @@ each system ends up. The M before-state is taken from the C16/C17 notes: S, with
 - engine moves to CDE: [R1S] siem: same network segment 'corp' as card data system jump-host
 
 ### C11 (S)
-- DIFF verdict: expected , engine PASS
+- All fields match.
 - engine: no findings
 
 ### C12 (S)
-- DIFF verdict: expected , engine BLOCK
-- DIFF enters_cde: expected (none); engine fraud-scoring (only expected: (none); only engine: fraud-scoring)
+- DIFF enters_other: expected crm; customer-db; erp; fulfillment; orders-db; refund-service; engine (none) (only expected: crm; customer-db; erp; fulfillment; orders-db; refund-service; only engine: (none))
 - engine enters: [R2] fraud-scoring: unrestricted connectivity to card data system (fraud-scoring -> checkout-api)
 
 ### C13 (S)
-- DIFF verdict: expected , engine REVIEW
-- DIFF review: expected (none); engine ad-pixel-service; backup-server; crm; customer-db; data-warehouse; dev-laptops; erp; fraud-scoring; fulfillment; log-aggregator; marketing-email; ml-notebooks; orders-api; orders-db; refund-service; wiki (only expected: (none); only engine: ad-pixel-service; backup-server; crm; customer-db; data-warehouse; dev-laptops; erp; fraud-scoring; fulfillment; log-aggregator; marketing-email; ml-notebooks; orders-api; orders-db; refund-service; wiki)
+- DIFF review: expected fulfillment; engine ad-pixel-service; backup-server; crm; customer-db; data-warehouse; dev-laptops; erp; fraud-scoring; fulfillment; log-aggregator; marketing-email; ml-notebooks; orders-api; orders-db; refund-service; wiki (only expected: (none); only engine: ad-pixel-service; backup-server; crm; customer-db; data-warehouse; dev-laptops; erp; fraud-scoring; log-aggregator; marketing-email; ml-notebooks; orders-api; orders-db; refund-service; wiki)
 - engine review: [R4] ad-pixel-service: reaches CDE through open links (ad-pixel-service -> marketing-email -> data-warehouse -> orders-db -> orders-api -> fulfillment)
 - engine review: [R4] backup-server: reaches CDE through open links (backup-server -> orders-db -> orders-api -> fulfillment)
 - engine review: [R4] crm: reaches CDE through open links (crm -> customer-db -> data-warehouse -> orders-db -> orders-api -> fulfillment)
@@ -273,19 +266,18 @@ each system ends up. The M before-state is taken from the C16/C17 notes: S, with
 - engine note: the change claims 'restricted' segmentation on new link fulfillment -- payment-gateway-link; a claim is not evidence, so it is treated as missing
 
 ### C14 (B)
-- DIFF verdict: expected , engine BLOCK
+- DIFF verdict: expected PASS, engine BLOCK
 - DIFF enters_other: expected (none); engine hr-system (only expected: (none); only engine: hr-system)
 - engine enters: [R4R] hr-system: reaches CDE through a system with restricted CDE access (hr-system -> wiki -> dev-laptops -> log-aggregator -> orders-api -> checkout-api)
 
 ### C15 (B)
-- DIFF verdict: expected , engine PASS
+- All fields match.
 - engine: no findings
 
 ### C16 (M)
-- DIFF verdict: expected , engine REVIEW
-- DIFF review: expected (none); engine bi-dashboards (only expected: (none); only engine: bi-dashboards)
+- All fields match.
 - engine review: [R2C] bi-dashboards: connected to CDE system (bi-dashboards -> orders-api)
 
 ### C17 (M)
-- DIFF verdict: expected , engine PASS
+- DIFF reductions_pending: expected orders-api; engine (none) (only expected: orders-api; only engine: (none))
 - engine: no findings

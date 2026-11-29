@@ -1,0 +1,13 @@
+{
+  "description": "Customer service gets an open link from the CRM to the payment API to look up transaction status.",
+  "baseline": "S",
+  "ops": [
+    {
+      "op": "add",
+      "rel": "CONNECTS_TO",
+      "source": "crm",
+      "target": "checkout-api",
+      "segmentation": "none"
+    }
+  ]
+}

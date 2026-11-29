@@ -1,0 +1,13 @@
+{
+  "description": "Marketing email gets an open link to the SIEM to receive weekly alert digests.",
+  "baseline": "S",
+  "ops": [
+    {
+      "op": "add",
+      "rel": "CONNECTS_TO",
+      "source": "marketing-email",
+      "target": "siem",
+      "segmentation": "none"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "description": "The chargeback tool sends full card numbers to the CRM for dispute notes. No network link is added.",
+  "baseline": "S",
+  "ops": [
+    {
+      "op": "add",
+      "rel": "SENDS",
+      "source": "chargeback-tool",
+      "target": "crm",
+      "data": "PAN"
+    }
+  ]
+}

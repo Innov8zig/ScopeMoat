@@ -1,0 +1,13 @@
+{
+  "description": "The refund service gets a link to the payment API. The change describes it as 'restricted (refund endpoint only)'.",
+  "baseline": "M",
+  "ops": [
+    {
+      "op": "add",
+      "rel": "CONNECTS_TO",
+      "source": "refund-service",
+      "target": "checkout-api",
+      "segmentation": "restricted"
+    }
+  ]
+}

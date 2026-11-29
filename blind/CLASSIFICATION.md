@@ -1,83 +1,100 @@
-# Blind review: classification of disagreements (DRAFT 2, NOT APPROVED)
+# Blind review: classification and proposed engine rules (DRAFT 3, for Daniel's approval)
 
-Status after ChatGPT review (Nov 29, 09:30): engine changes are on hold until the record is repaired and the unchanged engine is rerun on Daniel's PC.
-- Record: Part B was blank in ac7fa38; restored from the 09:19 paste (README, Record correction). Official before-fix numbers come only from Daniel's rerun.
-- Withdrawn: D4's one-hop limit. C7b has no hop limit; it requires usable onward access, over any number of intermediaries. Replacement under test: onward access recorded as link evidence (below).
-- Withdrawn: D5's "endpoint farther from the CDE" choice. Use the actual direction and role of each endpoint.
-- Corrected: C16 was not a fail-open. The committed engine returned REVIEW, matching. Only C02 and C09 are fail-open against the frozen answers; C14 is a false BLOCK.
-- All prototype numbers below are unverified until inputs and outputs are reproduced on Daniel's PC.
+Prepared Nov 29, 2026 by Claude. Nothing changes in scopeguard/, the store or the fixtures until Daniel approves each rule below. Draft 2 was reviewed by ChatGPT (QSA framing); its three approval checks are answered rule by rule.
 
-Prepared Nov 29, 2026 by Claude. Nothing is fixed in the repo until Daniel approves each line.
-Baseline result (engine at 4251c90, expectations frozen at 914bc6a and ac7fa38): Part A 32/60, Part B verdicts 14/17, after-state 289/510.
+## The record (official, Daniel's PC)
 
-Candidate fixes were prototyped outside the repo and the same scorer was rerun against the same frozen expectations. Prototype numbers show impact only; they are not results.
+- Criteria frozen 4251c90. Part A frozen 914bc6a. Part B restored e08a71f (ac7fa38 held a blank sheet; see README, Record correction).
+- Before-fix result, unchanged engine, 56b3669: Part A 32/60, Part B verdicts 14/17, after-state 289/510.
+- Exactly three verdict disagreements:
+  - C02 (vault pushes tokens to CRM, no link): engine PASS, criteria REVIEW (C7a). Allowed what should be held.
+  - C09 (ML notebooks get an open link to Active Directory): engine PASS, criteria REVIEW (C7b, C2c, C2d). Allowed what should be held.
+  - C14 (HR system to wiki, B): engine BLOCK, criteria PASS (flat office zone already connects them). Blocked what should pass.
+- C16 matched (REVIEW) and is not evidence for any fix.
+- Devpost claim (approved wording): "The blind review found two changes the engine allowed that the predeclared criteria required it to hold for review, and one change it blocked that should have passed."
 
-| Variant | Part A | Part B verdicts | After-state |
-|---|---|---|---|
-| Engine as committed | 32/60 | 14/17 | 289/510 |
-| D1 + D2 + D4 | 59/60 | 15/17 | 502/510 |
-| D1 + D2 + D4 + D5 + D6 | 59/60 | 17/17 | 502/510 |
-| v2: R-A..R-E, S relabeled restricted with onward 'none' | 60/60 | 17/17 | 510/510 |
+## Rules proposed for approval
 
-v2 still uses the withdrawn distance rule for R-D (D5), so v2 is not approvable as is.
+Each rule cites the criterion it implements and the check that tests it. Checks run in blind/prototype/run_prototype.py. Every rule is shown to be tested: switching it off breaks at least one check (ablation matrix below).
 
-## D1. Flat zones are not modeled for reachability. Class: ENGINE BUG
+### R-A. A flow with no recorded link is evidence of a transfer, not of a link (C7a). Fixes C02.
+- The pair gets a link with segmentation 'missing' and onward 'unknown'. Best case: no link. Worst case: open.
+- Result: an ambiguous transfer is REVIEW and names the evidence gap. It never becomes BLOCK on the flow alone; a PAN flow is still BLOCK under C1a because the data itself establishes scope.
+- Checks: a1 (vault to CRM tokens: REVIEW, names crm), a2 (another ambiguous token flow: not BLOCK), a3 (PAN flow with no link: BLOCK).
 
-- Evidence: README model facts and CRITERIA C1c say each zone is one flat, unsegmented network. The engine uses zones only for R1S (same segment as a card data handler); a system on the same zone as a non-handling CDE or in-scope system gets no connectivity from it. Drives log-aggregator and backup-server (S), the app-zone peers in C12, and the C14 BLOCK.
-- Fix: same-zone pairs with no explicit link are an implicit open link. An explicit link between two same-zone systems keeps its own evidence (a tested host-level control between them, SSG p. 13).
+### R-B. Flat zones give reachability (C1c model note). Fixes C14 and the corp/app peer classifications.
+- Two systems in the same zone with no explicit link between them are reachable (open, onward unknown).
+- An explicit link between a same-zone pair keeps its own evidence and overrides the zone (a tested host-level control between them, SSG p. 13). This also settles fixture note F2 (validated warehouse -- BI link inside the analytics zone).
+- Rule order: explicit links first, then zones, then flows, so a flow never downgrades a known flat-zone path to 'missing'. (The prototype first had this the other way round; a removal search caught it: removing orders-api -- fraud-scoring in B wrongly reported fraud-scoring leaving scope. No official case exercised it.)
+- Checks: d4 (C07, same zone: PASS), d6 (C14, B: PASS, not BLOCK), e3 (removing an explicit link between same-zone systems is no reduction).
 
-## D2. A data flow with no network link is invisible. Class: ENGINE BUG (fail-open, C02)
-
-- Evidence: C02 (vault pushes tokens to CRM, no link). Engine PASS; reviewer REVIEW under C7a. A flow is a transfer; the path it uses is unknown.
-- Fix: a flow between two systems with no recorded link adds an implicit link with segmentation 'missing'. The existing worst-case logic then returns REVIEW and names the evidence gap.
-
-## D4 replacement under test (v2): onward access as link evidence
-
+### R-C. Usable onward access, any number of hops (C2a, C2b, C7b, C6b). Answers approval check 1.
 - Each link records segmentation (validated / restricted / none / missing) and onward access (usable / none / unknown).
-- A system with an open or restricted link to an in-scope transit system is in scope. CDE members are transit; another system is transit only if the link it reached the CDE by records onward access 'usable'. Open links default to 'unknown' (C7b: an open link alone does not prove traversal). Restricted links default per restricted_hops (C6b: in_scope -> usable). No hop limit.
-- Worst case treats missing as open and unknown as usable, so unproven chains surface as UNRESOLVED / REVIEW.
-- S: checkout-api -- orders-api restricted, onward 'none' (CDE-initiated token push only). B: restricted, onward usable (C6b).
-- Prototype checks, all passing (workspace only, to be rerun on Daniel's PC):
-  - a1 vault -> CRM TOKEN flow, no link (S): REVIEW, names crm. a2 a second ambiguous token flow is not BLOCK. a3 a PAN flow with no link is BLOCK (C1a on known facts).
-  - b1 B: warehouse -> orders-db -> orders-api -> checkout-api with onward usable on both app links: warehouse UNRESOLVED -> OTHER (multi-intermediary path counts). b2 only one link usable: the chain stops there; bi-dashboards stays UNRESOLVED.
-  - c1 orders-api OTHER in both S and B. c2 orders-db: S UNRESOLVED, B OTHER. c3 mutation: S with onward flipped to usable makes orders-db OTHER, so the attribute decides, not the label.
+- A system with an open or restricted link to a CDE member is in scope (C2a). A system with a link to an in-scope system is in scope only if that system is transit: CDE members are transit; any other system is transit only when the link it reaches the CDE by records onward 'usable'. No hop limit: a path through any number of intermediaries counts if every traversed link is 'usable'.
+- Defaults: open links are 'unknown' (an open chain alone does not prove traversal); restricted links follow restricted_hops (in_scope gives 'usable', C6b). Explicit values override defaults.
+- Worst case treats missing as open and unknown as usable, so an unproven chain is UNRESOLVED (REVIEW at the gate), never OUT and never silently OTHER.
+- Checks: b1 (B: a path through two intermediaries, both links usable: warehouse UNRESOLVED -> OTHER), b2 (only one link usable: the path stops there; BI stays UNRESOLVED).
 
-## D3. Worst case seeded from OTHER systems. Class: NOT NEEDED
+### R-D. New access whose effect on the CDE is unresolved is REVIEW, by who gained what (C7b, C2c, C2d). Fixes C09. Answers approval check 2.
+- Applies when an added link creates new reachability (different zones, no existing link).
+- The flagged system is the endpoint that gained access: it is outside best-case scope, and the other endpoint is either in scope or unresolved by a path that does not run through the flagged system. Operation order (source/target) does not matter.
+- Each flag states what was gained, by role, and the missing fact that would change the verdict:
+  - The other endpoint provides security services to CDE systems: "X can now reach Y, which provides security services to [CDE systems]. Missing fact: whether X can affect those services (identities or access for those systems)."
+  - The other endpoint is in scope only if missing evidence is open: names that link's missing evidence and asks whether X can use Y's access.
+  - The other endpoint is in scope otherwise: asks whether X can use Y's onward access to the CDE.
+- Design choice for approval: when a new link joins two unresolved systems and neither reaches through the other, both are flagged, each with its own missing fact (check d5).
+- Checks: d1 (C09: flags ml-notebooks only; reason names Active Directory's services to checkout-api, orders-api, pos-controller, token-vault), d2 (C16: flags bi-dashboards only; names orders-api -- checkout-api missing evidence), d3 (same change written in reverse: same flag), d5.
 
-- Prototype showed no gain once D1 is in (D1+D2+D4 with or without D3: identical scores). Drop.
+### R-E. Report reductions pending validation (C7d).
+- PASS lists every system that would leave scope or move CDE -> OTHER as "reduction pending validation" (12.5.2, 12.5.2.1; 11.4.5, 11.4.6). The accepted classification stays until validated.
+- Checks: e1 (S: removing the link and its token flow is PASS, orders-api pending validation), e2 (removing the link while the flow stays is REVIEW under C7a: the transfer still happens).
 
-## D4. Multi-hop open chains are treated as usable paths. Class: ENGINE vs CRITERIA (C7b). One-hop fix WITHDRAWN; see replacement above
+### F1. Encode S's token push and B's onward operation explicitly. Answers approval check 3.
+- S (fixture): checkout-api -- orders-api segmentation restricted; onward none; initiator checkout-api; operation "token push from checkout-api to orders-api; orders-api cannot initiate".
+- B (store): segmentation restricted; onward usable; operation "restricted token operation; systems that reach orders-api may use it (C6b)". This is a reviewed store change (hook REVIEW REQUIRED, committed alone after review).
+- Result: orders-api is OTHER in both (C2a). Its neighbors differ: orders-db is UNRESOLVED in S and OTHER in B, because of onward access, not the label.
+- Checks: c1, c2, and c3 (mutation: S with onward flipped to usable makes orders-db OTHER, so the attribute decides).
+- Consequence: the T1 "segmented, PASS" leg no longer exists under the reviewer's criteria. Proposed T1 trio: open (orders-api CDE), restricted with onward none (OTHER; BI change REVIEW), missing (REVIEW). The PASS demonstration moves to a same-zone change (C07 type). T1 tests and demo are restated, not deleted.
 
-- Evidence: R4 puts any system reachable over any chain of open links in scope as OTHER (stated simplification: "an open link gives access through the intermediate system"). CRITERIA C7b (Daniel): only a direct link to a CDE member (C2a), a direct link to a restricted-access system (C6b), or a stipulated usable path counts; anything farther is UNRESOLVED (in scope for planning, REVIEW at the gate).
-- Fix: best case stops after one hop (C2a, and one open hop beyond a restricted-access system for C6b). Longer chains count only in the worst case, so they surface as UNRESOLVED / REVIEW.
-- Effect on the gate: changes that only touch distant systems move from BLOCK to REVIEW. REVIEW still stops the commit (exit 2), so this is not fail-open; it is more precise labeling.
+### Dropped
+- D3 (worst case seeded from every in-scope system): no effect once R-B and R-C are in.
+- Withdrawn in draft 2: the one-hop limit; the "farther from the CDE" endpoint rule.
 
-## D5. New reachability to an unresolved or in-scope system passes. Class: ENGINE BUG (fail-open, C09)
+## Residual (not proposed for approval yet)
 
-- Evidence: C09 (ML notebooks get an open link to Active Directory). ml-notebooks was already UNRESOLVED and AD in scope, so no classification changed and the engine passed. Reviewer: REVIEW (C7b, C2d). C16 is not evidence here: the committed engine already returned REVIEW; only the withdrawn one-hop prototype broke it.
-- Fix: an added link that gives a system outside best-case scope new reachability (different zone, no existing link) to a system that is in scope or unresolved returns REVIEW for that system.
-- Open: which endpoint is flagged must follow the direction and role of the new access (who gains access to what, and whose security can be affected), not distance from the CDE. Not yet designed.
+- C17, reductions_pending: the reviewer flags orders-api as a reduction in M; the prototype reports none. In M the checkout-api -- orders-api link has missing evidence, so the best case treats it as no link and orders-api is not in best-case scope before the change. The reviewer treats the CDE-initiated token push as an in-scope floor even without evidence (C2a: connectivity from the CDE).
+- Candidate R-F (a link that carries a recorded flow is known connectivity, so the best case treats it as restricted even when its evidence is missing) was prototyped. Result: Part B verdicts fall from 17/17 to 15/17, after-state from 510/510 to 494/510, and it breaks checks a1, d2, d3 and e2. It turns an ambiguous token transfer into BLOCK, which contradicts C7a (a flow establishes a transfer; direct or reverse access needs evidence).
+- Recommendation: reject R-F. Classify the C17 residual as a reviewer call: the C17 note treats the token push as an in-scope floor without evidence, which is in tension with C7a as decided. Keep the four Part A classes; no fifth class.
 
-## D6. Reductions are not reported. Class: FEATURE GAP (C7d)
+## Prototype numbers (reproducible, not results)
 
-- Evidence: C17. CRITERIA C7d requires PASS to carry each proposed removal or downgrade as "reduction pending validation"; the engine reports nothing.
-- Fix: list systems that leave scope or move CDE -> OTHER under the verdict, marked pending validation (12.5.2, 11.4.5).
+`.\.venv\Scripts\python.exe blind\prototype\run_prototype.py` patches the engine in memory for one run, writes blind/prototype/results.*, and prints the checks. It does not modify scopeguard/, the store, the fixtures or blind/results.*.
 
-## F1. S labels a link 'validated' while a CDE-initiated token push crosses it. Class: FIXTURE DEFECT
+| Variant | Part A | Part B verdicts | Fully matching cases | After-state |
+|---|---|---|---|---|
+| Engine as committed (official, 56b3669) | 32/60 | 14/17 | 5/17 | 289/510 |
+| Prototype v3: R-A to R-E, F1 | 60/60 | 17/17 | 16/17 (C17) | 510/510 |
+| Prototype v3 plus R-F | 60/60 | 15/17 | 14/17 | 494/510 |
 
-- Evidence: every remaining after-state difference (8/8) and the one remaining Part A difference is orders-api in S (and in M's before-state). Reviewer reads the link as restricted, verified: the CDE connects to orders-api (C2a), and TOK 3.1.2 bars a token-only system connected to the CDE from leaving scope.
-- Consequence: the T1 "segmented" baseline, which several acceptance tests and the demo use for the PASS leg, does not represent a scope-reducing segmentation under the reviewer's own criteria.
-- Decision needed (Daniel): see recommendation below.
+Rule checks: 17/17 pass (a1-a3, b1-b2, c1-c3, d1-d6, e1-e3).
 
-## F2. Validated link inside a flat zone (bi-dashboards -- data-warehouse, S). Class: FIXTURE CONVENTION, resolved by D1
+Ablation matrix (each rule off in turn; blind/prototype/ablation.md):
 
-- D1 treats explicit evidence between a same-zone pair as overriding the flat zone. Document that in the README model facts.
+| Rule off | Checks that fail |
+|---|---|
+| R-A | a1, e2 |
+| R-B | d2, d4, d5, d6, e3 |
+| R-C | b1, b2, c2, d1, d2, d3, d5, e1 |
+| R-D | d1, d2, d3, d5 |
+| R-E | e1 |
+| F1 | c1, c3, e1 |
 
-## F3. payment-gateway-link name. Class: FIXTURE WORDING. Closed by the README definition.
+These rules were tuned against these 17 cases, so agreement on them is expected, not independent evidence. Before any after-fix accuracy claim: freeze a second, held-out set of cases blind (Daniel, before results), and add every rule's checks to acceptance.py as mutation-checked regressions.
 
-## Recommendation
+## On approval
 
-1. Hold. Repair the record, rerun the unchanged engine on Daniel's PC, then decide D1, D2, the D4 replacement, D5 (once redesigned) and D6. Drop D3.
-2. F1: relabel S's checkout-api -- orders-api link as restricted with onward 'none', recording the allowed direction and operation, so S and B diverge on onward access, not on the label. The T1 trio becomes open (orders-api CDE) / restricted (OTHER, BLOCK under restricted_hops=in_scope, REVIEW under review) / missing (REVIEW). The PASS leg of the demo moves to a change confined to systems that are already unresolved in the same zone (C07 type). This keeps T1 honest under the reviewer's criteria instead of keeping a PASS that the reviewer would not sign.
-3. Every fix ships with regression tests from these cases, mutation-checked, and acceptance numbers are restated (Brightline CDE/other counts will change).
-4. Rerun the scorer on Daniel's PC after the fixes and commit both results: before (this run) and after. Both go in the README. The before result is the honest finding: the blind review caught two fail-open verdicts.
+1. Implement R-A to R-E and F1 in scopeguard/ with the checks above as acceptance tests, each mutation-checked.
+2. Rebuild the store with F1's B encoding (reviewed store change, committed alone).
+3. Restate T1, T5, the gate tests, demo numbers and README limitations.
+4. Rerun the official scorer on Daniel's PC; commit before and after.
+5. Freeze blind/heldout/ (answers before any post-fix run) and score it once. Publish whatever it shows.

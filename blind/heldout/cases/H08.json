@@ -1,0 +1,13 @@
+{
+  "description": "Engineer laptops get an open link to the order database for debugging.",
+  "baseline": "B",
+  "ops": [
+    {
+      "op": "add",
+      "rel": "CONNECTS_TO",
+      "source": "dev-laptops",
+      "target": "orders-db",
+      "segmentation": "none"
+    }
+  ]
+}

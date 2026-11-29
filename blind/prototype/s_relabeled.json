@@ -1,0 +1,7 @@
+{
+  "description": "PROTOTYPE fixture F1: Brightline S with checkout-api -- orders-api restricted (CDE-initiated token push only; onward none, set by run_prototype.py). Warehouse to BI validated.",
+  "overrides": [
+    ["checkout-api", "orders-api", "restricted"],
+    ["data-warehouse", "bi-dashboards", "validated"]
+  ]
+}

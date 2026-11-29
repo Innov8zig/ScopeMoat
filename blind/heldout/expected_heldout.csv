@@ -1,0 +1,9 @@
+case,baseline,verdict,enters_cde,enters_other,moves_to_cde,review,reductions_pending,confidence,notes
+H01,S,,,,,,,,
+H02,B,,,,,,,,
+H03,S,,,,,,,,
+H04,M,,,,,,,,
+H05,B,,,,,,,,
+H06,S,,,,,,,,
+H07,S,,,,,,,,
+H08,B,,,,,,,,

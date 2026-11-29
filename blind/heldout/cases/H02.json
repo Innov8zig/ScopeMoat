@@ -1,0 +1,13 @@
+{
+  "description": "The patch server gets an open link to the data warehouse to pull software inventory reports.",
+  "baseline": "B",
+  "ops": [
+    {
+      "op": "add",
+      "rel": "CONNECTS_TO",
+      "source": "patch-server",
+      "target": "data-warehouse",
+      "segmentation": "none"
+    }
+  ]
+}

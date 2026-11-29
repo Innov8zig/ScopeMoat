@@ -30,6 +30,7 @@ from scopeguard import cli  # noqa: E402
 from scopeguard.engine import COVERAGE, _apply, _normalize, compute_scope, evaluate  # noqa: E402
 
 BLIND = os.path.join(ROOT, "blind")
+OUT = os.environ.get("SCORE_OUT", BLIND)  # results directory; the prototype runner writes elsewhere
 BASELINES = {
     "S": os.path.join(ROOT, "fixtures", "t1_segmented.json"),
     "M": os.path.join(ROOT, "fixtures", "t1_missing.json"),
@@ -239,7 +240,7 @@ def main():
                        f"{'yes' if not diffs else 'no'} |")
         b_detail.append((r["case"], r["baseline"], diffs, detail))
 
-    with open(os.path.join(BLIND, "results.csv"), "w", newline="", encoding="utf-8") as f:
+    with open(os.path.join(OUT, "results.csv"), "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f, lineterminator="\r\n")
         w.writerow(["part", "item", "baseline", "field", "expected", "engine", "result", "engine_rule", "engine_reason"])
         w.writerows(rows)
@@ -293,13 +294,13 @@ def main():
         md += [f"- DIFF {d}" for d in diffs] or ["- All fields match."]
         md += [f"- engine {d}" for d in detail] or ["- engine: no findings"]
         md.append("")
-    with open(os.path.join(BLIND, "results.md"), "w", encoding="utf-8", newline="\n") as f:
+    with open(os.path.join(OUT, "results.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(md))
 
     print(f"Part A: {a_match}/{a_total} classifications match")
     print(f"Part B: {v_match}/{b_total} verdicts match; {full_match}/{b_total} fully match")
     print(f"Part B: {after_match}/{after_total} after-state system classifications match")
-    print("Wrote blind/results.md and blind/results.csv")
+    print(f"Wrote {os.path.relpath(os.path.join(OUT, 'results.md'), ROOT)} and results.csv")
     return 0
 
 

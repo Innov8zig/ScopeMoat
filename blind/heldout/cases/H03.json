@@ -1,0 +1,13 @@
+{
+  "description": "The order database sends nightly order records (tokens only) to the HR system for commission reports. No network link is added.",
+  "baseline": "S",
+  "ops": [
+    {
+      "op": "add",
+      "rel": "SENDS",
+      "source": "orders-db",
+      "target": "hr-system",
+      "data": "TOKEN"
+    }
+  ]
+}

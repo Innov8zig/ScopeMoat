@@ -30,8 +30,12 @@ def sha256(path):
     return h.hexdigest()
 
 
-def build(path, force=False):
-    """Write the Brightline baseline to a new single-file store at path."""
+def build(path, force=False, overrides=None, description=None):
+    """Write the Brightline baseline to a new single-file store at path.
+
+    overrides and description exist for test stores (for example a baseline
+    with missing segmentation evidence); the committed store uses neither.
+    """
     if os.path.exists(path):
         if not force:
             raise FileExistsError(f"{path} exists; pass --force to rebuild it")
@@ -39,10 +43,11 @@ def build(path, force=False):
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     conn = relate.connect(path)
     try:
-        environment.load(conn)
+        environment.load(conn, overrides)
         conn.execute(
             "CREATE (:Baseline {name:$n, description:$d, source:$s, schema_version:$v})",
-            {"n": "brightline", "d": "Brightline Outfitters core environment, no overrides (fictional)",
+            {"n": "brightline",
+             "d": description or "Brightline Outfitters core environment, no overrides (fictional)",
              "s": "scopeguard/environment.py", "v": SCHEMA_VERSION},
         )
     finally:

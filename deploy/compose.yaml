@@ -1,0 +1,35 @@
+# Brightline Outfitters app tier (fictional). Images are placeholders.
+#
+# ScopeGuard reads this file in the pre-commit gate: two services on the same
+# network can reach each other, so each shared network is an open link in the
+# graph. Every network below is point-to-point and matches a link that
+# graph/brightline.rl records as open (segmentation: none).
+services:
+  checkout-web:
+    image: brightline/checkout-web:1.4
+    networks: [checkout-net]
+  checkout-api:
+    image: brightline/checkout-api:2.1
+    networks: [checkout-net]
+  orders-api:
+    image: brightline/orders-api:3.0
+    networks: [orders-db-net]
+  orders-db:
+    image: postgres:16
+    networks: [orders-db-net, warehouse-net]
+  data-warehouse:
+    image: brightline/warehouse:1.2
+    networks: [warehouse-net, bi-net, ml-net]
+  bi-dashboards:
+    image: brightline/bi:5.3
+    networks: [bi-net]
+  ml-notebooks:
+    image: brightline/notebooks:0.9
+    networks: [ml-net]
+
+networks:
+  checkout-net: {}
+  orders-db-net: {}
+  warehouse-net: {}
+  bi-net: {}
+  ml-net: {}

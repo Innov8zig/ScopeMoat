@@ -9,6 +9,7 @@ Status: work in progress for the Relate by Neo4j Hackathon (deadline Dec 11, 202
 ```
 pip install -r requirements.txt
 python demo.py
+python acceptance.py
 ```
 
 ## What it does today
@@ -25,6 +26,24 @@ The Brightline baseline is a single-file Relate store committed to this repo: `g
 - Inspect it with the Relate CLI: `relate --database graph/brightline.rl --read-only "MATCH (s:System) RETURN s.zone AS zone, count(*) AS systems ORDER BY zone"`
 - Rebuild it from `scopeguard/environment.py`: `python -m scopeguard build-store --force`
 - Check a change against it: `python -m scopeguard check graph/brightline.rl changes/pan_to_warehouse.json`
+
+## The commit gate (local pre-commit check)
+
+`deploy/compose.yaml` describes Brightline's app tier. Two services on the same compose network can reach each other, so each shared network is an open link in the graph.
+
+```
+python -m scopeguard install-hook   # once per clone
+```
+
+On every commit, the hook runs `python -m scopeguard gate`, which:
+
+- reads the staged `deploy/compose.yaml` from the git index (never the working copy) and compares it with HEAD
+- turns network links that appear or disappear into graph changes and judges them against `graph/brightline.rl` as committed at HEAD
+- lets the commit through only on PASS; BLOCK, REVIEW REQUIRED and ERROR all stop it
+
+It fails closed: invalid YAML, a networking setting it does not model (`network_mode`, `links`), a commit that also edits the store, a HEAD compose file that disagrees with the store, or any checker exception blocks the commit.
+
+This is a local check. `git commit --no-verify` skips it, and it does not enforce merges.
 
 ## Design principle: the graph decides
 

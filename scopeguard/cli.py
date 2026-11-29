@@ -6,6 +6,10 @@
   python -m scopeguard build-store [PATH] [--force]
       Write the Brightline baseline to a single-file Relate store
       (default graph/brightline.rl).
+  python -m scopeguard gate
+      Judge the staged deploy/compose.yaml against HEAD (see scopeguard/gate.py).
+  python -m scopeguard install-hook
+      Install the gate as this repository's git pre-commit hook (a local check).
 
 Exit codes: 0 PASS (no modeled scope expansion), 1 BLOCK, 2 REVIEW REQUIRED,
 3 ERROR. Any error exits 3 and never prints PASS.
@@ -62,6 +66,12 @@ def check(fixture_path, change_path, out=print):
 
     out(f"Baseline: {fixture_path}  ({baseline})")
     out(f"Change:   {change_path}  ({change.get('description', '')})")
+    report(result, out)
+    return result
+
+
+def report(result, out=print):
+    """Print a verdict with its findings. Shared by check and the commit gate."""
     if result.before:
         cde = sum(1 for f in result.before.values() if f.category == "CDE")
         out(f"Before:   {cde} CDE, {len(result.before) - cde} other in scope")
@@ -91,11 +101,13 @@ def check(fixture_path, change_path, out=print):
             out(f"  {name}:")
             for line in lines:
                 out(f"    {line}")
-    return result
 
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in ("gate", "install-hook"):
+        from scopeguard import gate
+        return gate.main(argv if argv[0] == "install-hook" else argv[1:])
     if argv and argv[0] == "build-store":
         args = [a for a in argv[1:] if a != "--force"]
         if len(args) > 1:

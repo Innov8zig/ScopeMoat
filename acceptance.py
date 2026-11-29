@@ -187,7 +187,171 @@ try:
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
-pending("T2 staged compose.yaml gate", "next: read the staged change from git, fail closed")
+# T2 (gate): the staged deploy/compose.yaml, judged in throwaway git repos.
+import yaml  # noqa: E402
+
+BASE_COMPOSE = open(os.path.join(HERE, "deploy", "compose.yaml"), encoding="utf-8").read()
+GIT_ID = ["-c", "user.name=ScopeGuard Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"]
+
+
+def compose_with(**services):
+    """Baseline compose with some services' networks replaced (None removes the service)."""
+    doc = yaml.safe_load(BASE_COMPOSE)
+    for name, nets in services.items():
+        name = name.replace("_", "-")
+        if nets is None:
+            doc["services"].pop(name, None)
+        else:
+            doc["services"].setdefault(name, {})["networks"] = nets
+            for n in nets:
+                doc["networks"].setdefault(n, {})
+    return yaml.safe_dump(doc, sort_keys=False)
+
+
+class Repo:
+    def __init__(self, store_path=STORE, head_compose=BASE_COMPOSE):
+        self.dir = tempfile.mkdtemp(prefix="scopeguard-gate-test-")
+        self.git("init", "-q")
+        self.git("config", "core.hooksPath", ".git/hooks")  # never touch global hooks
+        os.makedirs(os.path.join(self.dir, "graph"))
+        shutil.copy(store_path, os.path.join(self.dir, "graph", "brightline.rl"))
+        shutil.copy(os.path.join(HERE, ".gitattributes"), os.path.join(self.dir, ".gitattributes"))
+        self.write(head_compose)
+        self.git("add", "-A")
+        self.git(*GIT_ID, "commit", "-q", "--no-verify", "-m", "baseline")
+
+    def git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.dir, capture_output=True, text=True)
+
+    def write(self, text):
+        os.makedirs(os.path.join(self.dir, "deploy"), exist_ok=True)
+        with open(os.path.join(self.dir, "deploy", "compose.yaml"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+
+    def stage(self, text):
+        self.write(text)
+        self.git("add", "deploy/compose.yaml")
+
+    def gate(self, crash=False):
+        env = dict(os.environ, PYTHONPATH=HERE)
+        cmd = [sys.executable, "-m", "scopeguard", "gate"]
+        if crash:
+            cmd = [sys.executable, "-c",
+                   "import sys, scopeguard.engine as e\n"
+                   "def boom(*a, **k): raise RuntimeError('simulated checker failure')\n"
+                   "e.evaluate = boom\n"
+                   "from scopeguard import gate\n"
+                   "sys.exit(gate.main([]))"]
+        p = subprocess.run(cmd, cwd=self.dir, env=env, capture_output=True, text=True, encoding="utf-8")
+        return p.returncode, p.stdout + p.stderr
+
+    def head(self):
+        return self.git("rev-parse", "HEAD").stdout.strip()
+
+    def close(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+
+RISKY = compose_with(bi_dashboards=["bi-net", "checkout-net"])   # BI joins the checkout network
+HARMLESS = compose_with(ml_notebooks=["ml-net", "bi-net"])      # notebooks join the BI network
+MOVE = compose_with(bi_dashboards=["checkout-net"])             # BI leaves bi-net, joins checkout-net
+REMOVE_ONLY = compose_with(ml_notebooks=["ml-only"])            # notebooks lose their warehouse link
+repos = []
+try:
+    r = Repo(); repos.append(r)
+    code, out = r.gate()
+    check("T2g no staged compose change: PASS", code == 0 and "no staged change" in out, f"exit {code}")
+
+    r.stage(RISKY)
+    code, out = r.gate()
+    entered = names(section(out, "Enters scope:"))
+    check("T2h staged risky change: BLOCK, BI enters via the new open link",
+          code == 1 and "+ bi-dashboards -- checkout-api (open, share checkout-net)" in out
+          and "bi-dashboards" in entered, f"exit {code}; {len(entered)} enter")
+
+    r.write(BASE_COMPOSE)  # working copy reverted, risky version still staged
+    code, out = r.gate()
+    check("T2i staged risky, working copy clean: still BLOCK (the index is what is checked)",
+          code == 1, f"exit {code}")
+
+    r.stage(HARMLESS)
+    r.write(RISKY)  # risky edit in the working copy only
+    code, out = r.gate()
+    check("T2j staged harmless, risky edit unstaged: PASS (unstaged edits are ignored)",
+          code == 0 and "VERDICT:  PASS: no modeled scope expansion" in out
+          and "checkout-net" not in out, f"exit {code}")
+
+    r.stage(MOVE)
+    code, out = r.gate()
+    entered = names(section(out, "Enters scope:"))
+    check("T2k add one link, remove another: both applied in one judgment",
+          code == 1 and "- bi-dashboards -- data-warehouse (no longer share bi-net)" in out
+          and "bi-dashboards" in entered and "data-warehouse" not in entered,
+          f"exit {code}; enters {entered}")
+
+    r.stage(REMOVE_ONLY)
+    code, out = r.gate()
+    check("T2l removal only: PASS", code == 0 and "- data-warehouse -- ml-notebooks" in out, f"exit {code}")
+
+    r.stage("services: [unclosed\n")
+    code, out = r.gate()
+    check("T2m staged file is not valid YAML: ERROR, exit 3, no pass shown",
+          code == 3 and "VERDICT:  ERROR" in out and "PASS" not in out, f"exit {code}")
+
+    r.stage(BASE_COMPOSE.replace("    image: brightline/bi:5.3\n", "    image: brightline/bi:5.3\n    network_mode: host\n"))
+    code, out = r.gate()
+    check("T2n unmodeled setting (network_mode: host): REVIEW REQUIRED",
+          code == 2 and "network_mode" in out and "PASS" not in out, f"exit {code}")
+
+    r.stage(RISKY)
+    code, out = r.gate(crash=True)
+    check("T2o checker exception: ERROR, exit 3, no pass shown",
+          code == 3 and "simulated checker failure" in out and "PASS" not in out, f"exit {code}")
+
+    with open(os.path.join(r.dir, "graph", "brightline.rl"), "ab") as f:
+        f.write(b"\0")
+    r.git("add", "graph/brightline.rl")
+    r.stage(HARMLESS)
+    code, out = r.gate()
+    check("T2p commit that also edits the store: REVIEW REQUIRED",
+          code == 2 and "also changes graph/brightline.rl" in out, f"exit {code}")
+    r.git("reset", "-q", "HEAD", "--", "graph/brightline.rl")
+    r.git("checkout", "--", "graph/brightline.rl")
+
+    missing_store = os.path.join(r.dir, "missing.rl")
+    store.build(missing_store, overrides={("checkout-api", "orders-api"): "missing"},
+                description="Brightline with no segmentation evidence for checkout-api -- orders-api (test)")
+    m = Repo(store_path=missing_store); repos.append(m)
+    m.stage(compose_with(hr_system=["orders-db-net"]))
+    code, out = m.gate()
+    review = names(section(out, "Review required"))
+    check("T2q missing segmentation evidence at HEAD: REVIEW REQUIRED, names the system and the link",
+          code == 2 and review == ["hr-system"]
+          and "Missing segmentation evidence: orders-api -- checkout-api" in out, f"exit {code}; {review}")
+
+    d = Repo(head_compose=RISKY); repos.append(d)
+    d.stage(HARMLESS)
+    code, out = d.gate()
+    check("T2r compose.yaml at HEAD disagrees with the store: REVIEW REQUIRED",
+          code == 2 and "disagrees with the baseline store" in out, f"exit {code}")
+
+    h = Repo(); repos.append(h)
+    env = dict(os.environ, PYTHONPATH=HERE)
+    subprocess.run([sys.executable, "-c", "from scopeguard import gate; gate.install_hook()"],
+                   cwd=h.dir, env=env, capture_output=True)
+    before = h.head()
+    h.stage(RISKY)
+    blocked = h.git(*GIT_ID, "commit", "-q", "-m", "BI joins checkout-net")
+    after_block = h.head()
+    h.stage(HARMLESS)
+    allowed = h.git(*GIT_ID, "commit", "-q", "-m", "notebooks join bi-net")
+    check("T2s pre-commit hook blocks the risky commit and allows the harmless one (local check)",
+          blocked.returncode != 0 and after_block == before
+          and allowed.returncode == 0 and h.head() != before,
+          f"risky commit exit {blocked.returncode}, harmless commit exit {allowed.returncode}")
+finally:
+    for r in repos:
+        r.close()
 pending("T3 agent repair", "after T2")
 pending("T4 benchmark", "after T3; expectations reviewed by Daniel first")
 

@@ -1,0 +1,28 @@
+{
+  "description": "B variant: orders-api relays only the 'reports' operation.",
+  "overrides": [
+    {
+      "a": "checkout-api",
+      "b": "orders-api",
+      "segmentation": "restricted",
+      "operation": "token-api",
+      "relay": {
+        "orders-api": {
+          "status": "usable",
+          "ops": [
+            "reports"
+          ]
+        }
+      }
+    }
+  ],
+  "flow_facts": [
+    {
+      "source": "checkout-api",
+      "target": "orders-api",
+      "data": "TOKEN",
+      "mechanism": "direct"
+    }
+  ],
+  "restricted_hops": "in_scope"
+}

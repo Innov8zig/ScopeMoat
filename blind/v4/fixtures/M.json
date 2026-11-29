@@ -1,0 +1,25 @@
+{
+  "description": "Brightline M (v4): as S, but no segmentation evidence on checkout-api -- orders-api. The documented direct token push from checkout-api is kept as a transfer fact, separate from the missing evidence.",
+  "overrides": [
+    {
+      "a": "checkout-api",
+      "b": "orders-api",
+      "segmentation": "missing",
+      "operation": "token-push"
+    },
+    [
+      "data-warehouse",
+      "bi-dashboards",
+      "validated"
+    ]
+  ],
+  "flow_facts": [
+    {
+      "source": "checkout-api",
+      "target": "orders-api",
+      "data": "TOKEN",
+      "mechanism": "direct"
+    }
+  ],
+  "restricted_hops": "review"
+}

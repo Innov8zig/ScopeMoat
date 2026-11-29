@@ -1,6 +1,6 @@
 # Blind review results (engine vs Daniel's frozen expectations)
 
-Run at commit 56b3669. Part A frozen at 914bc6a. Part B: the ac7fa38 freeze held a blank sheet (see README, Record correction); Part B is the restored record.
+Run at commit e9bf794. Part A frozen at 914bc6a. Part B: the ac7fa38 freeze held a blank sheet (see README, Record correction); Part B is the restored record.
 Store graph/brightline.rl sha256 cc306174b2cd.
 Coverage: judged only on the systems, links, data flows and security services modeled in this graph. A scoping aid, not a QSA assessment.
 

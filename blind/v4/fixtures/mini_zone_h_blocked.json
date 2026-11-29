@@ -1,0 +1,47 @@
+{
+  "description": "Flat zone with a one-direction tested host control: in zone app, traffic started by h on x -- h is validated (blocked); the other direction keeps zone reachability. h reaches card over a restricted link and relays.",
+  "graph": {
+    "systems": [
+      {
+        "name": "card",
+        "zone": "z-card",
+        "stores_pan": false,
+        "processes_pan": true
+      },
+      {
+        "name": "h",
+        "zone": "app",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "x",
+        "zone": "app",
+        "stores_pan": false,
+        "processes_pan": false
+      }
+    ],
+    "links": [
+      {
+        "a": "h",
+        "b": "card",
+        "segmentation": "restricted",
+        "relay": {
+          "h": {
+            "status": "usable"
+          }
+        }
+      },
+      {
+        "a": "x",
+        "b": "h",
+        "segmentation": "none",
+        "from": {
+          "h": "validated"
+        }
+      }
+    ],
+    "flows": [],
+    "secures": []
+  }
+}

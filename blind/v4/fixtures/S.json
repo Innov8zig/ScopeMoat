@@ -1,0 +1,33 @@
+{
+  "description": "Brightline S (v4): checkout-api -- orders-api restricted; only checkout-api may start traffic (token push); orders-api cannot relay. Warehouse to BI validated.",
+  "overrides": [
+    {
+      "a": "checkout-api",
+      "b": "orders-api",
+      "segmentation": "restricted",
+      "from": {
+        "orders-api": "validated"
+      },
+      "operation": "token-push",
+      "relay": {
+        "orders-api": {
+          "status": "none"
+        }
+      }
+    },
+    [
+      "data-warehouse",
+      "bi-dashboards",
+      "validated"
+    ]
+  ],
+  "flow_facts": [
+    {
+      "source": "checkout-api",
+      "target": "orders-api",
+      "data": "TOKEN",
+      "mechanism": "direct"
+    }
+  ],
+  "restricted_hops": "review"
+}

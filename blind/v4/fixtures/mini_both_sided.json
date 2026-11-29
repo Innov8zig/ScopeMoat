@@ -1,0 +1,39 @@
+{
+  "description": "Both-sided R-D: P and Q each have a link with missing evidence to card. A new P -- Q link makes each one fact away from in-scope through the other.",
+  "graph": {
+    "systems": [
+      {
+        "name": "card",
+        "zone": "z-card",
+        "stores_pan": false,
+        "processes_pan": true
+      },
+      {
+        "name": "P",
+        "zone": "z-p",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "Q",
+        "zone": "z-q",
+        "stores_pan": false,
+        "processes_pan": false
+      }
+    ],
+    "links": [
+      {
+        "a": "P",
+        "b": "card",
+        "segmentation": "missing"
+      },
+      {
+        "a": "Q",
+        "b": "card",
+        "segmentation": "missing"
+      }
+    ],
+    "flows": [],
+    "secures": []
+  }
+}

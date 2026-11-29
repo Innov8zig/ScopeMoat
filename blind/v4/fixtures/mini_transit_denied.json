@@ -1,0 +1,55 @@
+{
+  "description": "C7c transit: card (PAN) -- bastion -- A -- B. A relay toward bastion: denied.",
+  "graph": {
+    "systems": [
+      {
+        "name": "card",
+        "zone": "z-card",
+        "stores_pan": false,
+        "processes_pan": true
+      },
+      {
+        "name": "bastion",
+        "zone": "z-admin",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "A",
+        "zone": "z-a",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "B",
+        "zone": "z-b",
+        "stores_pan": false,
+        "processes_pan": false
+      }
+    ],
+    "links": [
+      {
+        "a": "bastion",
+        "b": "card",
+        "segmentation": "none"
+      },
+      {
+        "a": "A",
+        "b": "bastion",
+        "segmentation": "none",
+        "relay": {
+          "A": {
+            "status": "none"
+          }
+        }
+      },
+      {
+        "a": "B",
+        "b": "A",
+        "segmentation": "none"
+      }
+    ],
+    "flows": [],
+    "secures": []
+  }
+}

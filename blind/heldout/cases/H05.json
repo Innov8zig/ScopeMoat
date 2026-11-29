@@ -1,5 +1,5 @@
 {
-  "description": "The log aggregator's explicit link to the order API is removed; application logs now arrive another way.",
+  "description": "The log aggregator's explicit link to the order API is removed.",
   "baseline": "B",
   "ops": [
     {

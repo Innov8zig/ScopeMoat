@@ -1,0 +1,49 @@
+{
+  "description": "Operation composition: X -- I1 carries 'reports'; I1 relays only ['reports'] toward card.",
+  "graph": {
+    "systems": [
+      {
+        "name": "card",
+        "zone": "z-card",
+        "stores_pan": false,
+        "processes_pan": true
+      },
+      {
+        "name": "I1",
+        "zone": "z-i",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "X",
+        "zone": "z-x",
+        "stores_pan": false,
+        "processes_pan": false
+      }
+    ],
+    "links": [
+      {
+        "a": "I1",
+        "b": "card",
+        "segmentation": "restricted",
+        "operation": "tokens",
+        "relay": {
+          "I1": {
+            "status": "usable",
+            "ops": [
+              "reports"
+            ]
+          }
+        }
+      },
+      {
+        "a": "X",
+        "b": "I1",
+        "segmentation": "restricted",
+        "operation": "reports"
+      }
+    ],
+    "flows": [],
+    "secures": []
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "description": "S variant: same restricted label; orders-api relay marked usable but orders-api still cannot start traffic.",
+  "overrides": [
+    {
+      "a": "checkout-api",
+      "b": "orders-api",
+      "segmentation": "restricted",
+      "from": {
+        "orders-api": "validated"
+      },
+      "operation": "token-push",
+      "relay": {
+        "orders-api": {
+          "status": "usable"
+        }
+      }
+    },
+    [
+      "data-warehouse",
+      "bi-dashboards",
+      "validated"
+    ]
+  ],
+  "flow_facts": [
+    {
+      "source": "checkout-api",
+      "target": "orders-api",
+      "data": "TOKEN",
+      "mechanism": "direct"
+    }
+  ],
+  "restricted_hops": "review"
+}

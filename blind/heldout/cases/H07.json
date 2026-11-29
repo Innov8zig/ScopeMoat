@@ -1,13 +1,26 @@
 {
-  "description": "The chargeback tool sends full card numbers to the CRM for dispute notes. No network link is added.",
-  "baseline": "S",
+  "description": "The payment API to order API link and its documented token push are decommissioned, and in the same change fraud scoring gets an open link to the token vault.",
+  "baseline": "M",
   "ops": [
     {
-      "op": "add",
+      "op": "remove",
+      "rel": "CONNECTS_TO",
+      "source": "checkout-api",
+      "target": "orders-api"
+    },
+    {
+      "op": "remove",
       "rel": "SENDS",
-      "source": "chargeback-tool",
-      "target": "crm",
-      "data": "PAN"
+      "source": "checkout-api",
+      "target": "orders-api",
+      "data": "TOKEN"
+    },
+    {
+      "op": "add",
+      "rel": "CONNECTS_TO",
+      "source": "fraud-scoring",
+      "target": "token-vault",
+      "segmentation": "none"
     }
   ]
 }

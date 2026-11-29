@@ -1,0 +1,46 @@
+{
+  "description": "Held-out baseline BV: B plus recorded onward access: orders-db forwards traffic onward to orders-api (relay usable). Traffic started by data-warehouse toward orders-db is blocked by a tested control (validated); orders-db toward data-warehouse stays open.",
+  "overrides": [
+    {
+      "a": "checkout-api",
+      "b": "orders-api",
+      "segmentation": "restricted",
+      "operation": "token-api",
+      "relay": {
+        "orders-api": {
+          "status": "usable",
+          "ops": [
+            "any"
+          ]
+        }
+      }
+    },
+    {
+      "a": "orders-api",
+      "b": "orders-db",
+      "segmentation": "none",
+      "relay": {
+        "orders-db": {
+          "status": "usable"
+        }
+      }
+    },
+    {
+      "a": "orders-db",
+      "b": "data-warehouse",
+      "segmentation": "none",
+      "from": {
+        "data-warehouse": "validated"
+      }
+    }
+  ],
+  "flow_facts": [
+    {
+      "source": "checkout-api",
+      "target": "orders-api",
+      "data": "TOKEN",
+      "mechanism": "direct"
+    }
+  ],
+  "restricted_hops": "in_scope"
+}

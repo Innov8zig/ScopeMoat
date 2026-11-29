@@ -1,0 +1,36 @@
+{
+  "description": "Held-out baseline BH: B plus a tested host control on the explicit erp -- orders-api link: traffic started by erp toward orders-api is blocked (validated); traffic started by orders-api toward erp stays open.",
+  "overrides": [
+    {
+      "a": "checkout-api",
+      "b": "orders-api",
+      "segmentation": "restricted",
+      "operation": "token-api",
+      "relay": {
+        "orders-api": {
+          "status": "usable",
+          "ops": [
+            "any"
+          ]
+        }
+      }
+    },
+    {
+      "a": "erp",
+      "b": "orders-api",
+      "segmentation": "none",
+      "from": {
+        "erp": "validated"
+      }
+    }
+  ],
+  "flow_facts": [
+    {
+      "source": "checkout-api",
+      "target": "orders-api",
+      "data": "TOKEN",
+      "mechanism": "direct"
+    }
+  ],
+  "restricted_hops": "in_scope"
+}

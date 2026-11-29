@@ -1,0 +1,30 @@
+{
+  "description": "S variant: same restricted label; orders-api may also start traffic and relays usable.",
+  "overrides": [
+    {
+      "a": "checkout-api",
+      "b": "orders-api",
+      "segmentation": "restricted",
+      "operation": "token-push",
+      "relay": {
+        "orders-api": {
+          "status": "usable"
+        }
+      }
+    },
+    [
+      "data-warehouse",
+      "bi-dashboards",
+      "validated"
+    ]
+  ],
+  "flow_facts": [
+    {
+      "source": "checkout-api",
+      "target": "orders-api",
+      "data": "TOKEN",
+      "mechanism": "direct"
+    }
+  ],
+  "restricted_hops": "review"
+}

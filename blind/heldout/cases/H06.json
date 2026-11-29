@@ -1,12 +1,12 @@
 {
-  "description": "Marketing email gets an open link to the SIEM to receive weekly alert digests.",
-  "baseline": "S",
+  "description": "ML notebooks get an open link to the order database for feature extraction.",
+  "baseline": "BV",
   "ops": [
     {
       "op": "add",
       "rel": "CONNECTS_TO",
-      "source": "marketing-email",
-      "target": "siem",
+      "source": "ml-notebooks",
+      "target": "orders-db",
       "segmentation": "none"
     }
   ]

@@ -13,3 +13,7 @@ desktop.ini
 
 # internal Obsidian/Relate planning vault
 vault/
+
+# T3 spend ledger (local only)
+t3/.ledger.json
+t3/.ledger.json.tmp

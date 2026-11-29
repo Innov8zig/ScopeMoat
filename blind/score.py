@@ -109,7 +109,7 @@ def engine_case(path, base):
         "enters_other": by_cat(r.entered_scope, "other in scope"),
         "moves_to_cde": frozenset(r.moved_to_cde),
         "review": frozenset(r.review),
-        "reductions_pending": frozenset(),  # the engine does not report reductions
+        "reductions_pending": frozenset(getattr(r, "reductions", ())),  # empty unless the engine reports reductions
     }
     detail = []
     for title, items in (("enters", r.entered_scope), ("moves to CDE", r.moved_to_cde), ("review", r.review)):
@@ -132,9 +132,48 @@ def sha(path):
         return hashlib.sha256(f.read()).hexdigest()[:12]
 
 
+CLASSES = ("CDE", "OTHER", "UNRESOLVED", "OUT")
+VERDICTS = ("PASS", "BLOCK", "REVIEW")
+
+
+def validate(exp_a, exp_b, systems):
+    """Refuse to score against missing or invalid expectations. Returns a list of problems."""
+    bad = []
+    if sorted(r["system"] for r in exp_a) != sorted(systems):
+        bad.append("expected_baseline.csv does not list exactly the 30 Brightline systems")
+    for r in exp_a:
+        for b in ("S", "B"):
+            if (r.get(f"{b}_expected") or "").strip().upper() not in CLASSES:
+                bad.append(f"Part A {r['system']} {b}: {r.get(f'{b}_expected')!r} is not one of {', '.join(CLASSES)}")
+    cases = sorted(f[:-5] for f in os.listdir(os.path.join(BLIND, "cases")) if f.endswith(".json"))
+    if sorted(r["case"] for r in exp_b) != cases:
+        bad.append("expected_changes.csv does not list exactly the cases in blind/cases")
+    for r in exp_b:
+        if (r.get("verdict") or "").strip().upper() not in VERDICTS:
+            bad.append(f"Part B {r['case']}: verdict {r.get('verdict')!r} is not one of {', '.join(VERDICTS)}")
+        if (r.get("confidence") or "").strip().lower() not in ("high", "medium", "low"):
+            bad.append(f"Part B {r['case']}: confidence {r.get('confidence')!r} is not high, medium or low")
+        for f in FIELDS:
+            unknown = names(r.get(f)) - set(systems)
+            if unknown:
+                bad.append(f"Part B {r['case']} {f}: unknown system(s) {', '.join(sorted(unknown))}")
+    return bad
+
+
 def main():
     exp_a = list(csv.DictReader(open(os.path.join(BLIND, "expected_baseline.csv"), encoding="utf-8")))
     exp_b = list(csv.DictReader(open(os.path.join(BLIND, "expected_changes.csv"), encoding="utf-8")))
+    conn, _ = cli.load_baseline(BASELINES["S"])
+    try:
+        systems = [r["n"] for r in conn.execute("MATCH (s:System) RETURN s.name AS n")]
+    finally:
+        conn.close()
+    problems = validate(exp_a, exp_b, systems)
+    if problems:
+        print("ERROR: expectations are missing or invalid; nothing was scored and no results were written.")
+        for p in problems:
+            print(f"  - {p}")
+        return 3
 
     eng = {}
     for b in ("S", "B"):
@@ -209,7 +248,7 @@ def main():
     md += [
         "# Blind review results (engine vs Daniel's frozen expectations)",
         "",
-        f"Run at commit {head}. Expectations frozen at 914bc6a (Part A) and ac7fa38 (Part B).",
+        f"Run at commit {head}. Part A frozen at 914bc6a. Part B: the ac7fa38 freeze held a blank sheet (see README, Record correction); Part B is the restored record.",
         f"Store graph/brightline.rl sha256 {sha(BASELINES['B'])}.",
         COVERAGE,
         "",

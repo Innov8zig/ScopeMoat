@@ -201,3 +201,20 @@ From the ScopeGuard folder in PowerShell:
    git commit -m "Blind review: expected outcomes frozen"
    git push
 4. Tell Claude the commit hash. Only then is the scorer built and run.
+
+## Record correction (Part B)
+
+- Part A expectations were frozen in commit 914bc6a and are unchanged.
+- Part B answers were given in chat at 09:19 PST on Nov 29, 2026, as one pasted table. The raw paste is committed unchanged as partB_answers_paste_2026-11-29_0919.txt.
+- Commit ac7fa38 ("expected outcomes frozen (Part A and Part B)") did not contain them. Claude wrote the answers to a working copy, but the file sent to Daniel's PC was an earlier blank version, and Claude did not read it back before reporting it recorded. ac7fa38 holds a blank Part B sheet. A scorer run on Daniel's PC against that sheet compared the engine with blanks; its figures (0/17 verdicts, 257/510 after-state) measure nothing and are superseded.
+- The restored expected_changes.csv was rebuilt from the raw paste and is byte-identical to the 09:19 working copy (sha256 2ba6956e3e47). No answer was changed. Only curly quotes were straightened and backticks removed, as in the original working copy.
+- Disclosure: Claude ran the unchanged engine on these answers in its own workspace at about 09:22, after the answers were given and before this restore commit. The answers cannot have been influenced by that run: the paste predates it and the restored file matches the paste.
+- The scorer now refuses to run, and writes no results, if any expectation is blank or invalid.
+
+## Possible fixture defects logged during the review
+
+Logged as raised, for classification when results are scored. Fixtures were not changed during the review.
+
+1. S, checkout-api -- orders-api is labeled validated, yet a CDE-initiated token push crosses it. Reviewer reads it as restricted, verified (Part A, orders-api).
+2. bi-dashboards and data-warehouse share the flat analytics zone, yet their direct link is validated in S. The fixture does not say how a validated control coexists with a flat segment (Part A, bi-dashboards).
+3. payment-gateway-link reads like a network edge; defined in Model facts as an application component rather than renamed (renaming would change the committed store).

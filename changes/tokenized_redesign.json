@@ -1,8 +1,8 @@
 {
-  "description": "Redesign of pan_to_warehouse: the warehouse gets tokens from the order API through the firewall instead of card numbers from the payment API.",
+  "description": "Redesign of pan_to_warehouse: the warehouse gets tokens from the order API over an app-tier link instead of card numbers from the payment API. The order API stays outside scope because its link to the payment API has validated segmentation in the baseline.",
   "replaces": "pan_to_warehouse.json",
   "ops": [
-    {"op": "add", "rel": "CONNECTS_TO", "source": "orders-api", "target": "data-warehouse", "segmentation": "validated"},
+    {"op": "add", "rel": "CONNECTS_TO", "source": "orders-api", "target": "data-warehouse", "segmentation": "none"},
     {"op": "add", "rel": "SENDS", "source": "orders-api", "target": "data-warehouse", "data": "TOKEN"}
   ]
 }

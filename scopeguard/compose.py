@@ -5,16 +5,25 @@ so every pair of services sharing a network is an open link (CONNECTS_TO with
 segmentation 'none'). A service with no `networks` key joins the `default`
 network, as compose does.
 
-Settings that change networking in ways this model does not cover
-(network_mode, links, external_links) raise Unsupported, which the gate
-reports as REVIEW REQUIRED. A file that is not valid YAML or not a compose
-mapping raises ComposeError, which the gate reports as ERROR.
+The gate accepts only a small, explicit subset of compose. Anything that can
+change reachability in ways this model does not cover raises Unsupported, which
+the gate reports as REVIEW REQUIRED:
+  - service keys: network_mode, links, external_links, ports, extends,
+    extra_hosts, dns, dns_search
+  - per-service network options (aliases, fixed addresses)
+  - network definitions with any setting (external, name, driver, internal, ...)
+  - top-level keys other than services, networks, name, version, volumes,
+    configs, secrets and x- extensions (for example include)
+A file that is not valid YAML or not a compose mapping raises ComposeError,
+which the gate reports as ERROR.
 """
 import itertools
 
 import yaml
 
-UNSUPPORTED_KEYS = ("network_mode", "links", "external_links")
+UNSUPPORTED_SERVICE_KEYS = ("network_mode", "links", "external_links", "ports", "extends",
+                            "extra_hosts", "dns", "dns_search")
+ALLOWED_TOP_LEVEL = ("services", "networks", "name", "version", "volumes", "configs", "secrets")
 
 
 class ComposeError(ValueError):
@@ -22,33 +31,59 @@ class ComposeError(ValueError):
 
 
 class Unsupported(ValueError):
-    """The file uses a networking setting the model does not cover."""
+    """The file uses a setting the model does not cover."""
 
 
-def memberships(text):
-    """Return {network: set(services)} for compose text ('' means no file)."""
+def _load(text):
     if not text.strip():
-        return {}
+        return {"services": {}, "networks": {}}
     try:
         doc = yaml.safe_load(text)
     except yaml.YAMLError as e:
         raise ComposeError(f"compose.yaml is not valid YAML: {e}") from None
     if not isinstance(doc, dict) or not isinstance(doc.get("services", {}), dict):
         raise ComposeError("compose.yaml must be a mapping with a 'services' mapping")
+    for key in doc:
+        if key not in ALLOWED_TOP_LEVEL and not str(key).startswith("x-"):
+            raise Unsupported(f"top-level '{key}' is not modeled (only {', '.join(ALLOWED_TOP_LEVEL)})")
+    nets = doc.get("networks") or {}
+    if not isinstance(nets, dict):
+        raise ComposeError("top-level networks must be a mapping")
+    for net, spec in nets.items():
+        if spec not in (None, {}):
+            raise Unsupported(f"network '{net}' has settings ({', '.join(spec) if isinstance(spec, dict) else spec}); "
+                              "only plain networks are modeled")
+    return doc
+
+
+def services(text):
+    """Return the set of service names in compose text."""
+    return {str(name) for name in (_load(text).get("services") or {})}
+
+
+def memberships(text):
+    """Return {network: set(services)} for compose text ('' means no file)."""
+    doc = _load(text)
+    declared = set(doc.get("networks") or {}) | {"default"}
     nets = {}
     for name, svc in (doc.get("services") or {}).items():
         svc = svc or {}
         if not isinstance(svc, dict):
             raise ComposeError(f"service '{name}' must be a mapping")
-        for key in UNSUPPORTED_KEYS:
+        for key in UNSUPPORTED_SERVICE_KEYS:
             if key in svc:
                 raise Unsupported(f"service '{name}' uses '{key}', which ScopeGuard does not model")
         attached = svc.get("networks", ["default"])
         if isinstance(attached, dict):
+            for net, opts in attached.items():
+                if opts not in (None, {}):
+                    raise Unsupported(f"service '{name}' sets options on network '{net}', which are not modeled")
             attached = list(attached)
         if not isinstance(attached, list) or not all(isinstance(n, str) for n in attached):
             raise ComposeError(f"service '{name}': networks must be a list or mapping of names")
         for net in attached:
+            if net not in declared:
+                raise ComposeError(f"service '{name}' uses undeclared network '{net}'")
             nets.setdefault(net, set()).add(str(name))
     return nets
 
@@ -60,16 +95,3 @@ def links(text):
         for a, b in itertools.combinations(sorted(members), 2):
             pairs.setdefault((a, b), []).append(net)
     return {k: sorted(v) for k, v in pairs.items()}
-
-
-def diff_ops(head_text, staged_text):
-    """Return (ops, notes): engine operations and a readable line for each."""
-    head, staged = links(head_text), links(staged_text)
-    ops, notes = [], []
-    for a, b in sorted(set(head) - set(staged)):
-        ops.append({"op": "remove", "rel": "CONNECTS_TO", "source": a, "target": b})
-        notes.append(f"- {a} -- {b} (no longer share {', '.join(head[(a, b)])})")
-    for a, b in sorted(set(staged) - set(head)):
-        ops.append({"op": "add", "rel": "CONNECTS_TO", "source": a, "target": b, "segmentation": "none"})
-        notes.append(f"+ {a} -- {b} (open, share {', '.join(staged[(a, b)])})")
-    return ops, notes

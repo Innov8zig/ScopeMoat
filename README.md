@@ -15,7 +15,7 @@ python acceptance.py
 ## What it does today
 
 - Loads a fictional merchant (Brightline Outfitters, 30 systems) into a Relate graph.
-- Decides PCI scope by walking the graph and explains each decision with the exact path back to card data.
+- Decides modeled PCI scope by walking the graph and explains each decision with a path back to card data.
 - Simulates a proposed change ("what if this service connects to that one?") inside a rolled-back transaction and reports which systems would newly enter scope.
 
 ## Where the data lives
@@ -41,35 +41,56 @@ On every commit, the hook runs `python -m scopeguard gate`, which:
 - turns network links that appear or disappear into graph changes and judges them against `graph/brightline.rl` as committed at HEAD
 - lets the commit through only on PASS; BLOCK, REVIEW REQUIRED and ERROR all stop it
 
-It fails closed: invalid YAML, a networking setting it does not model (`network_mode`, `links`), a commit that also edits the store, a HEAD compose file that disagrees with the store, or any checker exception blocks the commit.
+The baseline is the store plus `deploy/compose.yaml` at HEAD. Removing a compose link drops only a link compose created; a link the store records stays until the store itself is updated.
+
+It fails closed. These all block the commit:
+
+- invalid YAML or a checker exception (ERROR)
+- any commit that edits `graph/brightline.rl` (REVIEW REQUIRED: baseline changes need a human)
+- settings outside the supported subset: `ports`, `network_mode`, `links`, `extends`, `extra_hosts`, `dns`, network options or definitions with settings (for example `external`), and top-level keys such as `include` (REVIEW REQUIRED)
+- a service the model does not know (REVIEW REQUIRED)
+- a HEAD compose file that puts two services on one network while the store records segmentation between them (REVIEW REQUIRED)
 
 This is a local check. `git commit --no-verify` skips it, and it does not enforce merges.
 
 ## Design principle: the graph decides
 
-ScopeGuard never asks an AI whether a system is in PCI scope. Every verdict comes from deterministic rules over the Relate graph, with the path that proves it. Same input, same answer, every time.
+ScopeGuard never asks an AI whether a system is in PCI scope. Every verdict comes from deterministic rules over the Relate graph, with the path behind it. Same input, same answer, every time.
 
-The agent does what AI is good at. It reads its own code change, asks ScopeGuard what that change would do, redesigns when blocked (for example, calling the token service instead of the payment API), checks again, and explains the result to the human reviewer. Agents get read-only access, so they cannot edit the graph to make their own change look harmless. Anything the rules don't cover is flagged for human review, never guessed.
+The agent does what AI is good at. It reads its own code change, asks ScopeGuard what that change would do, redesigns when blocked (for example, calling the token service instead of the payment API), checks again, and explains the result to the human reviewer. Agents get read-only access, so they cannot edit the graph to make their own change look harmless. Inputs the rules cannot judge (unknown systems, values or settings) are flagged for human review, never guessed. See Limitations for what the rules do not model.
 
 ## Scoping rules
 
-Each rule maps to the PCI SSC Information Supplement "Guidance for PCI DSS Scoping and Network Segmentation" v1.1 (May 2017).
+Each rule maps to the PCI SSC Information Supplement "Guidance for PCI DSS Scoping and Network Segmentation" v1.1 (May 2017), Section 3, and the PCI DSS v4.0.1 glossary definition of the CDE.
 
-| Rule | In scope because | Source |
-|---|---|---|
-| R1 CDE | stores, processes or transmits card data, or receives a card data flow | Section 3, p. 11 |
-| R1S CDE | sits on the same network segment as a card data system | Section 3, p. 11 |
-| R2 Connected-to | direct, unsegmented connection to a CDE system | Section 3, p. 11 |
-| R3 Security-impacting | provides security services to, or supports PCI DSS requirements for, a CDE system | Section 3, p. 11 |
-| R4 Connected-to via another system | reaches the CDE through a chain of unsegmented links | Section 3, p. 11 (jump server); flat networks, p. 6 |
+| Rule | In scope because | Category | Source |
+|---|---|---|---|
+| R1 | stores, processes or transmits card data (either end of a card data flow) | CDE | Section 3, p. 11 |
+| R1S | sits on the same network segment as a card data system | CDE | Section 3, p. 11 |
+| R2 | has unrestricted connectivity (an open link) to a card data system | CDE | PCI DSS v4.0.1 glossary, CDE |
+| R2C | has a restricted link to a CDE system, or an open link to a CDE system that does not handle card data | other in scope (connected-to) | Section 3, p. 11 |
+| R3 | provides security services to, or supports PCI DSS requirements for, a CDE system | other in scope (security-impacting) | Section 3, p. 11 |
+| R4 | reaches the CDE through a chain of open links, of any length | other in scope (connected-to) | Section 3, p. 11 (jump server); flat networks, p. 6 |
 
-Simplifications, stated openly:
+Segmentation evidence on each link is `validated` (a tested control blocks access), `restricted` (a tested control limits access), `none` (open) or `missing`. Scope is computed with missing evidence treated both ways; a system in scope only in the worst case is REVIEW REQUIRED.
 
-- A segmented link means a validated control blocks access to the CDE. The guidance requires that control to be tested at least annually (p. 8).
-- Systems that receive only tokens are out of scope unless another rule applies. The guidance does not address token-only systems directly.
-- The firewalls that provide segmentation are in scope per p. 11 but are not modeled.
+Rules the engine enforces on its inputs:
 
-ScopeGuard is a scoping aid, not a substitute for a QSA assessment.
+- Only the baseline store can record `validated` or `restricted` segmentation. A proposed change that claims either on a new link is treated as `missing`: a claim is not evidence.
+- An unknown segmentation value or data classification is an error, never a default.
+- Every verdict prints its coverage: judged only on what the graph models; a scoping aid, not a QSA assessment.
+
+## Limitations
+
+These are deliberate simplifications. Each one is a reason a real scoping exercise needs a QSA, not a reason to trust a PASS further than the model goes.
+
+- Validated segmentation is recorded as a property, not linked to a test report. PCI DSS 11.4.5 requires segmentation testing at least every 12 months and after changes (every 6 months for service providers, 11.4.6).
+- Systems that receive only tokens are out of scope unless another rule applies. The model does not know who can detokenize.
+- The firewalls that provide segmentation are in scope (p. 11) but are not modeled.
+- R3 follows direct security relationships only. A system that can change a security service the CDE depends on is not traced unless a direct relationship is recorded.
+- R4 assumes an open link gives access through the intermediate system. Host-level controls that prevent pivoting are not modeled.
+- Zones stand in for network segments. Sensitive authentication data is not a separate data class. People and processes are not modeled.
+- The commit gate understands one change type: services attached to plain compose networks. Anything else in `deploy/compose.yaml` that can change reachability is REVIEW REQUIRED (see "The commit gate").
 
 ## Environments
 

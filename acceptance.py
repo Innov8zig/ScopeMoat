@@ -53,13 +53,20 @@ def pending(name, why):
 code_o, out_o = run("t1_open", "bi_to_orders")
 code_s, out_s = run("t1_segmented", "bi_to_orders")
 code_m, out_m = run("t1_missing", "bi_to_orders")
-bi_path = "bi-dashboards -> orders-api -> checkout-api"
-check("T1a BI outside scope before the change (open and segmented baselines)",
-      "bi-dashboards" not in out_o.split("VERDICT")[0] and "bi-dashboards" not in out_s.split("VERDICT")[0],
-      "BI absent from both baselines' in-scope sets")
+bi_path = "bi-dashboards -> orders-api"
+sys.path.insert(0, HERE)
+from scopeguard.cli import load_fixture  # noqa: E402
+from scopeguard.engine import compute_scope as _scope  # noqa: E402
+_bi = {}
+for _fx in ("t1_open", "t1_segmented", "t1_missing"):
+    _c, _ = load_fixture(os.path.join(HERE, "fixtures", f"{_fx}.json"))
+    _bi[_fx] = ("bi-dashboards" in _scope(_c), "bi-dashboards" in _scope(_c, missing_is_open=True))
+    _c.close()
+check("T1a BI outside scope before the change in all three baselines (best and worst case)",
+      not any(a or b for a, b in _bi.values()), f"BI in scope (best, worst): {_bi}")
 entered_o = section(out_o, "Enters scope:")
-check("T1b open baseline: BLOCK, only BI enters, via the expected path",
-      code_o == 1 and names(entered_o) == ["bi-dashboards"] and "[R4]" in entered_o[0] and bi_path in entered_o[0],
+check("T1b open baseline: BLOCK, only BI enters, connected-to the order API (now CDE: open link to the payment API)",
+      code_o == 1 and names(entered_o) == ["bi-dashboards"] and "[R2C]" in entered_o[0] and bi_path in entered_o[0],
       f"exit {code_o}; {entered_o}")
 check("T1c segmented baseline: PASS, BI stays outside",
       code_s == 0 and "VERDICT:  PASS: no modeled scope expansion" in out_s and not section(out_s, "Enters scope:"),
@@ -101,11 +108,11 @@ check("T5a security-impacting without any data flow: AD in scope via R3, not CDE
       ad is not None and ad.rule == "R3" and ad.category == "other in scope" and flows == 0,
       f"active-directory rule {ad.rule if ad else None}, {flows} data flows")
 check("T5b output separates CDE from other in-scope systems",
-      "Before:   7 CDE, 4 other in scope" in out_k and "After:    13 CDE, 15 other in scope" in out_k,
-      "Before 7 CDE / 4 other; after 13 CDE / 15 other")
+      "Before:   8 CDE, 3 other in scope" in out_k and "After:    13 CDE, 15 other in scope" in out_k,
+      "Before 8 CDE / 3 other; after 13 CDE / 15 other")
 check("T5f entering scope and moving into the CDE reported separately",
       code_k == 1
-      and sorted(names(moved_k)) == ["active-directory", "jump-host", "patch-server", "siem"]
+      and sorted(names(moved_k)) == ["active-directory", "patch-server", "siem"]
       and "siem" not in names(entered_k) and "backup-server" in names(entered_k)
       and not set(names(moved_k)) & set(names(entered_k)),
       f"{len(entered_k)} enter, {len(moved_k)} move into CDE: {sorted(names(moved_k))}")
@@ -114,12 +121,69 @@ code_t, out_t = run("brightline", "tokenized_redesign")
 removed = section(out_t, "Removed from the replaced proposal:")
 check("T5d PAN proposal blocked; warehouse becomes CDE",
       code_p == 1 and "[R1] data-warehouse (CDE)" in out_p, f"exit {code_p}")
-check("T5d tokenized redesign: PASS, shows removed PAN flow and remaining dependencies",
+check("T5d tokenized redesign (no claimed firewall): PASS, shows removed PAN flow and remaining dependencies",
       code_t == 0 and "- SENDS checkout-api -> data-warehouse (PAN)" in removed
       and "SENDS <- orders-api (TOKEN)" in out_t and "Remaining dependencies" in out_t,
       f"exit {code_t}; removed {removed}")
-check("T5e pass wording", "VERDICT:  PASS: no modeled scope expansion" in out_t and "compliant" not in out_t.lower(),
-      "uses 'no modeled scope expansion', never 'compliant'")
+from scopeguard.engine import COVERAGE  # noqa: E402
+_all_out = out_o + out_s + out_m + out_k + out_p + out_t
+check("T5e pass wording and coverage: 'no modeled scope expansion', coverage line on every verdict, no compliance claim",
+      "VERDICT:  PASS: no modeled scope expansion" in out_t
+      and all(COVERAGE in o for o in (out_o, out_s, out_m, out_k, out_p, out_t))
+      and not any(w in _all_out.lower() for w in ("compliant", "compliance", "certified", "out of scope")),
+      "PASS wording, coverage line on 6 of 6 verdicts")
+
+# F: regressions for the fail-open paths found in review (Nov 28).
+import json  # noqa: E402
+
+
+def run_ops(ops, fixture="brightline"):
+    tmp_change = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
+    json.dump({"description": "regression", "ops": ops}, tmp_change)
+    tmp_change.close()
+    try:
+        p = subprocess.run([sys.executable, "-m", "scopeguard", "check", f"fixtures/{fixture}.json", tmp_change.name],
+                           cwd=HERE, capture_output=True, text=True, encoding="utf-8")
+        return p.returncode, p.stdout + p.stderr
+    finally:
+        os.remove(tmp_change.name)
+
+
+import tempfile  # noqa: E402,F811
+code, out = run_ops([{"op": "add", "rel": "SENDS", "source": "crm", "target": "checkout-api", "data": "PAN"}])
+check("F1 a system that sends PAN enters the CDE (R1 covers transmitters)",
+      code == 1 and "[R1] crm (CDE)" in out, f"exit {code}")
+code, out = run_ops([{"op": "add", "rel": "SENDS", "source": "checkout-api", "target": "data-warehouse", "data": "pan"}])
+check("F2 unknown data classification in a change: REVIEW REQUIRED, never PASS",
+      code == 2 and "unknown data classification 'pan'" in out and "VERDICT:  PASS" not in out, f"exit {code}")
+code, out = run_ops([{"op": "add", "rel": "CONNECTS_TO", "source": "bi-dashboards", "target": "checkout-api",
+                      "segmentation": "validated"}])
+check("F3 a change claiming 'validated' on its own new link: treated as missing, REVIEW REQUIRED",
+      code == 2 and "a claim is not evidence" in out and "bi-dashboards" in names(section(out, "Review required"))
+      and "Missing segmentation evidence: bi-dashboards -- checkout-api" in out, f"exit {code}")
+code, out = run_ops([{"op": "add", "rel": "CONNECTS_TO", "source": "hr-system", "target": "checkout-api",
+                      "segmentation": "missing"}])
+check("F4 a new link with missing evidence is named in the review explanation",
+      code == 2 and "Missing segmentation evidence: hr-system -- checkout-api" in out, f"exit {code}")
+_c = relate.connect(":memory:")
+environment.load(_c, {("jump-host", "checkout-api"): "restricted", ("jump-host", "token-vault"): "restricted"})
+_jh = compute_scope(_c).get("jump-host")
+_c.close()
+check("F5 restricted link to a card data system: connected-to (other in scope), not CDE",
+      _jh is not None and _jh.rule == "R2C" and _jh.category == "other in scope", f"jump-host {_jh.rule if _jh else None}")
+_c = relate.connect(":memory:")
+environment.load(_c)
+_prev = "checkout-api"
+for _i in range(1, 13):
+    _c.execute("CREATE (:System {name:$n, zone:'lab', role:'chain', stores_pan:false, processes_pan:false, "
+               "is_tokenizer:false})", {"n": f"chain-{_i}"})
+    _c.execute("MATCH (a:System {name:$a}), (b:System {name:$b}) CREATE (a)-[:CONNECTS_TO {segmentation:'none'}]->(b)",
+               {"a": _prev, "b": f"chain-{_i}"})
+    _prev = f"chain-{_i}"
+_far = compute_scope(_c).get("chain-12")
+_c.close()
+check("F6 R4 has no hop limit: a system 12 open links from the CDE is in scope",
+      _far is not None and _far.rule == "R4" and len(_far.path) == 12, f"chain-12 {_far.rule if _far else None}")
 
 # T2 (store): the persistent baseline in graph/brightline.rl.
 import glob  # noqa: E402
@@ -184,6 +248,20 @@ try:
     code_r, out_r = run_path(rogue, "bi_to_orders")
     check("T2f store with an unsupported label: ERROR, never judged on a partial graph",
           code_r == 3 and "unsupported node label" in out_r and "PASS" not in out_r, f"exit {code_r}")
+    for label, cypher, expect in (
+        ("unknown segmentation value", "MATCH ()-[r:CONNECTS_TO]->() WITH r LIMIT 1 SET r.segmentation = 'Validated '",
+         "unknown segmentation"),
+        ("unknown data classification", "MATCH ()-[r:SENDS {data:'PAN'}]->() WITH r LIMIT 1 SET r.data = 'pan'",
+         "unknown data classification"),
+    ):
+        bad = os.path.join(tmp, "bad.rl")
+        store.build(bad, force=True)
+        bconn = relate.connect(bad)
+        bconn.execute(cypher)
+        bconn.close()
+        code_v, out_v = run_path(bad, "bi_to_orders")
+        check(f"T2f store with an {label}: ERROR, never treated as safe",
+              code_v == 3 and expect in out_v and "VERDICT:  PASS" not in out_v, f"exit {code_v}")
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
@@ -284,14 +362,16 @@ try:
     r.stage(MOVE)
     code, out = r.gate()
     entered = names(section(out, "Enters scope:"))
-    check("T2k add one link, remove another: both applied in one judgment",
-          code == 1 and "- bi-dashboards -- data-warehouse (no longer share bi-net)" in out
-          and "bi-dashboards" in entered and "data-warehouse" not in entered,
-          f"exit {code}; enters {entered}")
+    check("T2k removing a link the store records is not simulated away: BLOCK, warehouse still counted",
+          code == 1 and "- bi-dashboards -- data-warehouse" in out and "kept: the store records this link" in out
+          and "bi-dashboards" in entered and "data-warehouse" in entered,
+          f"exit {code}; {len(entered)} enter")
 
     r.stage(REMOVE_ONLY)
     code, out = r.gate()
-    check("T2l removal only: PASS", code == 0 and "- data-warehouse -- ml-notebooks" in out, f"exit {code}")
+    check("T2l removal of a store-backed link only: PASS, link kept and noted",
+          code == 0 and "- data-warehouse -- ml-notebooks" in out and "kept: the store records this link" in out,
+          f"exit {code}")
 
     r.stage("services: [unclosed\n")
     code, out = r.gate()
@@ -313,10 +393,27 @@ try:
     r.git("add", "graph/brightline.rl")
     r.stage(HARMLESS)
     code, out = r.gate()
-    check("T2p commit that also edits the store: REVIEW REQUIRED",
-          code == 2 and "also changes graph/brightline.rl" in out, f"exit {code}")
+    check("T2p commit that edits the store along with compose.yaml: REVIEW REQUIRED",
+          code == 2 and "this commit changes graph/brightline.rl" in out, f"exit {code}")
+    r.stage(BASE_COMPOSE)
+    code, out = r.gate()
+    check("T2t commit that edits only the store: REVIEW REQUIRED (not skipped)",
+          code == 2 and "this commit changes graph/brightline.rl" in out, f"exit {code}")
     r.git("reset", "-q", "HEAD", "--", "graph/brightline.rl")
     r.git("checkout", "--", "graph/brightline.rl")
+
+    for label, text, expect in (
+        ("published port", BASE_COMPOSE.replace("    image: brightline/bi:5.3\n",
+                                                "    image: brightline/bi:5.3\n    ports: [\"0.0.0.0:8080:80\"]\n"),
+         "'ports'"),
+        ("top-level include", "include:\n  - extra.yaml\n" + BASE_COMPOSE, "top-level 'include'"),
+        ("external network", BASE_COMPOSE.replace("  ml-net: {}", "  ml-net: {external: true}"), "network 'ml-net' has settings"),
+        ("unknown service", compose_with(payments_replica=["bi-net"]), "unknown service 'payments-replica'"),
+    ):
+        r.stage(text)
+        code, out = r.gate()
+        check(f"T2u {label} in the staged file: REVIEW REQUIRED, never PASS",
+              code == 2 and expect in out and "VERDICT:  PASS" not in out, f"exit {code}")
 
     missing_store = os.path.join(r.dir, "missing.rl")
     store.build(missing_store, overrides={("checkout-api", "orders-api"): "missing"},
@@ -329,29 +426,56 @@ try:
           code == 2 and review == ["hr-system"]
           and "Missing segmentation evidence: orders-api -- checkout-api" in out, f"exit {code}; {review}")
 
-    d = Repo(head_compose=RISKY); repos.append(d)
+    d = Repo(head_compose=compose_with(checkout_api=["checkout-net", "orders-db-net"])); repos.append(d)
     d.stage(HARMLESS)
     code, out = d.gate()
-    check("T2r compose.yaml at HEAD disagrees with the store: REVIEW REQUIRED",
-          code == 2 and "disagrees with the baseline store" in out, f"exit {code}")
+    check("T2r HEAD puts checkout-api and orders-api on one network, store says validated: REVIEW REQUIRED",
+          code == 2 and "disagrees with the baseline store" in out and "store records validated" in out, f"exit {code}")
+
+    o = Repo(head_compose=RISKY); repos.append(o)  # BI on checkout-net at HEAD: a compose-only link
+    o.stage(compose_with(bi_dashboards=["bi-net"], ml_notebooks=["ml-net", "bi-net"]))
+    code, out = o.gate()
+    check("T2v removing a compose-only link is applied: BI leaves the checkout network, notebooks join BI, PASS",
+          code == 0 and "- bi-dashboards -- checkout-api (no longer share checkout-net)" in out
+          and "+ bi-dashboards -- ml-notebooks" in out and "kept:" not in out, f"exit {code}")
+
+    n = Repo(head_compose=HARMLESS); repos.append(n)  # a change that passed earlier is now HEAD
+    n.stage(compose_with(ml_notebooks=["ml-net", "bi-net"], orders_db=["orders-db-net", "warehouse-net", "bi-net"]))
+    code, out = n.gate()
+    check("T2w a passing compose change does not leave the next commit in REVIEW (HEAD links overlay the store)",
+          code == 0 and "disagrees" not in out, f"exit {code}")
 
     h = Repo(); repos.append(h)
     env = dict(os.environ, PYTHONPATH=HERE)
-    subprocess.run([sys.executable, "-c", "from scopeguard import gate; gate.install_hook()"],
-                   cwd=h.dir, env=env, capture_output=True)
+    install = subprocess.run([sys.executable, "-c", "from scopeguard import gate; print(gate.install_hook())"],
+                             cwd=h.dir, env=env, capture_output=True, text=True)
     before = h.head()
     h.stage(RISKY)
     blocked = h.git(*GIT_ID, "commit", "-q", "-m", "BI joins checkout-net")
     after_block = h.head()
     h.stage(HARMLESS)
     allowed = h.git(*GIT_ID, "commit", "-q", "-m", "notebooks join bi-net")
-    check("T2s pre-commit hook blocks the risky commit and allows the harmless one (local check)",
-          blocked.returncode != 0 and after_block == before
+    hook_out = blocked.stdout + blocked.stderr
+    check("T2s pre-commit hook: ScopeGuard's BLOCK stops the risky commit; the harmless one commits (local check)",
+          install.returncode == 0 and "pre-commit" in install.stdout
+          and blocked.returncode != 0 and after_block == before
+          and "VERDICT:  BLOCK" in hook_out and "Commit blocked by ScopeGuard (exit 1)" in hook_out
           and allowed.returncode == 0 and h.head() != before,
           f"risky commit exit {blocked.returncode}, harmless commit exit {allowed.returncode}")
 finally:
     for r in repos:
         r.close()
+import time  # noqa: E402
+from scopeguard import generator  # noqa: E402
+_c = relate.connect(":memory:")
+_n = generator.load(_c)
+_t = time.perf_counter()
+_bench = compute_scope(_c, missing_is_open=True)
+_secs = time.perf_counter() - _t
+_c.close()
+check("B1 150-system environment: worst-case scope computed in under 5 seconds",
+      _n == 150 and _secs < 5, f"{_n} systems, {len(_bench)} in worst-case scope, {_secs:.2f}s")
+
 pending("T3 agent repair", "after T2")
 pending("T4 benchmark", "after T3; expectations reviewed by Daniel first")
 

@@ -6,12 +6,16 @@
 What is checked:
   - Only the staged version of deploy/compose.yaml (the git index), never the
     working copy, compared with deploy/compose.yaml at HEAD.
-  - Against graph/brightline.rl as committed at HEAD. A commit that also edits
+  - Against graph/brightline.rl as committed at HEAD. Any commit that edits
     the store is REVIEW REQUIRED: a change must not be judged by a baseline it
-    rewrites.
-  - HEAD's compose.yaml must agree with the store: every pair of services that
-    share a network at HEAD must be an open link in the store. Disagreement is
-    REVIEW REQUIRED.
+    rewrites, and baseline edits need a human.
+  - The baseline is the store plus HEAD's compose.yaml: links compose adds at
+    HEAD are overlaid in memory (origin 'compose'). A pair compose puts on one
+    network that the store records as segmented is a contradiction: REVIEW
+    REQUIRED. Removing a compose link drops only a compose-derived link; a link
+    the store records stays until the store itself is updated.
+  - Services the model does not know, and compose settings outside the
+    supported subset (see compose.py), are REVIEW REQUIRED.
 
 Exit codes match `check`: 0 PASS, 1 BLOCK, 2 REVIEW REQUIRED, 3 ERROR. The hook
 lets the commit through only on 0. This is a local check: `git commit
@@ -45,42 +49,62 @@ def _exists(spec, cwd):
     return subprocess.run(["git", "cat-file", "-e", spec], cwd=cwd, capture_output=True).returncode == 0
 
 
-def _head_disagreements(conn, head_text):
-    problems = []
-    for (a, b), nets in compose.links(head_text).items():
+def _overlay_head(conn, head_links):
+    """Add HEAD's compose links to the in-memory baseline.
+
+    A pair the store already records as open is store-backed. A pair the store
+    does not record at all becomes an overlay link (origin 'compose'). A pair
+    the store records only with segmentation contradicts the compose file,
+    because services on one compose network have unrestricted connectivity.
+    Returns (store_backed pairs, contradictions).
+    """
+    store_backed, contradictions = set(), []
+    for (a, b), nets in sorted(head_links.items()):
         rows = list(conn.execute(
             "MATCH (x:System {name:$a})-[r:CONNECTS_TO]-(y:System {name:$b}) RETURN r.segmentation AS s",
             {"a": a, "b": b}))
-        if not any(r["s"] == "none" for r in rows):
-            found = ", ".join(sorted({r["s"] for r in rows})) or "no link"
-            problems.append(f"{a} and {b} share {', '.join(nets)} at HEAD, but the store records {found}")
-    return problems
+        if any(r["s"] == "none" for r in rows):
+            store_backed.add((a, b))
+        elif rows:
+            found = ", ".join(sorted({r["s"] for r in rows}))
+            contradictions.append(f"{a} and {b} share {', '.join(nets)} at HEAD, but the store records {found}")
+        else:
+            conn.execute("MATCH (x:System {name:$a}), (y:System {name:$b}) "
+                         "CREATE (x)-[:CONNECTS_TO {segmentation:'none', origin:'compose'}]->(y)",
+                         {"a": a, "b": b})
+    return store_backed, contradictions
+
+
+def _review(out, summary, problems):
+    out(f"VERDICT:  {engine.REVIEW}: {summary}")
+    out(engine.COVERAGE)
+    for p in problems:
+        out(f"Problem:  {p}")
+    return EXIT[engine.REVIEW]
 
 
 def run(cwd=".", out=print):
     root = _git(["rev-parse", "--show-toplevel"], cwd).strip()
     staged = set(filter(None, _git(["diff", "--cached", "--name-only", "-z"], root).split("\0")))
     out(f"ScopeGuard commit gate: staged {COMPOSE} vs HEAD, baseline {STORE} at HEAD")
+    if STORE in staged:
+        return _review(out, f"this commit changes {STORE}",
+                       ["a change to the baseline itself needs human review; commit it on its own"])
     if COMPOSE not in staged:
         out(f"VERDICT:  PASS: no staged change to {COMPOSE}")
         return 0
     if not _exists("HEAD", root):
         raise GitError("no commit yet: the baseline store must be committed before changes are gated")
-    if STORE in staged:
-        out(f"VERDICT:  {engine.REVIEW}: this commit also changes {STORE}")
-        out("Problem:  a change cannot be judged against a baseline it rewrites; commit the store change separately for human review")
-        return EXIT[engine.REVIEW]
     if not _exists(f"HEAD:{STORE}", root):
         raise GitError(f"{STORE} is not committed at HEAD")
 
     head_text = _git(["show", f"HEAD:{COMPOSE}"], root) if _exists(f"HEAD:{COMPOSE}", root) else ""
     staged_text = _git(["show", f":{COMPOSE}"], root) if _exists(f":{COMPOSE}", root) else ""
     try:
-        ops, notes = compose.diff_ops(head_text, staged_text)
+        head_links, staged_links = compose.links(head_text), compose.links(staged_text)
+        names = compose.services(head_text) | compose.services(staged_text)
     except compose.Unsupported as e:
-        out(f"VERDICT:  {engine.REVIEW}: {COMPOSE} uses a setting ScopeGuard does not model")
-        out(f"Problem:  {e}")
-        return EXIT[engine.REVIEW]
+        return _review(out, f"{COMPOSE} uses a setting ScopeGuard does not model", [str(e)])
 
     tmp = tempfile.mkdtemp(prefix="scopeguard-gate-")
     try:
@@ -89,18 +113,35 @@ def run(cwd=".", out=print):
             f.write(_git(["show", f"HEAD:{STORE}"], root, binary=True))
         conn, info = store.open_baseline(path)
         try:
-            out(f"Baseline: {STORE} at HEAD (sha256 {info['sha256'][:12]}; {info['description']})")
-            drift = _head_disagreements(conn, head_text)
-            if drift:
-                out(f"VERDICT:  {engine.REVIEW}: {COMPOSE} at HEAD disagrees with the baseline store")
-                for p in drift:
-                    out(f"Problem:  {p}")
-                return EXIT[engine.REVIEW]
+            out(f"Baseline: {STORE} at HEAD (sha256 {info['sha256'][:12]}; {info['description']}) "
+                f"plus {COMPOSE} at HEAD")
+            known = {r["n"] for r in conn.execute("MATCH (s:System) RETURN s.name AS n")}
+            unknown = sorted(names - known)
+            if unknown:
+                return _review(out, f"{COMPOSE} names services that are not in the model",
+                               [f"unknown service '{n}'; add it to the store (with review) first" for n in unknown])
+            store_backed, contradictions = _overlay_head(conn, head_links)
+            if contradictions:
+                return _review(out, f"{COMPOSE} at HEAD disagrees with the baseline store", contradictions)
+
+            ops, lines = [], []
+            for a, b in sorted(set(head_links) - set(staged_links)):
+                if (a, b) in store_backed:
+                    lines.append(f"- {a} -- {b} (no longer share {', '.join(head_links[(a, b)])}; "
+                                 "kept: the store records this link, so removing it needs a store update)")
+                else:
+                    ops.append({"op": "remove", "rel": "CONNECTS_TO", "source": a, "target": b, "origin": "compose"})
+                    lines.append(f"- {a} -- {b} (no longer share {', '.join(head_links[(a, b)])})")
+            for a, b in sorted(set(staged_links) - set(head_links)):
+                ops.append({"op": "add", "rel": "CONNECTS_TO", "source": a, "target": b,
+                            "segmentation": "none", "origin": "compose"})
+                lines.append(f"+ {a} -- {b} (open, share {', '.join(staged_links[(a, b)])})")
             out("Network links changed by the staged file:")
-            for n in notes or ["(none)"]:
+            for n in lines or ["(none)"]:
                 out(f"  {n}")
             if not ops:
-                out(f"VERDICT:  PASS: {engine.PASS_TEXT} (no network links added or removed)")
+                out(f"VERDICT:  PASS: {engine.PASS_TEXT} (no network links added or removed in the model)")
+                out(engine.COVERAGE)
                 return 0
             result = engine.evaluate(conn, ops)
             report(result, out)

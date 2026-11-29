@@ -11,6 +11,7 @@ Node: System
 Relationships:
   CONNECTS_TO {segmentation}  -> network path. segmentation is 'validated' (a
                                  tested control blocks access to the CDE),
+                                 'restricted' (a tested control limits access),
                                  'none' (open path), or 'missing' (no evidence)
   SENDS {data}                -> data flow; data is 'PAN', 'TOKEN' or 'OTHER'
   SECURES                     -> provides a security service (identity, logging,
@@ -125,12 +126,12 @@ SECURES = [
 
 
 def seg_value(s):
-    """Normalize a segmentation value to 'validated', 'none' or 'missing'."""
+    """Normalize a segmentation value to 'validated', 'restricted', 'none' or 'missing'."""
     if s is True:
         return "validated"
     if s is False:
         return "none"
-    if s in ("validated", "none", "missing"):
+    if s in ("validated", "restricted", "none", "missing"):
         return s
     raise ValueError(f"invalid segmentation value: {s!r}")
 

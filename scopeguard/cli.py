@@ -21,7 +21,7 @@ import sys
 import relate
 
 from scopeguard import environment, store
-from scopeguard.engine import BLOCK, PASS, REVIEW, evaluate
+from scopeguard.engine import BLOCK, COVERAGE, PASS, REVIEW, evaluate
 
 EXIT = {PASS: 0, BLOCK: 1, REVIEW: 2}
 
@@ -79,6 +79,9 @@ def report(result, out=print):
         cde = sum(1 for f in result.after.values() if f.category == "CDE")
         out(f"After:    {cde} CDE, {len(result.after) - cde} other in scope")
     out(f"VERDICT:  {result.verdict}: {result.summary}")
+    out(COVERAGE)
+    for n in result.notes:
+        out(f"Note:     {n}")
     for title, items in (("Enters scope", result.entered_scope),
                          ("Moves into the CDE", result.moved_to_cde),
                          ("Review required (insufficient segmentation evidence)", result.review)):

@@ -1,36 +1,56 @@
-"""ScopeGuard scope engine: decides PCI DSS scope by walking the Relate graph.
+"""ScopeGuard scope engine: decides modeled PCI DSS scope by walking the Relate graph.
 
 Rules map to PCI SSC "Information Supplement: Guidance for PCI DSS Scoping and
-Network Segmentation" v1.1 (May 2017), Section 3, pp. 11-12, unless noted.
+Network Segmentation" v1.1 (May 2017), Section 3, pp. 11-12, and the PCI DSS
+v4.0.1 glossary definition of the CDE, unless noted.
 
-  R1  CDE: stores, processes or transmits card data, or receives a card data flow  (p. 11)
-  R1S CDE: same network segment as a system that handles card data                 (p. 11)
-  R2  Other in scope, connected-to: direct open connection to a CDE system         (p. 11)
-  R3  Other in scope, security-impacting: provides security services to, supports
-      PCI DSS requirements for, or can change the configuration of a CDE system    (p. 11)
-  R4  Other in scope, connected-to via another system: reaches the CDE through a
-      chain of open links (jump-server case, p. 11; flat networks, p. 6)
+  R1  CDE: stores, processes or transmits card data (PAN flags, or either end
+      of a PAN data flow)                                                      (p. 11)
+  R1S CDE: same network segment as a system that handles card data             (p. 11)
+  R2  CDE: unrestricted connectivity (an open link) to a system that handles
+      card data                                         (PCI DSS v4.0.1 glossary, CDE)
+  R2C Other in scope, connected-to: a restricted link to a CDE system, or an
+      open link to a CDE system that does not itself handle card data          (p. 11)
+  R3  Other in scope, security-impacting: provides security services to,
+      supports PCI DSS requirements for, or can change the configuration of a
+      CDE system (direct SECURES relationship)                                (p. 11)
+  R4  Other in scope, connected-to via another system: reaches the CDE through
+      a chain of open links, any length (jump-server case, p. 11; flat
+      networks, p. 6)
 
 Segmentation evidence on each network link is one of:
-  validated  a tested control blocks access to the CDE (testing required, p. 8)
-  none       the link is open
-  missing    no evidence either way
+  validated   a tested control blocks access to the CDE (testing required, p. 8)
+  restricted  a tested control limits access (for example to specific ports)
+  none        the link is open (unrestricted connectivity)
+  missing     no evidence either way
+
+Only the baseline graph can record validated or restricted segmentation. A
+proposed change that claims either on a new link is treated as missing: a
+claim in a change is not evidence.
 
 Scope is computed twice: treating missing evidence as validated (best case) and
-as none (worst case). A system in scope only in the worst case is REVIEW REQUIRED
-(insufficient evidence). The engine never guesses.
+as open (worst case). A system in scope only in the worst case is REVIEW
+REQUIRED (insufficient evidence). Unknown segmentation or data values are an
+error, never a default. The engine never guesses.
 
-Simplifications, stated openly:
+Simplifications, stated openly (see README, "Limitations"):
   - Systems that receive only tokens are out of scope unless another rule applies.
-    The guidance does not address token-only systems directly.
   - Firewalls that provide segmentation (in scope per p. 11) are not modeled.
+  - R3 covers direct SECURES relationships only, not chains of dependencies.
+  - R4 assumes an open link gives access through the intermediate system.
+  - Sensitive authentication data is not a separate data class.
 """
 
 from dataclasses import dataclass, field
 
-CDE_RULES = ("R1", "R1S")
+SEGMENTATION = ("validated", "restricted", "none", "missing")
+DATA_CLASSES = ("PAN", "TOKEN", "OTHER")
+CLAIMS = ("validated", "restricted")  # segmentation a change cannot grant itself
+CDE_RULES = ("R1", "R1S", "R2")
 PASS, BLOCK, REVIEW = "PASS", "BLOCK", "REVIEW REQUIRED"
 PASS_TEXT = "no modeled scope expansion"
+COVERAGE = ("Coverage: judged only on the systems, links, data flows and security services "
+            "modeled in this graph. A scoping aid, not a QSA assessment.")
 
 
 @dataclass
@@ -50,10 +70,44 @@ class Finding:
             "R1": f"handles card data ({chain})" if self.path else "stores or processes card data",
             "R1S": f"same network segment '{self.segment}' as card data system "
                    f"{self.path[-1] if self.path else ''}",
-            "R2": f"open connection to CDE system ({chain})",
+            "R2": f"unrestricted connectivity to card data system ({chain})",
+            "R2C": f"connected to CDE system ({chain})",
             "R3": f"provides security services to CDE system ({chain})",
             "R4": f"reaches CDE through open links ({chain})",
         }[self.rule]
+
+
+def validate_graph(conn):
+    """Raise ValueError if any value the rules depend on is missing or unknown."""
+    problems = []
+    names = [r["n"] for r in conn.execute("MATCH (s:System) RETURN s.name AS n")]
+    if any(not isinstance(n, str) or not n for n in names):
+        problems.append("a System has no name")
+    if len(set(names)) != len(names):
+        problems.append("System names are not unique")
+    for row in conn.execute(
+        "MATCH (s:System) WHERE NOT (s.stores_pan IN [true, false] AND s.processes_pan IN [true, false]) "
+        "RETURN s.name AS n ORDER BY n"
+    ):
+        problems.append(f"System '{row['n']}' lacks true/false stores_pan or processes_pan")
+    for row in conn.execute(
+        "MATCH (a)-[r:CONNECTS_TO]-(b) WHERE NOT r.segmentation IN $ok OR r.segmentation IS NULL "
+        "RETURN DISTINCT a.name AS a, b.name AS b, r.segmentation AS s ORDER BY a, b",
+        {"ok": list(SEGMENTATION)},
+    ):
+        problems.append(f"unknown segmentation {row['s']!r} on {row['a']} -- {row['b']}")
+    for row in conn.execute(
+        "MATCH (a)-[r:SENDS]->(b) WHERE NOT r.data IN $ok OR r.data IS NULL "
+        "RETURN a.name AS a, b.name AS b, r.data AS d ORDER BY a, b",
+        {"ok": list(DATA_CLASSES)},
+    ):
+        problems.append(f"unknown data classification {row['d']!r} on {row['a']} -> {row['b']}")
+    for row in conn.execute(
+        "MATCH (a)-[r]->(b) WHERE NOT (a:System AND b:System) RETURN type(r) AS t LIMIT 1"
+    ):
+        problems.append(f"{row['t']} relationship with a non-System endpoint")
+    if problems:
+        raise ValueError("graph failed validation: " + "; ".join(problems))
 
 
 def compute_scope(conn, missing_is_open=False):
@@ -63,54 +117,79 @@ def compute_scope(conn, missing_is_open=False):
     True treats it as an open link (worst case).
     """
     open_values = ["none", "missing"] if missing_is_open else ["none"]
+    any_link = open_values + ["restricted"]
     scope = {}
 
     for row in conn.execute(
-        "MATCH (s:System) WHERE s.stores_pan = true OR s.processes_pan = true RETURN s.name AS n"
+        "MATCH (s:System) WHERE s.stores_pan = true OR s.processes_pan = true RETURN s.name AS n ORDER BY n"
     ):
         scope[row["n"]] = Finding(row["n"], "R1")
     for row in conn.execute(
-        "MATCH (src:System)-[:SENDS {data:'PAN'}]->(s:System) RETURN s.name AS n, src.name AS src"
+        "MATCH (a:System)-[:SENDS {data:'PAN'}]->(b:System) RETURN a.name AS a, b.name AS b ORDER BY a, b"
     ):
-        scope.setdefault(row["n"], Finding(row["n"], "R1", [row["src"], row["n"]]))
+        scope.setdefault(row["b"], Finding(row["b"], "R1", [row["a"], row["b"]]))
+        scope.setdefault(row["a"], Finding(row["a"], "R1", [row["a"], row["b"]]))
+    chd = sorted(scope)
+
     for row in conn.execute(
-        "MATCH (c:System), (s:System) WHERE c.name IN $cde AND s.zone = c.zone "
-        "AND NOT s.name IN $cde RETURN s.name AS n, c.name AS c, s.zone AS z",
-        {"cde": sorted(scope)},
+        "MATCH (c:System), (s:System) WHERE c.name IN $chd AND s.zone = c.zone "
+        "AND NOT s.name IN $chd RETURN s.name AS n, c.name AS c, s.zone AS z ORDER BY n, c",
+        {"chd": chd},
     ):
         scope.setdefault(row["n"], Finding(row["n"], "R1S", [row["n"], row["c"]], row["z"]))
+    for row in conn.execute(
+        "MATCH (c:System)-[r:CONNECTS_TO]-(s:System) "
+        "WHERE c.name IN $chd AND NOT s.name IN $chd AND r.segmentation IN $open "
+        "RETURN s.name AS n, c.name AS c ORDER BY n, c",
+        {"chd": chd, "open": open_values},
+    ):
+        scope.setdefault(row["n"], Finding(row["n"], "R2", [row["n"], row["c"]]))
     cde = sorted(scope)
 
     for row in conn.execute(
         "MATCH (c:System)-[r:CONNECTS_TO]-(s:System) "
-        "WHERE c.name IN $cde AND NOT s.name IN $cde AND r.segmentation IN $open "
-        "RETURN s.name AS n, c.name AS c",
-        {"cde": cde, "open": open_values},
+        "WHERE c.name IN $cde AND NOT s.name IN $cde AND r.segmentation IN $link "
+        "RETURN s.name AS n, c.name AS c ORDER BY n, c",
+        {"cde": cde, "link": any_link},
     ):
-        scope.setdefault(row["n"], Finding(row["n"], "R2", [row["n"], row["c"]]))
+        scope.setdefault(row["n"], Finding(row["n"], "R2C", [row["n"], row["c"]]))
 
     for row in conn.execute(
         "MATCH (s:System)-[:SECURES]->(c:System) "
-        "WHERE c.name IN $cde AND NOT s.name IN $cde RETURN s.name AS n, c.name AS c",
+        "WHERE c.name IN $cde AND NOT s.name IN $cde RETURN s.name AS n, c.name AS c ORDER BY n, c",
         {"cde": cde},
     ):
         scope.setdefault(row["n"], Finding(row["n"], "R3", [row["n"], row["c"]]))
 
-    best = {}
+    # R4: breadth-first search from the CDE over open links, no hop limit.
+    # Relate 1.4.0's shortest-path patterns enumerate tied paths and exhaust
+    # memory on the 150-system environment, so Cypher returns the open links
+    # and the walk runs here. Sorted sources and neighbors keep it deterministic.
+    adj = {}
     for row in conn.execute(
-        "MATCH p=(c:System)-[:CONNECTS_TO*2..8]-(s:System) "
-        "WHERE c.name IN $cde AND NOT s.name IN $cde "
-        "AND all(r IN relationships(p) WHERE r.segmentation IN $open) "
-        "RETURN s.name AS n, [x IN nodes(p) | x.name] AS path",
-        {"cde": cde, "open": open_values},
+        "MATCH (a:System)-[r:CONNECTS_TO]->(b:System) WHERE r.segmentation IN $open "
+        "RETURN a.name AS a, b.name AS b", {"open": open_values},
     ):
-        path = list(reversed(row["path"]))
-        if row["n"] not in best or len(path) < len(best[row["n"]]) or (
-            len(path) == len(best[row["n"]]) and path < best[row["n"]]
-        ):
-            best[row["n"]] = path
-    for name in sorted(best):
-        scope.setdefault(name, Finding(name, "R4", best[name]))
+        adj.setdefault(row["a"], set()).add(row["b"])
+        adj.setdefault(row["b"], set()).add(row["a"])
+    parent = {c: None for c in cde}
+    frontier = sorted(cde)
+    while frontier:
+        nxt = []
+        for node in frontier:
+            for nb in sorted(adj.get(node, ())):
+                if nb not in parent:
+                    parent[nb] = node
+                    nxt.append(nb)
+        frontier = nxt
+    for name in sorted(parent):
+        if name in scope or parent[name] is None:
+            continue
+        path, node = [], name
+        while node is not None:
+            path.append(node)
+            node = parent[node]
+        scope[name] = Finding(name, "R4", path)
 
     return scope
 
@@ -128,6 +207,7 @@ class Result:
     dependencies: dict = field(default_factory=dict)    # remaining links of touched systems
     before: dict = field(default_factory=dict)
     after: dict = field(default_factory=dict)
+    notes: list = field(default_factory=list)           # how the change was interpreted
 
 
 def _known_systems(conn):
@@ -138,10 +218,9 @@ def _apply(conn, op):
     rel, a, b = op["rel"], op["source"], op["target"]
     params = {"a": a, "b": b}
     if op["op"] == "add" and rel == "CONNECTS_TO":
-        from scopeguard.environment import seg_value
-        params["v"] = seg_value(op.get("segmentation", "none"))
+        params["v"], params["o"] = op["segmentation"], op.get("origin")
         conn.execute("MATCH (a:System {name:$a}), (b:System {name:$b}) "
-                     "CREATE (a)-[:CONNECTS_TO {segmentation:$v}]->(b)", params)
+                     "CREATE (a)-[r:CONNECTS_TO {segmentation:$v}]->(b) SET r.origin = $o", params)
     elif op["op"] == "add" and rel == "SENDS":
         params["d"] = op["data"]
         conn.execute("MATCH (a:System {name:$a}), (b:System {name:$b}) "
@@ -154,11 +233,13 @@ def _apply(conn, op):
             raise LookupError(f"no {op['data']} flow {a} -> {b} to remove")
         conn.execute("MATCH (:System {name:$a})-[r:SENDS {data:$d}]->(:System {name:$b}) DELETE r", params)
     elif op["op"] == "remove" and rel == "CONNECTS_TO":
-        rows = list(conn.execute("MATCH (:System {name:$a})-[r:CONNECTS_TO]-(:System {name:$b}) "
-                                 "RETURN count(r) AS c", params))
+        where = " WHERE r.origin = $o" if op.get("origin") else ""
+        params["o"] = op.get("origin")
+        rows = list(conn.execute("MATCH (:System {name:$a})-[r:CONNECTS_TO]-(:System {name:$b})" + where +
+                                 " RETURN count(r) AS c", params))
         if rows[0]["c"] == 0:
             raise LookupError(f"no connection {a} -- {b} to remove")
-        conn.execute("MATCH (:System {name:$a})-[r:CONNECTS_TO]-(:System {name:$b}) DELETE r", params)
+        conn.execute("MATCH (:System {name:$a})-[r:CONNECTS_TO]-(:System {name:$b})" + where + " DELETE r", params)
     else:
         raise ValueError(f"unsupported operation: {op}")
 
@@ -181,8 +262,51 @@ def _dependencies(conn, names):
     return deps
 
 
+def _evidence_links(finding, scope):
+    """Links on the finding's path and on the paths that put each anchor in scope,
+    back to a system that handles card data (so the decisive evidence is named)."""
+    links, seen, todo = [], set(), [finding]
+    while todo:
+        f = todo.pop()
+        if f.system in seen:
+            continue
+        seen.add(f.system)
+        links.extend(zip(f.path, f.path[1:]))
+        anchor = f.path[-1] if f.path else None
+        if anchor and anchor in scope and anchor != f.system:
+            todo.append(scope[anchor])
+    return links
+
+
 def _op_key(op):
     return (op["op"], op["rel"], op["source"], op["target"], op.get("data"))
+
+
+def _normalize(ops):
+    """Validate a change's operations. Return (normalized ops, problems, notes)."""
+    out, problems, notes = [], [], []
+    for op in ops:
+        op = dict(op)
+        kind, rel = op.get("op"), op.get("rel")
+        if kind not in ("add", "remove") or rel not in ("CONNECTS_TO", "SENDS"):
+            problems.append(f"unsupported operation: {kind} {rel}")
+            continue
+        if rel == "SENDS" and op.get("data") not in DATA_CLASSES:
+            problems.append(f"unknown data classification {op.get('data')!r} in {kind} SENDS "
+                            f"{op.get('source')} -> {op.get('target')}; expected one of {', '.join(DATA_CLASSES)}")
+            continue
+        if kind == "add" and rel == "CONNECTS_TO":
+            seg = op.get("segmentation", "none")
+            if seg not in SEGMENTATION:
+                problems.append(f"unknown segmentation {seg!r} on new link {op.get('source')} -- {op.get('target')}")
+                continue
+            if seg in CLAIMS:
+                notes.append(f"the change claims '{seg}' segmentation on new link {op['source']} -- {op['target']}; "
+                             "a claim is not evidence, so it is treated as missing")
+                seg = "missing"
+            op["segmentation"] = seg
+        out.append(op)
+    return out, problems, notes
 
 
 def evaluate(conn, ops, replaces=None):
@@ -191,14 +315,15 @@ def evaluate(conn, ops, replaces=None):
     replaces: the ops of an earlier proposal this change supersedes. Additions in
     that proposal that this change drops are reported as removed.
     """
+    validate_graph(conn)
+    ops, problems, notes = _normalize(ops)
     known = _known_systems(conn)
-    problems = []
     for op in ops:
         for end in ("source", "target"):
             if op.get(end) not in known:
                 problems.append(f"unknown system '{op.get(end)}' in {op['op']} {op.get('rel')}")
     if problems:
-        return Result(REVIEW, "change references systems not in the model", problems=problems)
+        return Result(REVIEW, "change could not be judged against the model", problems=problems, notes=notes)
 
     before_best = compute_scope(conn)
     before_worst = compute_scope(conn, missing_is_open=True)
@@ -208,11 +333,22 @@ def evaluate(conn, ops, replaces=None):
             try:
                 _apply(conn, op)
             except (LookupError, ValueError) as e:
-                return Result(REVIEW, "change could not be applied to the model", problems=[str(e)])
+                return Result(REVIEW, "change could not be applied to the model", problems=[str(e)], notes=notes)
         after_best = compute_scope(conn)
         after_worst = compute_scope(conn, missing_is_open=True)
         touched = {op["source"] for op in ops} | {op["target"] for op in ops}
         deps = _dependencies(conn, touched)
+        review = {k: v for k, v in after_worst.items()
+                  if k not in before_worst and k not in after_best}
+        missing = []
+        for f in review.values():
+            for a, b in _evidence_links(f, after_worst):
+                rows = list(conn.execute(
+                    "MATCH (x:System {name:$a})-[r:CONNECTS_TO {segmentation:'missing'}]-(y:System {name:$b}) "
+                    "RETURN count(r) AS c", {"a": a, "b": b}))
+                link = f"{a} -- {b}"
+                if rows[0]["c"] and link not in missing:
+                    missing.append(link)
     finally:
         conn.rollback()
         conn.autocommit = True
@@ -220,17 +356,6 @@ def evaluate(conn, ops, replaces=None):
     entered = {k: v for k, v in after_best.items() if k not in before_best}
     moved = {k: v for k, v in after_best.items()
              if k in before_best and v.category == "CDE" and before_best[k].category != "CDE"}
-    review = {k: v for k, v in after_worst.items()
-              if k not in before_worst and k not in after_best}
-    missing = []
-    for f in review.values():
-        for a, b in zip(f.path, f.path[1:]):
-            rows = list(conn.execute(
-                "MATCH (x:System {name:$a})-[r:CONNECTS_TO {segmentation:'missing'}]-(y:System {name:$b}) "
-                "RETURN count(r) AS c", {"a": a, "b": b}))
-            link = f"{a} -- {b}"
-            if rows[0]["c"] and link not in missing:
-                missing.append(link)
     kept = {_op_key(op) for op in ops}
     removed = [f"{op['rel']} {op['source']} -> {op['target']}"
                + (f" ({op['data']})" if op.get("data") else f" ({op.get('segmentation', 'none')})")
@@ -245,4 +370,4 @@ def evaluate(conn, ops, replaces=None):
     else:
         verdict, summary = PASS, PASS_TEXT
     return Result(verdict, summary, entered, moved, review, missing, [], removed,
-                  deps if replaces else {}, before_best, after_best)
+                  deps if replaces else {}, before_best, after_best, notes)

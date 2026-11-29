@@ -67,7 +67,7 @@ CONNECTIONS = [
     ("jump-host", "checkout-api", False),
     ("jump-host", "token-vault", False),
     ("dev-laptops", "jump-host", True),          # MFA + firewall, segmented
-    ("checkout-api", "orders-api", True),        # firewall allows tokens only
+    ("checkout-api", "orders-api", "restricted"),  # firewall allows tokens only
     ("orders-api", "orders-db", False),
     ("orders-api", "fulfillment", False),
     ("orders-api", "refund-service", False),

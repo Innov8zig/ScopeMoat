@@ -14,7 +14,7 @@ import os
 
 import relate
 
-from scopeguard import environment
+from scopeguard import engine, environment
 
 SCHEMA_VERSION = 1
 LABELS = {"System", "Baseline"}
@@ -30,12 +30,14 @@ def sha256(path):
     return h.hexdigest()
 
 
-def build(path, force=False, overrides=None, description=None):
+def build(path, force=False, overrides=None, description=None, policy=engine.DEFAULT_HOP_POLICY):
     """Write the Brightline baseline to a new single-file store at path.
 
     overrides and description exist for test stores (for example a baseline
     with missing segmentation evidence); the committed store uses neither.
     """
+    if policy not in engine.HOP_POLICIES:
+        raise ValueError(f"unknown policy {policy!r}; choose {', '.join(engine.HOP_POLICIES)}")
     if os.path.exists(path):
         if not force:
             raise FileExistsError(f"{path} exists; pass --force to rebuild it")
@@ -45,10 +47,10 @@ def build(path, force=False, overrides=None, description=None):
     try:
         environment.load(conn, overrides)
         conn.execute(
-            "CREATE (:Baseline {name:$n, description:$d, source:$s, schema_version:$v})",
+            "CREATE (:Baseline {name:$n, description:$d, source:$s, schema_version:$v, restricted_hops:$p})",
             {"n": "brightline",
              "d": description or "Brightline Outfitters core environment, no overrides (fictional)",
-             "s": "scopeguard/environment.py", "v": SCHEMA_VERSION},
+             "s": "scopeguard/environment.py", "v": SCHEMA_VERSION, "p": policy},
         )
     finally:
         conn.close()
@@ -91,12 +93,13 @@ def open_baseline(path):
         work = relate.connect(":memory:")
         try:
             _copy(src, work)
+            engine.validate_graph(work)
         except Exception:
             work.close()
             raise
     finally:
         src.close()
-    return work, {"description": meta[0]["description"], "sha256": digest}
+    return work, {"description": meta[0]["description"], "sha256": digest, "policy": engine.hop_policy(work)}
 
 
 def signature(conn):

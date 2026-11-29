@@ -92,7 +92,7 @@ check("T1g fixture overriding a link that does not exist: ERROR, exit 3",
       f"exit {code_b}")
 
 # T5: PCI language and flows.
-code_k, out_k = run("brightline", "pan_to_siem")
+code_k, out_k = run("t1_segmented", "pan_to_siem")  # segmented variant keeps enter vs move distinct
 entered_k = section(out_k, "Enters scope:")
 moved_k = section(out_k, "Moves into the CDE:")
 sys.path.insert(0, HERE)
@@ -107,9 +107,9 @@ conn.close()
 check("T5a security-impacting without any data flow: AD in scope via R3, not CDE",
       ad is not None and ad.rule == "R3" and ad.category == "other in scope" and flows == 0,
       f"active-directory rule {ad.rule if ad else None}, {flows} data flows")
-check("T5b output separates CDE from other in-scope systems",
-      "Before:   8 CDE, 3 other in scope" in out_k and "After:    13 CDE, 15 other in scope" in out_k,
-      "Before 8 CDE / 3 other; after 13 CDE / 15 other")
+check("T5b output separates CDE from other in-scope systems (segmented variant)",
+      "Before:   8 CDE, 3 other in scope" in out_k and "After:    13 CDE, 14 other in scope" in out_k,
+      "Before 8 CDE / 3 other; after 13 CDE / 14 other")
 check("T5f entering scope and moving into the CDE reported separately",
       code_k == 1
       and sorted(names(moved_k)) == ["active-directory", "patch-server", "siem"]
@@ -125,11 +125,11 @@ check("T5d tokenized redesign (no claimed firewall): PASS, shows removed PAN flo
       code_t == 0 and "- SENDS checkout-api -> data-warehouse (PAN)" in removed
       and "SENDS <- orders-api (TOKEN)" in out_t and "Remaining dependencies" in out_t,
       f"exit {code_t}; removed {removed}")
-from scopeguard.engine import COVERAGE  # noqa: E402
-_all_out = out_o + out_s + out_m + out_k + out_p + out_t
-check("T5e pass wording and coverage: 'no modeled scope expansion', coverage line on every verdict, no compliance claim",
+from scopeguard.engine import BLOCK, COVERAGE, REVIEW, evaluate, validate_graph  # noqa: E402
+_all_out = out_o + out_s + out_m + out_k + out_p + out_t + out_u + out_e
+check("T5e pass wording and coverage: 'no modeled scope expansion', coverage line on every verdict and error, no compliance claim",
       "VERDICT:  PASS: no modeled scope expansion" in out_t
-      and all(COVERAGE in o for o in (out_o, out_s, out_m, out_k, out_p, out_t))
+      and all(COVERAGE in o for o in (out_o, out_s, out_m, out_k, out_p, out_t, out_u, out_e))
       and not any(w in _all_out.lower() for w in ("compliant", "compliance", "certified", "out of scope")),
       "PASS wording, coverage line on 6 of 6 verdicts")
 
@@ -184,6 +184,37 @@ _far = compute_scope(_c).get("chain-12")
 _c.close()
 check("F6 R4 has no hop limit: a system 12 open links from the CDE is in scope",
       _far is not None and _far.rule == "R4" and len(_far.path) == 12, f"chain-12 {_far.rule if _far else None}")
+
+# G: round-2 review regressions (Nov 28).
+code, out = run_ops([{"op": "add", "rel": "CONNECTS_TO", "source": "active-directory", "target": "checkout-api",
+                      "segmentation": "validated"}])
+check("G1 an in-scope system that may move into the CDE on missing evidence: REVIEW REQUIRED, not PASS",
+      code == 2 and "[R2] active-directory (CDE)" in out
+      and "Missing segmentation evidence: active-directory -- checkout-api" in out, f"exit {code}")
+_jump = {("checkout-api", "orders-api"): "validated",
+         ("jump-host", "checkout-api"): "restricted", ("jump-host", "token-vault"): "restricted"}
+_wiki = [{"op": "add", "rel": "CONNECTS_TO", "source": "wiki", "target": "jump-host", "segmentation": "none"}]
+for _policy, _want in (("in_scope", BLOCK), ("review", REVIEW)):
+    _c = relate.connect(":memory:")
+    environment.load(_c, _jump)
+    _c.execute("CREATE (:Baseline {name:'test', restricted_hops:$p})", {"p": _policy})
+    _r = evaluate(_c, _wiki)
+    _c.close()
+    _where = _r.entered_scope if _want == BLOCK else _r.review
+    check(f"G2 open link to a jump host with restricted CDE access, policy {_policy}: {_want}",
+          _r.verdict == _want and "wiki" in _where and _where["wiki"].rule == "R4R"
+          and (_want == BLOCK or any("jump-host -- checkout-api (restricted" in m for m in _r.missing_evidence)),
+          f"{_r.verdict}; wiki {_where['wiki'].rule if 'wiki' in _where else None}")
+_c = relate.connect(":memory:")
+environment.load(_c)
+_c.execute("MATCH (s:System {name:'pos-terminals'}) REMOVE s.stores_pan SET s.processes_pan = false")
+try:
+    validate_graph(_c)
+    _ok = False
+except ValueError as _e:
+    _ok = "pos-terminals" in str(_e)
+_c.close()
+check("G3 a System missing its stores_pan flag fails validation (no silent CDE seed loss)", _ok, "pos-terminals rejected" if _ok else "accepted")
 
 # T2 (store): the persistent baseline in graph/brightline.rl.
 import glob  # noqa: E402
@@ -286,8 +317,16 @@ def compose_with(**services):
     return yaml.safe_dump(doc, sort_keys=False)
 
 
+# Gate tests judge against the segmented variant (token firewall recorded as validated), so a
+# network change moves systems in or out of scope instead of landing in an already-flat tier.
+GATE_DIR = tempfile.mkdtemp(prefix="scopeguard-gate-store-")
+GATE_STORE = os.path.join(GATE_DIR, "segmented.rl")
+store.build(GATE_STORE, overrides={("checkout-api", "orders-api"): "validated"},
+            description="Brightline, token firewall recorded as validated (gate test variant)")
+
+
 class Repo:
-    def __init__(self, store_path=STORE, head_compose=BASE_COMPOSE):
+    def __init__(self, store_path=GATE_STORE, head_compose=BASE_COMPOSE):
         self.dir = tempfile.mkdtemp(prefix="scopeguard-gate-test-")
         self.git("init", "-q")
         self.git("config", "core.hooksPath", ".git/hooks")  # never touch global hooks
@@ -445,6 +484,31 @@ try:
     check("T2w a passing compose change does not leave the next commit in REVIEW (HEAD links overlay the store)",
           code == 0 and "disagrees" not in out, f"exit {code}")
 
+    for label, nets in (("empty list", []), ("empty mapping", {})):
+        g = Repo(); repos.append(g)
+        g.stage(compose_with(bi_dashboards=nets, checkout_api=["checkout-net", "default"]))
+        code, out = g.gate()
+        check(f"G4 networks given as an {label} join the default network (BI meets checkout-api): BLOCK",
+              code == 1 and "+ bi-dashboards -- checkout-api (open, share default)" in out, f"exit {code}")
+
+    rn = Repo(); repos.append(rn)
+    rn.git("mv", "graph/brightline.rl", "graph/old.rl")
+    code, out = rn.gate()
+    check("G5 renaming the baseline store: REVIEW REQUIRED (rename detection cannot hide it)",
+          code == 2 and "this commit changes graph/brightline.rl" in out, f"exit {code}")
+
+    bad_store = os.path.join(GATE_DIR, "invalid.rl")
+    store.build(bad_store)
+    _b = relate.connect(bad_store)
+    _b.execute("MATCH (:System {name:'cms'})-[r:CONNECTS_TO]-(:System {name:'checkout-web'}) "
+               "SET r.segmentation = 'firewalled'")  # a link compose.yaml does not describe
+    _b.close()
+    iv = Repo(store_path=bad_store); repos.append(iv)
+    iv.stage(BASE_COMPOSE.replace("brightline/bi:5.3", "brightline/bi:5.4"))  # image-only change
+    code, out = iv.gate()
+    check("G6 invalid baseline at HEAD with an image-only change: ERROR, never PASS",
+          code == 3 and "unknown segmentation 'firewalled'" in out and "VERDICT:  PASS" not in out, f"exit {code}")
+
     h = Repo(); repos.append(h)
     env = dict(os.environ, PYTHONPATH=HERE)
     install = subprocess.run([sys.executable, "-c", "from scopeguard import gate; print(gate.install_hook())"],
@@ -465,6 +529,23 @@ try:
 finally:
     for r in repos:
         r.close()
+    shutil.rmtree(GATE_DIR, ignore_errors=True)
+
+_pdir = tempfile.mkdtemp(prefix="scopeguard-policy-")
+try:
+    _pr = os.path.join(_pdir, "review.rl")
+    _ok = subprocess.run([sys.executable, "-m", "scopeguard", "build-store", _pr, "--policy", "review"],
+                         cwd=HERE, capture_output=True, text=True)
+    _bad = subprocess.run([sys.executable, "-m", "scopeguard", "build-store", os.path.join(_pdir, "x.rl"),
+                           "--policy", "lenient"], cwd=HERE, capture_output=True, text=True)
+    _w, _info = store.open_baseline(_pr)
+    _w.close()
+    check("G7 restricted_hops policy is chosen at setup and stored in the baseline; unknown policy refused",
+          _ok.returncode == 0 and _info["policy"] == "review" and _bad.returncode == 3
+          and store.open_baseline(STORE)[1]["policy"] == "in_scope",
+          f"review store -> {_info['policy']}; bogus policy exit {_bad.returncode}; committed store in_scope")
+finally:
+    shutil.rmtree(_pdir, ignore_errors=True)
 import time  # noqa: E402
 from scopeguard import generator  # noqa: E402
 _c = relate.connect(":memory:")

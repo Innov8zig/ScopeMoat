@@ -1,6 +1,6 @@
 # ScopeGuard
 
-Stops AI coding agents from silently pulling systems into PCI DSS scope.
+Checks a staged network change (one compose.yaml change type today) against a Relate graph of how a merchant's systems connect to card data, and blocks the commit when the modeled PCI DSS scope would grow.
 
 Status: work in progress for the Relate by Neo4j Hackathon (deadline Dec 11, 2026).
 
@@ -8,6 +8,7 @@ Status: work in progress for the Relate by Neo4j Hackathon (deadline Dec 11, 202
 
 ```
 pip install -r requirements.txt
+python -m scopeguard build-store   # only if graph/brightline.rl is absent (for example, from a zip)
 python demo.py
 python acceptance.py
 ```
@@ -25,6 +26,20 @@ The Brightline baseline is a single-file Relate store committed to this repo: `g
 - Checks open it read-only, copy it into an in-memory Relate database, and run each what-if there in a rolled-back transaction. The committed file never changes; `acceptance.py` verifies its hash before and after.
 - Inspect it with the Relate CLI: `relate --database graph/brightline.rl --read-only "MATCH (s:System) RETURN s.zone AS zone, count(*) AS systems ORDER BY zone"`
 - Rebuild it from `scopeguard/environment.py`: `python -m scopeguard build-store --force`
+- Brightline's order API receives tokens through a firewall that lets that traffic through, so the link is `restricted`, not `validated`. Under the default policy the flat app tier behind it is connected-to: the baseline is 8 CDE and 20 other in-scope systems out of 30. Fixtures such as `fixtures/t1_segmented.json` show the same company with that link segmented.
+
+### Setup choice: restricted hops
+
+PCI counts systems that reach the CDE through another system, such as a jump server, as connected-to, and its guidance starts from "everything is in scope until verified otherwise". ScopeGuard asks one setup question about it, stored in the baseline:
+
+- `in_scope` (default): a system that reaches, over open links, a system whose own CDE access is restricted is connected-to (rule R4R).
+- `review`: the same system is REVIEW REQUIRED, and the review names the restricted link.
+
+```
+python -m scopeguard build-store --force --policy in_scope   # or --policy review
+```
+
+The policy lives in `graph/brightline.rl`, so changing it is a baseline change: the commit gate returns REVIEW REQUIRED, a human reviews it, and it is committed on its own (`git commit --no-verify`, the documented escape for reviewed baseline changes).
 - Check a change against it: `python -m scopeguard check graph/brightline.rl changes/pan_to_warehouse.json`
 
 ## The commit gate (local pre-commit check)
@@ -37,7 +52,7 @@ python -m scopeguard install-hook   # once per clone
 
 On every commit, the hook runs `python -m scopeguard gate`, which:
 
-- reads the staged `deploy/compose.yaml` from the git index (never the working copy) and compares it with HEAD
+- reads the staged `deploy/compose.yaml` from the git index (never the working copy) and compares it with HEAD; a service with no or empty `networks` joins `default`, as compose does
 - turns network links that appear or disappear into graph changes and judges them against `graph/brightline.rl` as committed at HEAD
 - lets the commit through only on PASS; BLOCK, REVIEW REQUIRED and ERROR all stop it
 
@@ -46,7 +61,8 @@ The baseline is the store plus `deploy/compose.yaml` at HEAD. Removing a compose
 It fails closed. These all block the commit:
 
 - invalid YAML or a checker exception (ERROR)
-- any commit that edits `graph/brightline.rl` (REVIEW REQUIRED: baseline changes need a human)
+- any commit that edits, renames or deletes `graph/brightline.rl` (REVIEW REQUIRED: baseline changes need a human)
+- an invalid baseline at HEAD, even for a change that adds no links (ERROR)
 - settings outside the supported subset: `ports`, `network_mode`, `links`, `extends`, `extra_hosts`, `dns`, network options or definitions with settings (for example `external`), and top-level keys such as `include` (REVIEW REQUIRED)
 - a service the model does not know (REVIEW REQUIRED)
 - a HEAD compose file that puts two services on one network while the store records segmentation between them (REVIEW REQUIRED)
@@ -71,6 +87,7 @@ Each rule maps to the PCI SSC Information Supplement "Guidance for PCI DSS Scopi
 | R2C | has a restricted link to a CDE system, or an open link to a CDE system that does not handle card data | other in scope (connected-to) | Section 3, p. 11 |
 | R3 | provides security services to, or supports PCI DSS requirements for, a CDE system | other in scope (security-impacting) | Section 3, p. 11 |
 | R4 | reaches the CDE through a chain of open links, of any length | other in scope (connected-to) | Section 3, p. 11 (jump server); flat networks, p. 6 |
+| R4R | reaches, over open links, a system whose own CDE access is restricted | other in scope, or REVIEW under the `review` policy | Section 3, p. 11 (access via other systems) |
 
 Segmentation evidence on each link is `validated` (a tested control blocks access), `restricted` (a tested control limits access), `none` (open) or `missing`. Scope is computed with missing evidence treated both ways; a system in scope only in the worst case is REVIEW REQUIRED.
 
@@ -78,14 +95,14 @@ Rules the engine enforces on its inputs:
 
 - Only the baseline store can record `validated` or `restricted` segmentation. A proposed change that claims either on a new link is treated as `missing`: a claim is not evidence.
 - An unknown segmentation value or data classification is an error, never a default.
-- Every verdict prints its coverage: judged only on what the graph models; a scoping aid, not a QSA assessment.
+- Every verdict and error from `check` and the gate prints its coverage: judged only on what the graph models; a scoping aid, not a QSA assessment.
 
 ## Limitations
 
 These are deliberate simplifications. Each one is a reason a real scoping exercise needs a QSA, not a reason to trust a PASS further than the model goes.
 
 - Validated segmentation is recorded as a property, not linked to a test report. PCI DSS 11.4.5 requires segmentation testing at least every 12 months and after changes (every 6 months for service providers, 11.4.6).
-- Systems that receive only tokens are out of scope unless another rule applies. The model does not know who can detokenize.
+- The model adds no scope from a TOKEN data flow by itself. Whether a token-receiving system is really out of scope depends on its connectivity (modeled) and on who can reach tokenization or detokenization (not modeled; PCI SSC tokenization guidance makes this conditional).
 - The firewalls that provide segmentation are in scope (p. 11) but are not modeled.
 - R3 follows direct security relationships only. A system that can change a security service the CDE depends on is not traced unless a direct relationship is recorded.
 - R4 assumes an open link gives access through the intermediate system. Host-level controls that prevent pivoting are not modeled.

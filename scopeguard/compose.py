@@ -2,8 +2,8 @@
 
 Model: two services attached to the same compose network can reach each other,
 so every pair of services sharing a network is an open link (CONNECTS_TO with
-segmentation 'none'). A service with no `networks` key joins the `default`
-network, as compose does.
+segmentation 'none'). A service with no `networks` key, or an empty list or
+mapping, joins the `default` network, as compose does.
 
 The gate accepts only a small, explicit subset of compose. Anything that can
 change reachability in ways this model does not cover raises Unsupported, which
@@ -73,7 +73,9 @@ def memberships(text):
         for key in UNSUPPORTED_SERVICE_KEYS:
             if key in svc:
                 raise Unsupported(f"service '{name}' uses '{key}', which ScopeGuard does not model")
-        attached = svc.get("networks", ["default"])
+        attached = svc.get("networks")
+        if attached in (None, [], {}):
+            attached = ["default"]  # compose attaches services with no or empty networks to default
         if isinstance(attached, dict):
             for net, opts in attached.items():
                 if opts not in (None, {}):

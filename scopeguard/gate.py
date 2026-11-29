@@ -85,13 +85,14 @@ def _review(out, summary, problems):
 
 def run(cwd=".", out=print):
     root = _git(["rev-parse", "--show-toplevel"], cwd).strip()
-    staged = set(filter(None, _git(["diff", "--cached", "--name-only", "-z"], root).split("\0")))
+    staged = set(filter(None, _git(["diff", "--cached", "--name-only", "--no-renames", "-z"], root).split("\0")))
     out(f"ScopeGuard commit gate: staged {COMPOSE} vs HEAD, baseline {STORE} at HEAD")
     if STORE in staged:
         return _review(out, f"this commit changes {STORE}",
                        ["a change to the baseline itself needs human review; commit it on its own"])
     if COMPOSE not in staged:
         out(f"VERDICT:  PASS: no staged change to {COMPOSE}")
+        out(engine.COVERAGE)
         return 0
     if not _exists("HEAD", root):
         raise GitError("no commit yet: the baseline store must be committed before changes are gated")
@@ -113,8 +114,8 @@ def run(cwd=".", out=print):
             f.write(_git(["show", f"HEAD:{STORE}"], root, binary=True))
         conn, info = store.open_baseline(path)
         try:
-            out(f"Baseline: {STORE} at HEAD (sha256 {info['sha256'][:12]}; {info['description']}) "
-                f"plus {COMPOSE} at HEAD")
+            out(f"Baseline: {STORE} at HEAD (sha256 {info['sha256'][:12]}; {info['description']}; "
+                f"restricted_hops={info['policy']}) plus {COMPOSE} at HEAD")
             known = {r["n"] for r in conn.execute("MATCH (s:System) RETURN s.name AS n")}
             unknown = sorted(names - known)
             if unknown:
@@ -193,4 +194,5 @@ def main(argv):
     except Exception as e:  # fail closed: never report a pass on error
         print(f"VERDICT:  ERROR: {type(e).__name__}: {e}")
         print("No pass is reported. The commit is blocked.")
+        print(engine.COVERAGE)
         return 3

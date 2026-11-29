@@ -3,9 +3,13 @@
   python -m scopeguard check BASELINE CHANGE
       BASELINE is a Relate store (.rl, opened read-only) or a JSON fixture
       (Brightline loaded in memory with segmentation overrides).
-  python -m scopeguard build-store [PATH] [--force]
+  python -m scopeguard build-store [PATH] [--force] [--policy in_scope|review]
       Write the Brightline baseline to a single-file Relate store
-      (default graph/brightline.rl).
+      (default graph/brightline.rl). --policy sets restricted_hops: whether a
+      system that reaches the CDE only through a system with restricted CDE
+      access is in scope (in_scope, the default and PCI's starting point) or
+      REVIEW REQUIRED (review). The policy is stored in the baseline, so
+      changing it is a reviewed store change.
   python -m scopeguard gate
       Judge the staged deploy/compose.yaml against HEAD (see scopeguard/gate.py).
   python -m scopeguard install-hook
@@ -106,22 +110,38 @@ def report(result, out=print):
                 out(f"    {line}")
 
 
+def engine_default_policy():
+    from scopeguard.engine import DEFAULT_HOP_POLICY
+    return DEFAULT_HOP_POLICY
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] in ("gate", "install-hook"):
         from scopeguard import gate
         return gate.main(argv if argv[0] == "install-hook" else argv[1:])
     if argv and argv[0] == "build-store":
-        args = [a for a in argv[1:] if a != "--force"]
+        rest, policy, force = argv[1:], engine_default_policy(), False
+        args = []
+        while rest:
+            a = rest.pop(0)
+            if a == "--force":
+                force = True
+            elif a == "--policy" and rest:
+                policy = rest.pop(0)
+            elif a.startswith("--policy="):
+                policy = a.split("=", 1)[1]
+            else:
+                args.append(a)
         if len(args) > 1:
             print(__doc__)
             return 3
         try:
-            path = store.build(args[0] if args else store.DEFAULT_STORE, force="--force" in argv)
+            path = store.build(args[0] if args else store.DEFAULT_STORE, force=force, policy=policy)
         except Exception as e:
             print(f"ERROR: {type(e).__name__}: {e}")
             return 3
-        print(f"Wrote {path} (sha256 {store.sha256(path)[:12]})")
+        print(f"Wrote {path} (sha256 {store.sha256(path)[:12]}, restricted_hops={policy})")
         return 0
     if len(argv) != 3 or argv[0] != "check":
         print(__doc__)
@@ -131,6 +151,7 @@ def main(argv=None):
     except Exception as e:  # fail closed: never report a pass on error
         print(f"VERDICT:  ERROR: {type(e).__name__}: {e}")
         print("No pass is reported. Fix the input and rerun.")
+        print(COVERAGE)
         return 3
     return EXIT[result.verdict]
 

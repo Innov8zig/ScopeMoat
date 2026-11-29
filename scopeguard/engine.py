@@ -17,6 +17,11 @@ v4.0.1 glossary definition of the CDE, unless noted.
   R4  Other in scope, connected-to via another system: reaches the CDE through
       a chain of open links, any length (jump-server case, p. 11; flat
       networks, p. 6)
+  R4R Other in scope, connected-to through restricted access: reaches, over
+      open links, a system whose own CDE access is restricted (the jump-server
+      case: access via other systems, p. 11). Governed by the baseline's
+      restricted_hops policy: 'in_scope' (default, PCI's "everything is in
+      scope until verified otherwise", p. 4) or 'review' (REVIEW REQUIRED).
 
 Segmentation evidence on each network link is one of:
   validated   a tested control blocks access to the CDE (testing required, p. 8)
@@ -38,6 +43,8 @@ Simplifications, stated openly (see README, "Limitations"):
   - Firewalls that provide segmentation (in scope per p. 11) are not modeled.
   - R3 covers direct SECURES relationships only, not chains of dependencies.
   - R4 assumes an open link gives access through the intermediate system.
+  - Link direction is not modeled: a CDE-initiated push and an inbound
+    connection are both connectivity.
   - Sensitive authentication data is not a separate data class.
 """
 
@@ -47,6 +54,8 @@ SEGMENTATION = ("validated", "restricted", "none", "missing")
 DATA_CLASSES = ("PAN", "TOKEN", "OTHER")
 CLAIMS = ("validated", "restricted")  # segmentation a change cannot grant itself
 CDE_RULES = ("R1", "R1S", "R2")
+HOP_POLICIES = ("in_scope", "review")
+DEFAULT_HOP_POLICY = "in_scope"
 PASS, BLOCK, REVIEW = "PASS", "BLOCK", "REVIEW REQUIRED"
 PASS_TEXT = "no modeled scope expansion"
 COVERAGE = ("Coverage: judged only on the systems, links, data flows and security services "
@@ -74,6 +83,7 @@ class Finding:
             "R2C": f"connected to CDE system ({chain})",
             "R3": f"provides security services to CDE system ({chain})",
             "R4": f"reaches CDE through open links ({chain})",
+            "R4R": f"reaches CDE through a system with restricted CDE access ({chain})",
         }[self.rule]
 
 
@@ -86,8 +96,8 @@ def validate_graph(conn):
     if len(set(names)) != len(names):
         problems.append("System names are not unique")
     for row in conn.execute(
-        "MATCH (s:System) WHERE NOT (s.stores_pan IN [true, false] AND s.processes_pan IN [true, false]) "
-        "RETURN s.name AS n ORDER BY n"
+        "MATCH (s:System) WHERE NOT coalesce(s.stores_pan IN [true, false], false) "
+        "OR NOT coalesce(s.processes_pan IN [true, false], false) RETURN s.name AS n ORDER BY n"
     ):
         problems.append(f"System '{row['n']}' lacks true/false stores_pan or processes_pan")
     for row in conn.execute(
@@ -106,8 +116,19 @@ def validate_graph(conn):
         "MATCH (a)-[r]->(b) WHERE NOT (a:System AND b:System) RETURN type(r) AS t LIMIT 1"
     ):
         problems.append(f"{row['t']} relationship with a non-System endpoint")
+    for row in conn.execute(
+        "MATCH (b:Baseline) WHERE NOT coalesce(b.restricted_hops IN $ok, false) RETURN b.restricted_hops AS p",
+        {"ok": list(HOP_POLICIES)},
+    ):
+        problems.append(f"unknown restricted_hops policy {row['p']!r} (expected {', '.join(HOP_POLICIES)})")
     if problems:
         raise ValueError("graph failed validation: " + "; ".join(problems))
+
+
+def hop_policy(conn):
+    """The baseline's restricted_hops policy (JSON fixtures have no Baseline node: default)."""
+    rows = list(conn.execute("MATCH (b:Baseline) RETURN b.restricted_hops AS p"))
+    return rows[0]["p"] if rows and rows[0]["p"] else DEFAULT_HOP_POLICY
 
 
 def compute_scope(conn, missing_is_open=False):
@@ -145,14 +166,18 @@ def compute_scope(conn, missing_is_open=False):
     ):
         scope.setdefault(row["n"], Finding(row["n"], "R2", [row["n"], row["c"]]))
     cde = sorted(scope)
+    via_restricted = set()
 
     for row in conn.execute(
         "MATCH (c:System)-[r:CONNECTS_TO]-(s:System) "
         "WHERE c.name IN $cde AND NOT s.name IN $cde AND r.segmentation IN $link "
-        "RETURN s.name AS n, c.name AS c ORDER BY n, c",
-        {"cde": cde, "link": any_link},
+        "RETURN s.name AS n, c.name AS c, r.segmentation IN $open AS opened ORDER BY n, opened DESC, c",
+        {"cde": cde, "link": any_link, "open": open_values},
     ):
-        scope.setdefault(row["n"], Finding(row["n"], "R2C", [row["n"], row["c"]]))
+        if row["n"] not in scope:
+            scope[row["n"]] = Finding(row["n"], "R2C", [row["n"], row["c"]])
+            if not row["opened"]:
+                via_restricted.add(row["n"])
 
     for row in conn.execute(
         "MATCH (s:System)-[:SECURES]->(c:System) "
@@ -174,6 +199,12 @@ def compute_scope(conn, missing_is_open=False):
         adj.setdefault(row["b"], set()).add(row["a"])
     parent = {c: None for c in cde}
     frontier = sorted(cde)
+    restricted_seeds = []
+    if hop_policy(conn) == "in_scope" or missing_is_open:
+        restricted_seeds = sorted(via_restricted)
+        for k in restricted_seeds:
+            parent[k] = scope[k].path[-1]
+        frontier = sorted(set(frontier) | set(restricted_seeds))
     while frontier:
         nxt = []
         for node in frontier:
@@ -189,7 +220,8 @@ def compute_scope(conn, missing_is_open=False):
         while node is not None:
             path.append(node)
             node = parent[node]
-        scope[name] = Finding(name, "R4", path)
+        rule = "R4R" if any(n in restricted_seeds for n in path) else "R4"
+        scope[name] = Finding(name, rule, path)
 
     return scope
 
@@ -338,17 +370,22 @@ def evaluate(conn, ops, replaces=None):
         after_worst = compute_scope(conn, missing_is_open=True)
         touched = {op["source"] for op in ops} | {op["target"] for op in ops}
         deps = _dependencies(conn, touched)
+        def cde(scope, k):
+            return k in scope and scope[k].category == "CDE"
         review = {k: v for k, v in after_worst.items()
-                  if k not in before_worst and k not in after_best}
+                  if (k not in before_worst and k not in after_best)
+                  or (cde(after_worst, k) and not cde(before_worst, k) and not cde(after_best, k))}
         missing = []
         for f in review.values():
             for a, b in _evidence_links(f, after_worst):
                 rows = list(conn.execute(
-                    "MATCH (x:System {name:$a})-[r:CONNECTS_TO {segmentation:'missing'}]-(y:System {name:$b}) "
-                    "RETURN count(r) AS c", {"a": a, "b": b}))
-                link = f"{a} -- {b}"
-                if rows[0]["c"] and link not in missing:
-                    missing.append(link)
+                    "MATCH (x:System {name:$a})-[r:CONNECTS_TO]-(y:System {name:$b}) "
+                    "WHERE r.segmentation IN ['missing', 'restricted'] RETURN r.segmentation AS s", {"a": a, "b": b}))
+                for r in rows:
+                    link = f"{a} -- {b}" + (" (restricted: whether access through it reaches the CDE is not modeled)"
+                                            if r["s"] == "restricted" else "")
+                    if link not in missing:
+                        missing.append(link)
     finally:
         conn.rollback()
         conn.autocommit = True
@@ -366,7 +403,7 @@ def evaluate(conn, ops, replaces=None):
         summary = f"{len(entered)} system(s) enter scope, {len(moved)} move into the CDE"
     elif review:
         verdict = REVIEW
-        summary = f"{len(review)} system(s) enter scope unless missing segmentation evidence is validated"
+        summary = (f"{len(review)} system(s) enter scope or the CDE unless the evidence below is resolved")
     else:
         verdict, summary = PASS, PASS_TEXT
     return Result(verdict, summary, entered, moved, review, missing, [], removed,

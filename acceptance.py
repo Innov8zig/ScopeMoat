@@ -509,6 +509,49 @@ try:
     check("G6 invalid baseline at HEAD with an image-only change: ERROR, never PASS",
           code == 3 and "unknown segmentation 'firewalled'" in out and "VERDICT:  PASS" not in out, f"exit {code}")
 
+    # H: round-3 review regressions (Nov 28), using the reviewer's inputs.
+    zs = os.path.join(GATE_DIR, "nozone.rl")
+    store.build(zs)
+    _z = relate.connect(zs)
+    _z.execute("MATCH (s:System {name:'wiki'}) REMOVE s.zone")
+    _z.close()
+    code_z, out_z = run_path(zs, "bi_to_orders")
+    check("H1 store with a System missing its zone: ERROR (R1S cannot find segment peers)",
+          code_z == 3 and "has no zone" in out_z and "VERDICT:  PASS" not in out_z, f"exit {code_z}")
+
+    sock = Repo(); repos.append(sock)
+    sock.stage(BASE_COMPOSE.replace("    image: brightline/orders-api:3.0\n",
+                                    "    image: brightline/orders-api:3.0\n    use_api_socket: true\n"))
+    code, out = sock.gate()
+    check("H2 a service key outside the allowlist (use_api_socket) with no link change: REVIEW REQUIRED",
+          code == 2 and "'use_api_socket'" in out and "VERDICT:  PASS" not in out, f"exit {code}")
+    sock.stage(BASE_COMPOSE.replace("    image: brightline/bi:5.3\n",
+                                    "    image: brightline/bi:5.3\n    volumes: [\"/var/run/docker.sock:/var/run/docker.sock\"]\n"))
+    code, out = sock.gate()
+    check("H2 a container-engine socket mount (volumes) with no link change: REVIEW REQUIRED",
+          code == 2 and "'volumes'" in out, f"exit {code}")
+
+    bad_flag = os.path.join(GATE_DIR, "noflag.rl")
+    store.build(bad_flag)
+    _f = relate.connect(bad_flag)
+    _f.execute("MATCH (s:System {name:'checkout-api'}) REMOVE s.processes_pan")
+    _f.close()
+    un = Repo(store_path=bad_flag); repos.append(un)
+    with open(os.path.join(un.dir, "note.txt"), "w") as _n:
+        _n.write("review")
+    un.git("add", "note.txt")
+    code, out = un.gate()
+    check("H3 invalid baseline at HEAD, commit touches neither compose nor store: ERROR, never PASS",
+          code == 3 and "checkout-api" in out and "VERDICT:  PASS" not in out, f"exit {code}")
+
+    for label, text in (("service defined as false", "services: {wiki: false}\n"),
+                        ("top-level networks: false", "services: {wiki: {image: wiki}}\nnetworks: false\n")):
+        ty = Repo(head_compose="services: {wiki: {image: wiki}}\n"); repos.append(ty)
+        ty.stage(text)
+        code, out = ty.gate()
+        check(f"H4 malformed compose ({label}): ERROR, not silently defaulted",
+              code == 3 and "must be a mapping" in out and "VERDICT:  PASS" not in out, f"exit {code}")
+
     h = Repo(); repos.append(h)
     env = dict(os.environ, PYTHONPATH=HERE)
     install = subprocess.run([sys.executable, "-c", "from scopeguard import gate; print(gate.install_hook())"],

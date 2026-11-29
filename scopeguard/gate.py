@@ -83,6 +83,23 @@ def _review(out, summary, problems):
     return EXIT[engine.REVIEW]
 
 
+def _validate_head_store(root):
+    """Open HEAD's store read-only and validate it; raises on any problem."""
+    tmp = tempfile.mkdtemp(prefix="scopeguard-gate-")
+    path = os.path.join(tmp, "baseline.rl")
+    try:
+        with open(path, "wb") as f:
+            f.write(_git(["show", f"HEAD:{STORE}"], root, binary=True))
+        conn, _ = store.open_baseline(path)
+        conn.close()
+    finally:
+        try:
+            os.remove(path)
+            os.rmdir(tmp)
+        except OSError:
+            pass
+
+
 def run(cwd=".", out=print):
     root = _git(["rev-parse", "--show-toplevel"], cwd).strip()
     staged = set(filter(None, _git(["diff", "--cached", "--name-only", "--no-renames", "-z"], root).split("\0")))
@@ -91,6 +108,8 @@ def run(cwd=".", out=print):
         return _review(out, f"this commit changes {STORE}",
                        ["a change to the baseline itself needs human review; commit it on its own"])
     if COMPOSE not in staged:
+        if _exists("HEAD", root) and _exists(f"HEAD:{STORE}", root):
+            _validate_head_store(root)  # an invalid baseline blocks every commit, not only compose changes
         out(f"VERDICT:  PASS: no staged change to {COMPOSE}")
         out(engine.COVERAGE)
         return 0

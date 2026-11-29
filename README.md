@@ -6,12 +6,41 @@ Status: work in progress for the Relate by Neo4j Hackathon (deadline Dec 11, 202
 
 ## Try it
 
+Prerequisites, as tested (Windows 11 with PowerShell 5.1, and Linux):
+
+- Python 3.14 (any Python that relate-db 1.4.0 publishes a wheel for should work; Windows x64 and macOS ARM64 are tested by the Relate project, an Intel Mac may need a source build)
+- Git, for the commit gate. On Windows, Git for Windows supplies the `sh` that runs hooks.
+- Optional: the Relate CLI, to inspect the store by hand (`irm https://relatedb.ai/install.ps1 | iex` on Windows, `curl -sSfL https://relatedb.ai/install.sh | bash` elsewhere)
+
+On Windows, run every command with the venv's interpreter (`.\.venv\Scripts\python.exe`); a bare `python` may open the Microsoft Store alias.
+
+### From a clone (full experience, including the commit gate)
+
 ```
-pip install -r requirements.txt
-python -m scopeguard build-store   # only if graph/brightline.rl is absent (for example, from a zip)
+git clone https://github.com/Innov8zig/ScopeGuard.git
+cd ScopeGuard
+python -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt        # Windows: .\.venv\Scripts\python.exe -m pip ...
+.venv/bin/python demo.py                                   # six verdicts; step 6 reads graph/brightline.rl
+.venv/bin/python acceptance.py                             # last line: Required: N passed, 0 failed.
+.venv/bin/python -m scopeguard install-hook                # then try a risky compose change (below)
+```
+
+Expected exit codes: `check` and `gate` return 0 PASS, 1 BLOCK, 2 REVIEW REQUIRED, 3 ERROR. `acceptance.py` returns 0 only when every required check passes.
+
+### From a zip (no git history)
+
+The zip includes `graph/brightline.rl`, so the demo and `check` run as-is. The commit gate and the hook need a git repository:
+
+```
+python -m pip install -r requirements.txt
 python demo.py
-python acceptance.py
+python -m scopeguard check graph/brightline.rl changes/pan_to_warehouse.json   # exit 1, BLOCK
+git init && git add -A && git commit -m baseline                               # only to try the gate
+python -m scopeguard install-hook
 ```
+
+If `graph/brightline.rl` is missing, rebuild it with `python -m scopeguard build-store`.
 
 ## What it does today
 
@@ -62,8 +91,10 @@ It fails closed. These all block the commit:
 
 - invalid YAML or a checker exception (ERROR)
 - any commit that edits, renames or deletes `graph/brightline.rl` (REVIEW REQUIRED: baseline changes need a human)
-- an invalid baseline at HEAD, even for a change that adds no links (ERROR)
-- settings outside the supported subset: `ports`, `network_mode`, `links`, `extends`, `extra_hosts`, `dns`, network options or definitions with settings (for example `external`), and top-level keys such as `include` (REVIEW REQUIRED)
+- an invalid baseline at HEAD, on any commit, including commits that touch neither compose.yaml nor the store (ERROR)
+- any service key outside a short allowlist (`image`, `build`, `command`, `entrypoint`, `environment`, `env_file`, `depends_on`, `restart`, `healthcheck`, `labels`, `working_dir`, `container_name`, `networks`): for example `ports`, `network_mode`, `links`, `extends`, `volumes`, `privileged` or `use_api_socket`, which can change reachability or grant access to the host or container engine (REVIEW REQUIRED)
+- network options or definitions with settings (for example `external`), and top-level keys such as `include` (REVIEW REQUIRED)
+- a malformed file: a service or top-level `networks` that is not a mapping (ERROR)
 - a service the model does not know (REVIEW REQUIRED)
 - a HEAD compose file that puts two services on one network while the store records segmentation between them (REVIEW REQUIRED)
 

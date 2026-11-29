@@ -5,11 +5,12 @@ so every pair of services sharing a network is an open link (CONNECTS_TO with
 segmentation 'none'). A service with no `networks` key, or an empty list or
 mapping, joins the `default` network, as compose does.
 
-The gate accepts only a small, explicit subset of compose. Anything that can
-change reachability in ways this model does not cover raises Unsupported, which
-the gate reports as REVIEW REQUIRED:
-  - service keys: network_mode, links, external_links, ports, extends,
-    extra_hosts, dns, dns_search
+The gate accepts only a small, explicit subset of compose (an allowlist).
+Anything else raises Unsupported, which the gate reports as REVIEW REQUIRED:
+  - any service key outside ALLOWED_SERVICE_KEYS (for example ports,
+    network_mode, links, extends, extra_hosts, dns, volumes, privileged,
+    cap_add, devices, use_api_socket): these can change reachability or grant
+    access to the host or the container engine
   - per-service network options (aliases, fixed addresses)
   - network definitions with any setting (external, name, driver, internal, ...)
   - top-level keys other than services, networks, name, version, volumes,
@@ -21,8 +22,9 @@ import itertools
 
 import yaml
 
-UNSUPPORTED_SERVICE_KEYS = ("network_mode", "links", "external_links", "ports", "extends",
-                            "extra_hosts", "dns", "dns_search")
+ALLOWED_SERVICE_KEYS = ("image", "build", "command", "entrypoint", "environment", "env_file",
+                        "depends_on", "restart", "healthcheck", "labels", "working_dir",
+                        "container_name", "networks")
 ALLOWED_TOP_LEVEL = ("services", "networks", "name", "version", "volumes", "configs", "secrets")
 
 
@@ -41,12 +43,21 @@ def _load(text):
         doc = yaml.safe_load(text)
     except yaml.YAMLError as e:
         raise ComposeError(f"compose.yaml is not valid YAML: {e}") from None
-    if not isinstance(doc, dict) or not isinstance(doc.get("services", {}), dict):
-        raise ComposeError("compose.yaml must be a mapping with a 'services' mapping")
+    if not isinstance(doc, dict):
+        raise ComposeError("compose.yaml must be a mapping")
+    if doc.get("services") is None:
+        doc["services"] = {}
+    if not isinstance(doc["services"], dict):
+        raise ComposeError("top-level services must be a mapping")
+    for name, svc in doc["services"].items():
+        if not isinstance(svc, dict):
+            raise ComposeError(f"service '{name}' must be a mapping, not {type(svc).__name__}")
     for key in doc:
         if key not in ALLOWED_TOP_LEVEL and not str(key).startswith("x-"):
             raise Unsupported(f"top-level '{key}' is not modeled (only {', '.join(ALLOWED_TOP_LEVEL)})")
-    nets = doc.get("networks") or {}
+    nets = doc.get("networks")
+    if nets is None:
+        nets = doc["networks"] = {}
     if not isinstance(nets, dict):
         raise ComposeError("top-level networks must be a mapping")
     for net, spec in nets.items():
@@ -66,12 +77,9 @@ def memberships(text):
     doc = _load(text)
     declared = set(doc.get("networks") or {}) | {"default"}
     nets = {}
-    for name, svc in (doc.get("services") or {}).items():
-        svc = svc or {}
-        if not isinstance(svc, dict):
-            raise ComposeError(f"service '{name}' must be a mapping")
-        for key in UNSUPPORTED_SERVICE_KEYS:
-            if key in svc:
+    for name, svc in doc["services"].items():
+        for key in svc:
+            if key not in ALLOWED_SERVICE_KEYS and not str(key).startswith("x-"):
                 raise Unsupported(f"service '{name}' uses '{key}', which ScopeGuard does not model")
         attached = svc.get("networks")
         if attached in (None, [], {}):

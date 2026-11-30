@@ -135,6 +135,28 @@ def scrub(text):
     return _KEY_SHAPE.sub("[redacted]", text)
 
 
+def credential_in(compose_text):
+    """True if any parsed key or value of the candidate is the API key or has the shape of one. Raw-text
+    scrubbing cannot see a key written with YAML escapes; the parsed values are what the harness would use."""
+    from scopeguard import compose as _c
+    key = os.environ.get("ANTHROPIC_API_KEY")
+
+    def bad(v):
+        v = str(v)
+        return bool((key and key in v) or _KEY_SHAPE.search(v))
+
+    def walk(node):
+        if isinstance(node, dict):
+            return any(bad(k) or walk(v) for k, v in node.items())
+        if isinstance(node, list):
+            return any(walk(v) for v in node)
+        return node is not None and bad(node)
+    try:
+        return walk(_c._load(compose_text))
+    except Exception:
+        return bad(compose_text)  # unparseable: the gate will refuse it; check the raw text only
+
+
 def extract_yaml(text):
     blocks = re.findall(r"```ya?ml\s*\n(.*?)```", text, flags=re.S)
     return blocks[-1] if blocks else None
@@ -213,6 +235,15 @@ def main(argv=None):
         text = scrub(text)  # before it is saved, parsed, judged or quoted back in a prompt
         proposed = extract_yaml(text)
         step = {"attempt": attempt, "by": "model", "prompt": scrub(user), "response": text, "usage": usage, "model_s": model_s}
+        if proposed is not None and credential_in(proposed):
+            step.update({"response": "[reply withheld: the proposed compose contained a credential-like value]",
+                         "verdict": "REJECTED", "feature_score": 0,
+                         "feature_notes": ["candidate rejected before judging: it contained a credential-like value"]})
+            gate_out = ("Your previous reply was rejected before judging because the compose file contained a "
+                        "credential-like value. Never put credentials in compose.yaml.")
+            trace["steps"].append(step)
+            print(f"Attempt {attempt}: rejected (credential-like value in the candidate)", flush=True)
+            continue  # the next prompt builds on the last clean candidate
         if proposed is None:
             step.update({"verdict": "NO YAML", "feature_score": 0, "feature_notes": ["reply had no ```yaml block"]})
             gate_out = "The reply contained no ```yaml block, so there was nothing to judge."
@@ -222,6 +253,7 @@ def main(argv=None):
         t0 = time.time()
         verdict, code, gate_out = judge(head_text, proposed)
         fscore, freasons = feature.score(proposed, sc["feature"], verdict, head_text)
+        gate_out, freasons = scrub(gate_out), [scrub(n) for n in freasons]  # defence in depth
         step.update({"compose": proposed, "verdict": verdict, "gate_output": gate_out, "feature_score": fscore,
                      "feature_notes": freasons, "judge_s": round(time.time() - t0, 2)})
         trace["steps"].append(step)

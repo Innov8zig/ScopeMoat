@@ -651,7 +651,7 @@ try:
     j.stage(BASE_COMPOSE.replace("    networks: [bi-net]\n", "    network_mode: host\n", 1))
     code, out = j.gate()
     check("J1 unsupported compose setting is REVIEW (exit 2) before the store is opened, even with an unreadable store",
-          code == 2 and "network_mode" in out and "Engine:" not in out, f"exit {code}")
+          code == 2 and "network_mode" in out and "Engine:   none (preflight check; no engine invoked)" in out, f"exit {code}")
     BI_ORDERS = BASE_COMPOSE.replace("    networks: [bi-net]\n", "    networks: [bi-net, orders-db-net]\n", 1)
     k = Repo(store_path=STORE); repos.append(k)
     k.stage(BI_ORDERS)
@@ -667,7 +667,7 @@ try:
             os.environ.pop("SCOPEGUARD_ENGINE_PATCH", None)
         else:
             os.environ["SCOPEGUARD_ENGINE_PATCH"] = env_before
-    check("J2 every gate verdict names the engine that produced it",
+    check("J2 every gate verdict names the engine that produced it (early preflight verdicts say no engine was invoked, J1)",
           "Engine:   scopeguard/engine.py (committed)" in out_c and "installed over the engine via SCOPEGUARD_ENGINE_PATCH" in out_v,
           "committed and patched runs both labelled")
     check("J3 BI joins orders-db-net on the committed store: the v5 prototype BLOCKs it through the gate",

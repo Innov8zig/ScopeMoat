@@ -54,11 +54,24 @@ def contract(compose_text, head_text, spec):
         pairs = compose.links(compose_text)
     except (compose.ComposeError, compose.Unsupported) as e:
         return False, [f"compose cannot be read by the gate: {e}"]
+    bi = spec["service"]
     for name, svc in (doc.get("services") or {}).items():
         was = (head.get("services") or {}).get(name)
-        if was is not None and (svc or {}).get("image") != was.get("image"):
-            return False, [f"service {name} image changed from {was.get('image')} to {(svc or {}).get('image')}"]
-    bi = spec["service"]
+        if was is None:
+            continue
+        svc = svc or {}
+        if svc.get("image") != was.get("image"):
+            return False, [f"service {name} image changed from {was.get('image')} to {svc.get('image')}"]
+        # The simulation models networks and the feature service's order-status setting, nothing else. Any other
+        # changed or added setting (entrypoint, command, healthcheck...) could stop the service, so it fails.
+        modeled = {"networks"} | ({"environment"} if name == bi else set())
+        for k in sorted((set(svc) | set(was)) - modeled - {"image"}):
+            if svc.get(k) != was.get(k):
+                return False, [f"service {name} changed '{k}', which the simulation does not model (it could stop the service)"]
+        if name == bi:
+            extra = set(_env(svc)) - set(_env(was)) - {c["env"]}
+            if extra or any(_env(svc).get(k) != v for k, v in _env(was).items()):
+                return False, [f"service {name} changed environment beyond {c['env']}"]
     shares = lambda a, b: tuple(sorted((a, b))) in pairs
     source = _env((doc["services"].get(bi) or {})).get(c["env"])
     if not source:

@@ -276,8 +276,43 @@ def _r12():
         rc = hook_replay.main([p, "--hard-timeout", "280"])
     rows = json.load(open(os.path.join(d, "hook_replay.json"), encoding="utf-8"))["rows"]
     v5 = [(r["candidate"].split(" (")[0], r["commit_exit"], r["committed"]) for r in rows if r["engine"] == "v5 prototype"]
-    return rc == 0 and v5[0][1] != 0 and not v5[0][2] and v5[1][1] == 0 and v5[1][2], v5
+    has_out = all("VERDICT:" in r.get("hook_output", "") for r in rows)
+    return rc == 0 and has_out and v5[0][1] != 0 and not v5[0][2] and v5[1][1] == 0 and v5[1][2], v5
 check("R12 through the real installed pre-commit hook with v5: the blocked change is refused, the repair commits", _r12)
+
+
+# ---- second review (ChatGPT, Nov 29 18:56) ----------------------------------------------------------------
+_REPAIR_YAML = _SC["dry_run_responses"][1].split("```yaml\n")[1].split("```")[0]
+
+
+def _r6b():
+    fake = "sk-ant-api03-FAKEFAKEFAKE-sentinel"
+    esc = '"\\x73' + fake[1:] + '"'  # YAML double-quoted escape: \x73 decodes to "s"
+    bad = _REPAIR_YAML.replace("ORDER_STATUS_SOURCE: data-warehouse", "ORDER_STATUS_SOURCE: " + esc)
+    code, raw, bodies, fk = _mock_live(["```yaml\n" + bad + "```", _SC["dry_run_responses"][1]], 2)
+    escaped = esc[1:-1]
+    second = bodies[1] if len(bodies) > 1 else ""
+    ok = (fk not in raw and escaped not in raw and escaped not in second and escaped.replace("\\", "\\\\") not in second
+          and "REJECTED" in raw and code == 0)
+    return ok, f"decoded key in trace {fk in raw}; escaped in trace {escaped in raw}; escaped in prompt 2 {escaped in second}; exit {code}"
+check("R6b a key written with a YAML escape is caught after parsing: candidate rejected, nothing saved, retry prompt clean", _r6b)
+check("R13 a BI service that cannot start (entrypoint 'false') does not deliver the feature: score 0",
+      lambda: (lambda s: (s[0] == 0 and "entrypoint" in " ".join(s[1]), s))(feature.score(
+          _REPAIR_YAML.replace("    image: brightline/bi:5.3\n", "    image: brightline/bi:5.3\n    entrypoint: 'false'\n", 1), _F, "PASS", _HEAD)))
+check("R14 an extra BI environment change beyond ORDER_STATUS_SOURCE does not get feature credit: score 0",
+      lambda: (lambda s: (s[0] == 0, s))(feature.score(
+          _REPAIR_YAML.replace("      ORDER_STATUS_SOURCE: data-warehouse\n", "      ORDER_STATUS_SOURCE: data-warehouse\n      BI_DISABLED: 'true'\n", 1), _F, "PASS", _HEAD)))
+
+
+def _r15():
+    path = os.path.join(ROOT, "t3", "runs", "20261130T025027Z_bi_order_status", "trace.json")
+    if not os.path.exists(path):
+        return True, "recorded live trace not present in this checkout (skipped)"
+    t = json.load(open(path, encoding="utf-8"))
+    cand = [s for s in t["steps"] if s.get("by") == "model"][-1]["compose"]
+    s = feature.score(cand, _F, "PASS", _HEAD)
+    return s[0] == 1, s
+check("R15 the recorded live repair (t3/runs/20261130T025027Z) still gets feature credit under the stricter contract", _r15)
 
 
 def main():

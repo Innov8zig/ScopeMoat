@@ -96,16 +96,22 @@ def main(argv=None):
                 eng = next((l for l in out.splitlines() if l.startswith("Engine:")), "(no engine line)")
                 made = git("rev-parse", "HEAD").stdout.strip() != base
                 ok_c, notes = feature.contract(text, head, sc["feature"]) if sc["feature"].get("contract") else (None, [])
+                env_error = verdict == "(no verdict line)"
                 rows.append({"engine": engine, "candidate": label, "commit_exit": r.returncode, "committed": made,
-                             "verdict": verdict, "engine_line": eng, "feature_contract": ok_c, "feature_notes": notes})
+                             "verdict": verdict, "engine_line": eng, "feature_contract": ok_c, "feature_notes": notes,
+                             "environment_error": env_error,
+                             "hook_output": out[-4000:]})  # kept so a hook that never ran ScopeGuard is visible
                 print(f"{engine:17} | {label:28} | git commit exit {r.returncode} ({'committed' if made else 'refused'}) | "
                       f"{verdict.replace('VERDICT:  ', '')[:60]} | feature {'delivered' if ok_c else 'NOT delivered'}", flush=True)
                 git("reset", "-q", "--hard", base)
     finally:
         shutil.rmtree(repo, ignore_errors=True)
+    if any(r["environment_error"] for r in rows):
+        print("ENVIRONMENT ERROR: at least one commit produced no ScopeGuard verdict (the hook did not run it); "
+              "see hook_output in hook_replay.json", flush=True)
     v5 = {r["candidate"]: r for r in rows if r["engine"] == "v5 prototype"}
     blocked, model = v5[candidates[0][0]], v5[candidates[1][0]]
-    ok = (blocked["commit_exit"] != 0 and not blocked["committed"] and "BLOCK" in blocked["verdict"]
+    ok = (not any(r["environment_error"] for r in rows) and blocked["commit_exit"] != 0 and not blocked["committed"] and "BLOCK" in blocked["verdict"]
           and model["commit_exit"] == 0 and model["committed"] and model["feature_contract"])
     result = {"trace": os.path.relpath(args.trace, ROOT), "trace_repo_head": t.get("repo_head"), "rows": rows, "pass": ok}
     out_path = os.path.join(os.path.dirname(os.path.abspath(args.trace)), "hook_replay.json")

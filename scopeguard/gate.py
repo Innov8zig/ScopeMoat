@@ -84,6 +84,7 @@ def _review(out, summary, problems):
 
 
 ENGINE_PATCH_ENV = "SCOPEGUARD_ENGINE_PATCH"
+PREFLIGHT = "Engine:   none (preflight check; no engine invoked)"
 _ENGINE = {"label": None}
 
 
@@ -158,6 +159,7 @@ def run(cwd=".", out=print):
     staged = set(filter(None, _git(["diff", "--cached", "--name-only", "--no-renames", "-z"], root).split("\0")))
     out(f"ScopeGuard commit gate: staged {COMPOSE} vs HEAD, baseline {STORE} at HEAD")
     if STORE in staged:
+        out(PREFLIGHT)
         return _review(out, f"this commit changes {STORE}",
                        ["a change to the baseline itself needs human review; commit it on its own"])
     # Every commit is judged against a validated baseline: the store and compose.yaml at HEAD.
@@ -178,6 +180,7 @@ def run(cwd=".", out=print):
     try:
         compose.links(head_text), compose.links(staged_text)
     except compose.Unsupported as e:
+        out(PREFLIGHT)
         return _review(out, f"{COMPOSE} uses a setting ScopeGuard does not model", [str(e)])
     out(f"Engine:   {engine_label()}")
     tmp = tempfile.mkdtemp(prefix="scopeguard-gate-")

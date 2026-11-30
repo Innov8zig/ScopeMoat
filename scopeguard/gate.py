@@ -86,6 +86,12 @@ def _review(out, summary, problems):
 ENGINE_PATCH_ENV = "SCOPEGUARD_ENGINE_PATCH"
 PREFLIGHT = "Engine:   none (preflight check; no engine invoked)"
 _ENGINE = {"label": None}
+_LABELLED = {"done": False}  # set once this run has printed an Engine line; main() adds PREFLIGHT to an early ERROR
+
+
+def _label(out, line):
+    out(line)
+    _LABELLED["done"] = True
 
 
 def engine_label():
@@ -155,11 +161,12 @@ def judge(conn, head_text, staged_text, out=print):
 
 
 def run(cwd=".", out=print):
+    _LABELLED["done"] = False
     root = _git(["rev-parse", "--show-toplevel"], cwd).strip()
     staged = set(filter(None, _git(["diff", "--cached", "--name-only", "--no-renames", "-z"], root).split("\0")))
     out(f"ScopeGuard commit gate: staged {COMPOSE} vs HEAD, baseline {STORE} at HEAD")
     if STORE in staged:
-        out(PREFLIGHT)
+        _label(out, PREFLIGHT)
         return _review(out, f"this commit changes {STORE}",
                        ["a change to the baseline itself needs human review; commit it on its own"])
     # Every commit is judged against a validated baseline: the store and compose.yaml at HEAD.
@@ -180,9 +187,9 @@ def run(cwd=".", out=print):
     try:
         compose.links(head_text), compose.links(staged_text)
     except compose.Unsupported as e:
-        out(PREFLIGHT)
+        _label(out, PREFLIGHT)
         return _review(out, f"{COMPOSE} uses a setting ScopeGuard does not model", [str(e)])
-    out(f"Engine:   {engine_label()}")
+    _label(out, f"Engine:   {engine_label()}")
     tmp = tempfile.mkdtemp(prefix="scopeguard-gate-")
     try:
         path = os.path.join(tmp, "baseline.rl")
@@ -238,6 +245,8 @@ def main(argv):
             return 0
         return run()
     except Exception as e:  # fail closed: never report a pass on error
+        if not _LABELLED["done"]:  # the error came before any engine was chosen (bad YAML, no HEAD, no store)
+            print(PREFLIGHT)
         print(f"VERDICT:  ERROR: {type(e).__name__}: {e}")
         print("No pass is reported. The commit is blocked.")
         print(engine.COVERAGE)

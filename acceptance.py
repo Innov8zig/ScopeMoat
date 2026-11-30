@@ -352,6 +352,9 @@ store.build(GATE_STORE, overrides={("checkout-api", "orders-api"): "validated"},
             description="Brightline, token firewall recorded as validated (gate test variant)")
 
 
+GATE_OUTPUTS = []  # every gate run in this file, for J5's universal labelling check
+
+
 class Repo:
     def __init__(self, store_path=GATE_STORE, head_compose=BASE_COMPOSE):
         self.dir = tempfile.mkdtemp(prefix="scopeguard-gate-test-")
@@ -387,6 +390,7 @@ class Repo:
                    "from scopeguard import gate\n"
                    "sys.exit(gate.main([]))"]
         p = subprocess.run(cmd, cwd=self.dir, env=env, capture_output=True, text=True, encoding="utf-8")
+        GATE_OUTPUTS.append(p.stdout + p.stderr)
         return p.returncode, p.stdout + p.stderr
 
     def head(self):
@@ -667,7 +671,7 @@ try:
             os.environ.pop("SCOPEGUARD_ENGINE_PATCH", None)
         else:
             os.environ["SCOPEGUARD_ENGINE_PATCH"] = env_before
-    check("J2 every gate verdict names the engine that produced it (early preflight verdicts say no engine was invoked, J1)",
+    check("J2 committed and patched engine runs are each labelled with the engine that produced them",
           "Engine:   scopeguard/engine.py (committed)" in out_c and "installed over the engine via SCOPEGUARD_ENGINE_PATCH" in out_v,
           "committed and patched runs both labelled")
     check("J3 BI joins orders-db-net on the committed store: the v5 prototype BLOCKs it through the gate",
@@ -675,6 +679,30 @@ try:
     check("J4 (known gap, not required) the committed engine lets the same change through",
           code_c == 0, f"committed engine exit {code_c}: {'PASS (fail-open fixed by v5; port pending)' if code_c == 0 else 'not PASS'}",
           required=False)
+
+    # J5: the ERROR paths that ChatGPT's re-review found unlabelled (malformed YAML, no HEAD, no store at HEAD).
+    y = Repo(); repos.append(y)
+    y.stage("services: [unclosed\n")
+    code_y, out_y = y.gate()
+    empty = tempfile.mkdtemp(prefix="scopeguard-nohead-")
+    subprocess.run(["git", "init", "-q"], cwd=empty, capture_output=True)
+    p_e = subprocess.run([sys.executable, "-m", "scopeguard", "gate"], cwd=empty, capture_output=True, text=True,
+                         encoding="utf-8", env=dict(os.environ, PYTHONPATH=HERE))
+    shutil.rmtree(empty, ignore_errors=True)
+    out_e = p_e.stdout + p_e.stderr
+    GATE_OUTPUTS.append(out_e)
+    pre = "Engine:   none (preflight check; no engine invoked)"
+    check("J5 early ERROR verdicts (malformed YAML, no HEAD) say no engine was invoked, exit 3",
+          code_y == 3 and pre in out_y and p_e.returncode == 3 and pre in out_e and "no commit yet" in out_e,
+          f"malformed YAML exit {code_y}; no HEAD exit {p_e.returncode}")
+    def _labelled(o):
+        lines = o.splitlines()
+        v = [i for i, l in enumerate(lines) if l.startswith("VERDICT:")]
+        e = [i for i, l in enumerate(lines) if l.startswith("Engine:")]
+        return len(v) == 1 and len(e) == 1 and e[0] < v[0]
+    unl = [o.splitlines()[-3:] for o in GATE_OUTPUTS if "VERDICT:" in o and not _labelled(o)]
+    check("J6 every gate verdict in this suite has exactly one Engine line, printed before the verdict",
+          GATE_OUTPUTS and not unl, f"{len(GATE_OUTPUTS)} gate runs, {len(unl)} unlabelled {unl[:2]}")
 finally:
     for r in repos:
         r.close()

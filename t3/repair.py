@@ -18,7 +18,6 @@ Trace: t3/runs/<UTC time>_<scenario>/trace.json and trace.md.
 import argparse
 import datetime
 import hashlib
-import importlib.util
 import json
 import os
 import re
@@ -36,7 +35,6 @@ from t3.budget import Budget  # noqa: E402
 
 STORE = os.path.join(ROOT, "graph", "brightline.rl")
 COMPOSE = os.path.join(ROOT, "deploy", "compose.yaml")
-V5 = os.path.join(ROOT, "blind", "v5", "proto_v5.py")
 
 SYSTEM = """You are a coding agent working on Brightline Outfitters, a fictional retailer. You edit deploy/compose.yaml.
 Two services on the same compose network can reach each other.
@@ -72,13 +70,18 @@ def git_head():
 
 
 def install_engine(name):
-    if name == "engine":
-        return "scopeguard/engine.py (committed engine)"
-    spec = importlib.util.spec_from_file_location("v5proto", V5)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    mod.install()
-    return f"blind/v5/proto_v5.py installed over the engine (sha256 {sha256(V5)[:12]})"
+    """Choose the engine the way the gate does (scopeguard.gate.engine_label), so the harness and the
+    installed hook select and label engines through one mechanism."""
+    if name == "v5":
+        os.environ[gate.ENGINE_PATCH_ENV] = os.path.join("blind", "v5", "proto_v5.py")
+    else:
+        os.environ.pop(gate.ENGINE_PATCH_ENV, None)
+    cwd = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        return gate.engine_label()
+    finally:
+        os.chdir(cwd)
 
 
 def judge(head_text, candidate_text):
@@ -118,6 +121,20 @@ def evidence(systems):
     return "\n".join(out)
 
 
+_KEY_SHAPE = re.compile(r"sk-ant-[A-Za-z0-9_\-]{6,}")
+
+
+def scrub(text):
+    """Remove the API key, and anything shaped like an Anthropic key, before text is saved to a trace or reused
+    in a prompt. Applied to every model reply and error the moment it arrives."""
+    if not text:
+        return text
+    key = os.environ.get("ANTHROPIC_API_KEY")
+    if key:
+        text = text.replace(key, "[redacted]")
+    return _KEY_SHAPE.sub("[redacted]", text)
+
+
 def extract_yaml(text):
     blocks = re.findall(r"```ya?ml\s*\n(.*?)```", text, flags=re.S)
     return blocks[-1] if blocks else None
@@ -153,6 +170,7 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--hard-timeout", type=int, default=300)
     ap.add_argument("--out", default=os.path.join(ROOT, "t3", "runs"))
+    ap.add_argument("--ledger", default=None, help="spend ledger path (tests use a temporary one)")
     args = ap.parse_args(argv)
     watchdog(args.hard_timeout)
 
@@ -161,7 +179,7 @@ def main(argv=None):
     with open(COMPOSE, encoding="utf-8") as f:
         head_text = f.read()
     engine_label = install_engine(args.engine)
-    budget = Budget()
+    budget = Budget(ledger=args.ledger)
     started = datetime.datetime.now(datetime.timezone.utc)
     trace = {"scenario": sc["name"], "started_utc": started.isoformat(timespec="seconds"), "repo_head": git_head(),
              "store_sha256": sha256(STORE), "engine": engine_label, "model": args.model, "dry_run": args.dry_run,
@@ -172,7 +190,7 @@ def main(argv=None):
     candidate = sc["blocked_compose"]
     t0 = time.time()
     verdict, code, gate_out = judge(head_text, candidate)
-    fscore, freasons = feature.score(candidate, sc["feature"], verdict)
+    fscore, freasons = feature.score(candidate, sc["feature"], verdict, head_text)
     trace["steps"].append({"attempt": 0, "by": "teammate (scenario)", "compose": candidate, "verdict": verdict,
                            "gate_output": gate_out, "feature_score": fscore, "feature_notes": freasons,
                            "judge_s": round(time.time() - t0, 2)})
@@ -186,13 +204,15 @@ def main(argv=None):
             text, usage = client.call(SYSTEM, user, budget, model=args.model, max_tokens=args.max_tokens,
                                       dry_run=args.dry_run, canned=canned, note=f"t3 {sc['name']} attempt {attempt}")
         except (client.ApiError, client.BudgetExceeded) as e:
-            trace["steps"].append({"attempt": attempt, "error": str(e)})
-            print(f"Attempt {attempt}: stopped: {e}", flush=True)
+            msg = scrub(str(e))
+            trace["steps"].append({"attempt": attempt, "error": msg})
+            print(f"Attempt {attempt}: stopped: {msg}", flush=True)
             result = "stopped"
             break
         model_s = round(time.time() - t0, 2)
+        text = scrub(text)  # before it is saved, parsed, judged or quoted back in a prompt
         proposed = extract_yaml(text)
-        step = {"attempt": attempt, "by": "model", "prompt": user, "response": text, "usage": usage, "model_s": model_s}
+        step = {"attempt": attempt, "by": "model", "prompt": scrub(user), "response": text, "usage": usage, "model_s": model_s}
         if proposed is None:
             step.update({"verdict": "NO YAML", "feature_score": 0, "feature_notes": ["reply had no ```yaml block"]})
             gate_out = "The reply contained no ```yaml block, so there was nothing to judge."
@@ -201,12 +221,14 @@ def main(argv=None):
             continue
         t0 = time.time()
         verdict, code, gate_out = judge(head_text, proposed)
-        fscore, freasons = feature.score(proposed, sc["feature"], verdict)
+        fscore, freasons = feature.score(proposed, sc["feature"], verdict, head_text)
         step.update({"compose": proposed, "verdict": verdict, "gate_output": gate_out, "feature_score": fscore,
                      "feature_notes": freasons, "judge_s": round(time.time() - t0, 2)})
         trace["steps"].append(step)
         candidate = proposed
-        print(f"Attempt {attempt}: {verdict}; feature {'kept' if feature.check(proposed, sc['feature'])[0] else 'LOST'}; "
+        delivered = (feature.contract(proposed, head_text, sc["feature"])[0] if sc["feature"].get("contract")
+                     else feature.check(proposed, sc["feature"])[0])
+        print(f"Attempt {attempt}: {verdict}; feature {'delivered' if delivered else 'NOT delivered'}; "
               f"score {fscore}; ${usage.get('usd', 0):.4f}", flush=True)
         if fscore == 1:
             result = "repaired"

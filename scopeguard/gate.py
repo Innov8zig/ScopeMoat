@@ -83,6 +83,33 @@ def _review(out, summary, problems):
     return EXIT[engine.REVIEW]
 
 
+ENGINE_PATCH_ENV = "SCOPEGUARD_ENGINE_PATCH"
+_ENGINE = {"label": None}
+
+
+def engine_label():
+    """Which engine judges this run. Default: the committed engine. Before v5 is ported, setting
+    SCOPEGUARD_ENGINE_PATCH to the prototype file (blind/v5/proto_v5.py) installs it over the engine for this
+    process only; the gate prints the file and its sha256 on every run, so a verdict always says what produced it."""
+    if _ENGINE["label"]:
+        return _ENGINE["label"]
+    path = os.environ.get(ENGINE_PATCH_ENV)
+    if not path:
+        _ENGINE["label"] = "scopeguard/engine.py (committed)"
+        return _ENGINE["label"]
+    import hashlib
+    import importlib.util
+    full = path if os.path.isabs(path) else os.path.join(os.getcwd(), path)
+    with open(full, "rb") as f:
+        digest = hashlib.sha256(f.read()).hexdigest()[:12]
+    spec = importlib.util.spec_from_file_location("scopeguard_engine_patch", full)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.install()
+    _ENGINE["label"] = f"{path} (sha256 {digest}) installed over the engine via {ENGINE_PATCH_ENV}"
+    return _ENGINE["label"]
+
+
 def judge(conn, head_text, staged_text, out=print):
     """Judge a proposed compose.yaml (staged_text) against the one at HEAD on an open baseline connection.
     Returns (exit code, verdict, engine result or None). The commit gate and the T3 repair harness both call
@@ -146,6 +173,13 @@ def run(cwd=".", out=print):
     else:
         out(f"Staged:   no change to {COMPOSE}; validating the baseline at HEAD")
         staged_text = head_text
+    # Read the compose files before the store is opened: an unsupported setting is REVIEW whatever the
+    # store holds (the order the gate had before judge() was extracted).
+    try:
+        compose.links(head_text), compose.links(staged_text)
+    except compose.Unsupported as e:
+        return _review(out, f"{COMPOSE} uses a setting ScopeGuard does not model", [str(e)])
+    out(f"Engine:   {engine_label()}")
     tmp = tempfile.mkdtemp(prefix="scopeguard-gate-")
     try:
         path = os.path.join(tmp, "baseline.rl")

@@ -444,7 +444,7 @@ def _witness_routes(m, x, dc, rc, floor, accept=None, before_has=None):
     return found, False  # routes through other systems are searched once for everyone in _transit
 
 
-def _forward_best(m, x, dc, rc):
+def _forward_best(m, x, dc, rc, deadline=None):
     """Cheapest change-using route from x into the CDE, counting unknown facts as cost. States are
     (system, ingress, operation label, used-the-change), so the search is polynomial and exhaustive:
     None means x has no change-using route under any resolution. Returns (path, facts) or None."""
@@ -498,7 +498,11 @@ def _forward_best(m, x, dc, rc):
     parent = {start: (None, ())}
     heap = [(0, 0, start)]
     tick = 0
+    pops = 0
     while heap:
+        pops += 1
+        if deadline is not None and pops % 2000 == 0 and _time.time() > deadline:
+            return "cut"
         cost, _, st = heapq.heappop(heap)
         if best.get(st, 1e9) < cost:
             continue
@@ -1044,7 +1048,7 @@ def _witnesses(before, after, dc, rc, cb_best):
     # Phase 1 (polynomial, per system): the cheapest change-using route. None proves the system cannot rise.
     # A route is the over-approximation: some unknown hop could take the system to the CDE. If the route also
     # passes the same-resolution test, it is a confirmed witness.
-    t_start = _time.time()
+    t_start = _EVAL_START[0] or _time.time()
     deadline = t_start + CHANGE_BUDGET_S
     BUDGET_INFO.clear()
     BUDGET_INFO.update({"budget_s": CHANGE_BUDGET_S, "deadline_hit": None, "systems_wanted": len(want)})
@@ -1054,7 +1058,11 @@ def _witnesses(before, after, dc, rc, cb_best):
             BUDGET_INFO["deadline_hit"] = f"phase 1 (cheapest routes), {i} of {len(want)} systems checked"
             unresolved.extend(want[i:])  # budget spent before the cheap check reached these systems
             break
-        fb = _forward_best(after, x, dc, rc)
+        fb = _forward_best(after, x, dc, rc, deadline)
+        if fb == "cut":
+            BUDGET_INFO["deadline_hit"] = f"phase 1 (cheapest routes), inside {x}"
+            unresolved.extend(want[i:])
+            break
         if fb is None:
             continue
         ka, kb = _klass(under(after, "a", fb[1]), x), _klass(under(before, "b", fb[1]), x)
@@ -1118,7 +1126,11 @@ def _basis_removed(ops, bb, ab):
     return out
 
 
+_EVAL_START = [None]  # set when evaluate() starts; the per-change budget counts from here
+
+
 def evaluate(conn, ops, replaces=None):
+    _EVAL_START[0] = _time.time()
     E.validate_graph(conn)
     ops, problems, notes = _normalize(ops)
     before = Model.from_conn(conn)

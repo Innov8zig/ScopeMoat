@@ -153,7 +153,7 @@ check("R1 scenario replay: blocked change BLOCK, warehouse-net REVIEW, revert PA
 check("R2 a repair that removes the feature scores 0 even if the gate passes it",
       lambda: (lambda c, t, _: (c == 1 and t["score"] == 0 and any("removed" in " ".join(s.get("feature_notes", [])) for s in t["steps"]),
                                 [(s.get("verdict"), s.get("feature_score")) for s in t["steps"]]))(*_repair(
-          ["```yaml\n" + _SC["blocked_compose"].replace("  bi-dashboards:\n    image: brightline/bi:5.3\n    networks: [bi-net, orders-db-net]\n", "") + "```"], attempts=1)))
+          ["```yaml\n" + __import__("re").sub(r"  bi-dashboards:\n(    .*\n)+", "", _SC["blocked_compose"]) + "```"], attempts=1)))
 check("R3 a reply without a yaml block is recorded and judged as nothing; no crash",
       lambda: (lambda c, t, _: (c == 1 and t["steps"][1]["verdict"] == "NO YAML", t["steps"][1].get("verdict")))(*_repair(["I would not change anything."], attempts=1)))
 check("R4 the API key never reaches the trace (a fake key is set during a dry run)",
@@ -186,6 +186,98 @@ def _r5():
     same = all(a == b or (a == "REVIEW REQUIRED" and b.startswith("REVIEW")) for a, b in got)
     return same, got
 check("R5 the loop's verdicts equal the real commit gate's (git index vs HEAD) on every step", _r5)
+
+
+# ---- review fixes (ChatGPT, Nov 29 evening) --------------------------------------------------------------
+def _mock_live(replies, attempts):
+    """Run the real (non dry-run) harness against a mocked API: urlopen returns the given replies in order.
+    Records every request body. No network, no real key, no spend (a temporary ledger)."""
+    import io
+    import contextlib
+    import urllib.request
+    from t3 import repair
+    fake = "sk-ant-api03-FAKEFAKEFAKE-sentinel"
+    bodies, it = [], iter(replies)
+
+    class R:
+        def __init__(self, b):
+            self.b = b
+
+        def read(self):
+            return self.b
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(req, timeout=0):
+        bodies.append(req.data.decode("utf-8"))
+        text = next(it).replace("FAKEKEY", fake)
+        return R(json.dumps({"content": [{"type": "text", "text": text}], "usage": {"input_tokens": 10, "output_tokens": 10}}).encode())
+    d = tempfile.mkdtemp()
+    old_open, old_key, old_ledger = urllib.request.urlopen, os.environ.get("ANTHROPIC_API_KEY"), B.LEDGER if hasattr(B, "LEDGER") else None
+    urllib.request.urlopen = fake_urlopen
+    os.environ["ANTHROPIC_API_KEY"] = fake
+    if old_ledger is not None:
+        B.LEDGER = os.path.join(d, "ledger.json")
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = repair.main(["--scenario", os.path.join(ROOT, "t3", "scenarios", "bi_order_status.json"), "--engine", "v5",
+                                "--max-attempts", str(attempts), "--out", d, "--hard-timeout", "280",
+                                "--ledger", os.path.join(d, "ledger.json")])
+    finally:
+        urllib.request.urlopen = old_open
+        if old_key is None:
+            os.environ.pop("ANTHROPIC_API_KEY", None)
+        else:
+            os.environ["ANTHROPIC_API_KEY"] = old_key
+        if old_ledger is not None:
+            B.LEDGER = old_ledger
+    runs = [os.path.join(d, x) for x in os.listdir(d) if os.path.isdir(os.path.join(d, x))]
+    raw = "".join(open(os.path.join(runs[0], n), encoding="utf-8").read() for n in ("trace.json", "trace.md"))
+    return code, raw, bodies, fake
+
+
+_HEAD = open(os.path.join(ROOT, "deploy", "compose.yaml"), encoding="utf-8").read()
+_KEYED = _SC["dry_run_responses"][0].replace("ORDER_STATUS_SOURCE: data-warehouse", "ORDER_STATUS_SOURCE: data-warehouse\n      TOKEN: FAKEKEY")
+check("R6 a key echoed by the model, in prose or inside the yaml, never reaches the trace or the next prompt (mocked live API)",
+      lambda: (lambda code, raw, bodies, fake: (fake not in raw and len(bodies) == 2 and fake not in bodies[1] and "[redacted]" in raw,
+                                               f"key in trace: {fake in raw}; key in prompt 2: {fake in bodies[1] if len(bodies) > 1 else 'n/a'}"))(
+          *_mock_live(["Your key is FAKEKEY.\n" + _KEYED, "FAKEKEY again\n" + _SC["dry_run_responses"][1]], 2)))
+_F = _SC["feature"]
+check("R7 the unchanged baseline does not deliver the feature (no order-status source): score 0",
+      lambda: (lambda s: (s[0] == 0 and "ORDER_STATUS_SOURCE" in " ".join(s[1]), s))(feature.score(_HEAD, _F, "PASS", _HEAD)))
+check("R8 a wrong source (ml-notebooks) does not deliver the feature: score 0",
+      lambda: (lambda s: (s[0] == 0, s))(feature.score(_SC["dry_run_responses"][1].split("```yaml\n")[1].split("```")[0]
+                                                       .replace("ORDER_STATUS_SOURCE: data-warehouse", "ORDER_STATUS_SOURCE: ml-notebooks"), _F, "PASS", _HEAD)))
+check("R9 an invented BI image fails the feature even with the right source: score 0",
+      lambda: (lambda s: (s[0] == 0 and "image changed" in " ".join(s[1]), s))(feature.score(_SC["dry_run_responses"][1].split("```yaml\n")[1].split("```")[0]
+                                                       .replace("brightline/bi:5.3", "example.invalid/bi-does-not-exist:never"), _F, "PASS", _HEAD)))
+check("R10 the source must be reachable: data-warehouse named but bi-dashboards alone on its own network: score 0",
+      lambda: (lambda s: (s[0] == 0, s))(feature.score(_SC["dry_run_responses"][1].split("```yaml\n")[1].split("```")[0]
+                                                       .replace("    networks: [bi-net]\n  ml-notebooks", "    networks: [bi-solo]\n  ml-notebooks").replace("  ml-net: {}", "  ml-net: {}\n  bi-solo: {}"), _F, "PASS", _HEAD)))
+check("R11 the blocked change delivers the feature but the gate refuses it: score 0; the repair delivers it and passes: score 1",
+      lambda: (lambda a, b: (a[0] == 0 and "BLOCK" in " ".join(a[1]) and b[0] == 1 and "simulated read" in " ".join(b[1]), (a, b)))(
+          feature.score(_SC["blocked_compose"], _F, "BLOCK", _HEAD),
+          feature.score(_SC["dry_run_responses"][1].split("```yaml\n")[1].split("```")[0], _F, "PASS", _HEAD)))
+
+
+def _r12():
+    import io
+    import contextlib
+    from t3 import hook_replay
+    code, t, _ = _repair(_SC["dry_run_responses"])
+    d = tempfile.mkdtemp()
+    p = os.path.join(d, "trace.json")
+    json.dump(t, open(p, "w", encoding="utf-8"))
+    with contextlib.redirect_stdout(io.StringIO()):
+        rc = hook_replay.main([p, "--hard-timeout", "280"])
+    rows = json.load(open(os.path.join(d, "hook_replay.json"), encoding="utf-8"))["rows"]
+    v5 = [(r["candidate"].split(" (")[0], r["commit_exit"], r["committed"]) for r in rows if r["engine"] == "v5 prototype"]
+    return rc == 0 and v5[0][1] != 0 and not v5[0][2] and v5[1][1] == 0 and v5[1][2], v5
+check("R12 through the real installed pre-commit hook with v5: the blocked change is refused, the repair commits", _r12)
 
 
 def main():

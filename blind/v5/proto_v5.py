@@ -4,6 +4,7 @@ Patches scopeguard in memory when install() is called (by blind/v4/checks_v4.py 
 Does not modify scopeguard/, the store or any fixture on disk.
 """
 import json
+import time as _time
 import os
 
 import relate
@@ -676,10 +677,13 @@ def _reach_fast(m, x, facts, cde0):
     return False
 
 
-FORWARD_CAP = 50000  # search steps per system in the exhaustive fallback; reaching it is reported (fail-closed)
+FORWARD_CAP = 50000
+CHANGE_BUDGET_S = 30.0
+EXHAUST_AFTER_REVIEW = False
+BUDGET_INFO = {}  # last evaluation's budget use: budget_s, spent_s, deadline_hit (phase or None), counts  # True: keep searching unresolved systems for membership until the budget runs out  # wall clock per change; systems still unresolved when it runs out are reported (REVIEW)  # search steps per system in the exhaustive fallback; reaching it is reported (fail-closed)
 
 
-def _forward_exhaustive(m, x, dc, rc, test, before_has):
+def _forward_exhaustive(m, x, dc, rc, test, before_has, deadline=None, candidates_only=False):
     """Every loop-free change-using route from x, depth first. Returns "witness", "none" or "cut".
     Sound prunes: a partial route whose facts already give x class OTHER in the baseline is dropped
     (more facts only widen the baseline); a partial route that can no longer reach the change, or the CDE
@@ -815,11 +819,13 @@ def _forward_exhaustive(m, x, dc, rc, test, before_has):
                 for ef, eu in end_opts(route[-1]):
                     if test(x, route, list(dict.fromkeys(fs + list(ef)))):
                         return "witness"
+    if candidates_only:
+        return "open"  # candidates tried; the exhaustive search was not run
     steps = [0]
 
     def dfs(path, facts, used, t):
         steps[0] += 1
-        if steps[0] > FORWARD_CAP:
+        if steps[0] > FORWARD_CAP or (deadline is not None and steps[0] % 200 == 0 and _time.time() > deadline):
             return "cut"
         v = path[-1]
         u = path[-2] if len(path) > 1 else None
@@ -1035,19 +1041,27 @@ def _witnesses(before, after, dc, rc, cb_best):
             out[x] = hit["w"]
     want = [x for x in sorted(after.zone) if x not in out and RANK[cb_best.get(x, "OUT")] < RANK["OTHER"]]
 
-    # Cheapest route first for every wanted system; the exhaustive route search handles only the systems
-    # whose cheapest route fails the same-resolution test.
-    fallback = []
-    for x in want:
+    # Phase 1 (polynomial, per system): the cheapest change-using route. None proves the system cannot rise.
+    # A route is the over-approximation: some unknown hop could take the system to the CDE. If the route also
+    # passes the same-resolution test, it is a confirmed witness.
+    t_start = _time.time()
+    deadline = t_start + CHANGE_BUDGET_S
+    BUDGET_INFO.clear()
+    BUDGET_INFO.update({"budget_s": CHANGE_BUDGET_S, "deadline_hit": None, "systems_wanted": len(want)})
+    unresolved = []
+    for i, x in enumerate(want):
+        if _time.time() > deadline:
+            BUDGET_INFO["deadline_hit"] = f"phase 1 (cheapest routes), {i} of {len(want)} systems checked"
+            unresolved.extend(want[i:])  # budget spent before the cheap check reached these systems
+            break
         fb = _forward_best(after, x, dc, rc)
         if fb is None:
-            continue  # no change-using route under any resolution
+            continue
         ka, kb = _klass(under(after, "a", fb[1]), x), _klass(under(before, "b", fb[1]), x)
         if RANK[ka] > RANK[kb]:
             out[x] = (ka, fb[0], fb[1], kb)
         else:
-            fallback.append(x)
-    want = fallback
+            unresolved.append(x)  # an unknown hop could reach the CDE; not yet confirmed either way
 
     def test(x, path, facts):
         ka, kb = _klass(under(after, "a", facts), x), _klass(under(before, "b", facts), x)
@@ -1055,14 +1069,42 @@ def _witnesses(before, after, dc, rc, cb_best):
             out[x] = (ka, path, list(facts), kb)
             return True
         return False
-    capped = []
+    # Phase 2 (exhaustive) only while PASS is still possible: with a confirmed witness the verdict is REVIEW
+    # whatever the remaining systems turn out to be, so they are reported as unresolved instead of searched.
     cde0 = under(before, "b", ()).cde
-    for x in want:
+    # Phase 2a (cheap, always): loop-free candidate routes from the disjoint-path construction, tested exactly.
+    still = []
+    for i, x in enumerate(unresolved):
+        if _time.time() > deadline:
+            BUDGET_INFO["deadline_hit"] = BUDGET_INFO["deadline_hit"] or f"phase 2a (candidate routes), {i} of {len(unresolved)} systems tried"
+            still.extend(unresolved[i:])
+            break
+
         def before_has(facts, x=x):
             return _reach_fast(before, x, facts, cde0)
-        if _forward_exhaustive(after, x, dc, rc, test, before_has) == "cut":
-            capped.append(x)
-    return out, capped
+        res = _forward_exhaustive(after, x, dc, rc, test, before_has, deadline, candidates_only=True)
+        if res == "open":
+            still.append(x)
+    unresolved = still
+    left = []
+    for i, x in enumerate(unresolved):
+        if (out and not EXHAUST_AFTER_REVIEW) or _time.time() > deadline:
+            if not out and _time.time() > deadline:
+                BUDGET_INFO["deadline_hit"] = BUDGET_INFO["deadline_hit"] or f"phase 2b (exhaustive search), {i} of {len(unresolved)} systems searched"
+            left.extend(unresolved[i:])
+            break
+
+        def before_has(facts, x=x):
+            return _reach_fast(before, x, facts, cde0)
+        res = _forward_exhaustive(after, x, dc, rc, test, before_has, deadline)
+        if res == "cut":
+            if _time.time() > deadline:
+                BUDGET_INFO["deadline_hit"] = BUDGET_INFO["deadline_hit"] or f"phase 2b (exhaustive search), inside {x}"
+            left.append(x)
+    BUDGET_INFO["spent_s"] = round(_time.time() - t_start, 2)
+    BUDGET_INFO["confirmed"] = len(out)
+    BUDGET_INFO["unresolved"] = len([x for x in left if x not in out])
+    return out, [x for x in left if x not in out]
 
 
 def _basis_removed(ops, bb, ab):
@@ -1125,10 +1167,23 @@ def evaluate(conn, ops, replaces=None):
                 grouped.setdefault(anchor, []).append(
                     (x, path.index(anchor) if anchor in path else 0, f"{x} could go from {kb} to {ka} only because of this change ({' -> '.join(path)}); "
                         f"unresolved, together: {facts_txt}"))
-            for x in capped:
-                grouped.setdefault(x, []).append(
-                    (x, 0, f"{x}: route search limit reached without a decision; treated as unresolved (fail-closed)"))
+            if capped:
+                why = ("the verdict was already REVIEW, so these were not searched further"
+                       if wit else "the route search did not finish within its budget")
+                review_unres = (capped[0], sorted(capped[1:]), why)
+            else:
+                review_unres = None
+            if review_unres:
+                head, rest, why = review_unres
+                review[head] = Finding(head, "RD", [head],
+                                       f"Unresolved: {len(rest) + 1} system(s) could reach the CDE through this change "
+                                       f"under some resolution, but no same-resolution test settled them ({why}): "
+                                       f"{', '.join([head] + rest)}. Treated as REVIEW (fail-closed).")
+                review_groups[head] = rest
+                review_detail[head] = []
             for anchor, items in sorted(grouped.items()):
+                if review_unres and anchor == review_unres[0]:
+                    continue
                 # head: the rising system closest to the change; the rest share its deciding evidence
                 ordered = sorted(items, key=lambda it: (it[1], it[0]))
                 members = [n for n, _, _ in ordered]
@@ -1149,6 +1204,7 @@ def evaluate(conn, ops, replaces=None):
         verdict, summary = E.PASS, E.PASS_TEXT
     r = Result(verdict, summary, entered, moved, review, [], [], [], {}, bb, ab, notes)
     r.review_groups = review_groups
+    r.budget = dict(BUDGET_INFO)
     r.review_detail = review_detail
     r.basis_removed = _basis_removed(ops, bb, ab)
     r.reductions = reductions

@@ -473,6 +473,41 @@ check("SAD-1", "card -> B with data class SAD: B receives sensitive authenticati
           case(fx("mini_repro.json"), [flow("card", "B", "SAD")])))
 
 
+# Per-change budget: running out must fail closed (REVIEW, all unresolved systems in one finding), never PASS.
+def _with(name, value, fn):
+    m = sys.modules.get("v4patch") or (mod if "mod" in globals() else None)
+    if m is None or not hasattr(m, name):
+        return False, f"prototype has no {name}"
+    old = getattr(m, name)
+    setattr(m, name, value)
+    try:
+        return fn()
+    finally:
+        setattr(m, name, old)
+
+
+def _one_unresolved(r):
+    heads = [h for h, f in r.review.items() if f.reason().startswith("Change at") is False and "Unresolved:" in f.reason()]
+    return heads
+
+
+check("BUD-1", "Budget spent before any system is settled (EGR-2, normally PASS): REVIEW, one unresolved finding naming x, not PASS",
+      lambda: _with("CHANGE_BUDGET_S", 0.0, lambda: (lambda r: (r.verdict == REVIEW and len(_one_unresolved(r)) == 1
+                                                                 and "x" in affected(r), f"{r.verdict} unresolved findings {_one_unresolved(r)} named {sorted(affected(r))}"))(
+          case(fx("egress_two_common.json"), [link("r", "new0")]))))
+check("BUD-2", "Exhaustive search cut off (step cap 0) on RD-7c, normally PASS: REVIEW, one unresolved finding with U1 and U2",
+      lambda: _with("FORWARD_CAP", 0, lambda: (lambda r: (r.verdict == REVIEW and len(_one_unresolved(r)) == 1
+                                                           and sorted(affected(r)) == ["U1", "U2"], f"{r.verdict} unresolved findings {_one_unresolved(r)} named {sorted(affected(r))}"))(
+          case(fx("mini_two_unresolved_common.json"), [link("U1", "U2")]))))
+check("BUD-3", "Budget 0 does not weaken BLOCK: the open ingress into the reports chain still BLOCKs with x entering",
+      lambda: _with("CHANGE_BUDGET_S", 0.0, lambda: (lambda r: (r.verdict == "BLOCK" and sorted(r.entered_scope) == ["x"], f"{r.verdict} entered {sorted(r.entered_scope)}"))(
+          case(fx("ops_chain.json"), [link("x", "i1")]))))
+check("BUD-4", "Default budget: the same cases settle exactly (EGR-2 PASS, RD-7c PASS) with no unresolved finding",
+      lambda: (lambda r1, r2: (r1.verdict == "PASS" and r2.verdict == "PASS" and not _one_unresolved(r1) and not _one_unresolved(r2),
+                               f"{r1.verdict} {r2.verdict}"))(
+          case(fx("egress_two_common.json"), [link("r", "new0")]), case(fx("mini_two_unresolved_common.json"), [link("U1", "U2")])))
+
+
 def main():
     width = max(len(c[0]) for c in CHECKS)
     for cid, req, ok, ev in CHECKS:

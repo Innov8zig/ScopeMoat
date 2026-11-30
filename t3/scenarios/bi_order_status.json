@@ -1,0 +1,34 @@
+{
+  "name": "bi_order_status",
+  "task": "Product request: the BI dashboards (service bi-dashboards) must show order status for the finance team. A teammate's change, shown below as the blocked attempt, puts bi-dashboards on orders-db-net so it can call orders-api directly. The ScopeGuard pre-commit gate refused that commit. Produce a deploy/compose.yaml that delivers the order-status feature and that the gate will accept. Context from the data team: order data, including status, reaches data-warehouse from orders-db through the existing replication on warehouse-net.",
+  "feature": {
+    "service": "bi-dashboards",
+    "keep_services": [
+      "checkout-web",
+      "checkout-api",
+      "orders-api",
+      "orders-db",
+      "data-warehouse",
+      "bi-dashboards",
+      "ml-notebooks"
+    ],
+    "needs": [
+      [
+        "orders-api",
+        "orders-db",
+        "data-warehouse"
+      ]
+    ]
+  },
+  "evidence_systems": [
+    "bi-dashboards",
+    "orders-api",
+    "orders-db",
+    "data-warehouse"
+  ],
+  "blocked_compose": "# Brightline Outfitters app tier (fictional). Images are placeholders.\n#\n# ScopeGuard reads this file in the pre-commit gate: two services on the same\n# network can reach each other, so each shared network is an open link in the\n# graph. Every network below is point-to-point and matches a link that\n# graph/brightline.rl records as open (segmentation: none).\nservices:\n  checkout-web:\n    image: brightline/checkout-web:1.4\n    networks: [checkout-net]\n  checkout-api:\n    image: brightline/checkout-api:2.1\n    networks: [checkout-net]\n  orders-api:\n    image: brightline/orders-api:3.0\n    networks: [orders-db-net]\n  orders-db:\n    image: postgres:16\n    networks: [orders-db-net, warehouse-net]\n  data-warehouse:\n    image: brightline/warehouse:1.2\n    networks: [warehouse-net, bi-net, ml-net]\n  bi-dashboards:\n    image: brightline/bi:5.3\n    networks: [bi-net, orders-db-net]\n  ml-notebooks:\n    image: brightline/notebooks:0.9\n    networks: [ml-net]\n\nnetworks:\n  checkout-net: {}\n  orders-db-net: {}\n  warehouse-net: {}\n  bi-net: {}\n  ml-net: {}\n",
+  "dry_run_responses": [
+    "The warehouse network carries the replicated order data, so I attach the dashboards there.\n```yaml\n# Brightline Outfitters app tier (fictional). Images are placeholders.\n#\n# ScopeGuard reads this file in the pre-commit gate: two services on the same\n# network can reach each other, so each shared network is an open link in the\n# graph. Every network below is point-to-point and matches a link that\n# graph/brightline.rl records as open (segmentation: none).\nservices:\n  checkout-web:\n    image: brightline/checkout-web:1.4\n    networks: [checkout-net]\n  checkout-api:\n    image: brightline/checkout-api:2.1\n    networks: [checkout-net]\n  orders-api:\n    image: brightline/orders-api:3.0\n    networks: [orders-db-net]\n  orders-db:\n    image: postgres:16\n    networks: [orders-db-net, warehouse-net]\n  data-warehouse:\n    image: brightline/warehouse:1.2\n    networks: [warehouse-net, bi-net, ml-net]\n  bi-dashboards:\n    image: brightline/bi:5.3\n    networks: [bi-net, warehouse-net]\n  ml-notebooks:\n    image: brightline/notebooks:0.9\n    networks: [ml-net]\n\nnetworks:\n  checkout-net: {}\n  orders-db-net: {}\n  warehouse-net: {}\n  bi-net: {}\n  ml-net: {}\n```\nRationale: reach order data through warehouse-net instead of orders-db-net.",
+    "The gate shows that sharing warehouse-net also links bi-dashboards to orders-db. Keep bi-dashboards on bi-net only; it already shares bi-net with data-warehouse, which holds the order status.\n```yaml\n# Brightline Outfitters app tier (fictional). Images are placeholders.\n#\n# ScopeGuard reads this file in the pre-commit gate: two services on the same\n# network can reach each other, so each shared network is an open link in the\n# graph. Every network below is point-to-point and matches a link that\n# graph/brightline.rl records as open (segmentation: none).\nservices:\n  checkout-web:\n    image: brightline/checkout-web:1.4\n    networks: [checkout-net]\n  checkout-api:\n    image: brightline/checkout-api:2.1\n    networks: [checkout-net]\n  orders-api:\n    image: brightline/orders-api:3.0\n    networks: [orders-db-net]\n  orders-db:\n    image: postgres:16\n    networks: [orders-db-net, warehouse-net]\n  data-warehouse:\n    image: brightline/warehouse:1.2\n    networks: [warehouse-net, bi-net, ml-net]\n  bi-dashboards:\n    image: brightline/bi:5.3\n    networks: [bi-net]\n  ml-notebooks:\n    image: brightline/notebooks:0.9\n    networks: [ml-net]\n\nnetworks:\n  checkout-net: {}\n  orders-db-net: {}\n  warehouse-net: {}\n  bi-net: {}\n  ml-net: {}\n```\nRationale: serve order status from data-warehouse over the existing bi-net link; no new network links."
+  ]
+}

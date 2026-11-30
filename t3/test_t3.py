@@ -117,6 +117,77 @@ check("F7 an unsupported setting (ports) fails the feature check through the gat
       lambda: (lambda s: (s[0] == 0, s))(feature.score(BASE.replace("    image: brightline/bi:5.3\n", "    image: brightline/bi:5.3\n    ports: ['80:80']\n"), SPEC, "PASS")))
 
 
+# ---- repair loop (t3/repair.py), dry runs only: canned replies, no network, no key, no spend ----------
+def _repair(responses, engine="v5", attempts=3, key=None):
+    import io
+    import contextlib
+    from t3 import repair
+    sc = json.load(open(os.path.join(ROOT, "t3", "scenarios", "bi_order_status.json"), encoding="utf-8"))
+    sc["dry_run_responses"] = responses
+    d = tempfile.mkdtemp()
+    p = os.path.join(d, "sc.json")
+    json.dump(sc, open(p, "w", encoding="utf-8"))
+    old = os.environ.get("ANTHROPIC_API_KEY")
+    if key:
+        os.environ["ANTHROPIC_API_KEY"] = key
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            code = repair.main(["--scenario", p, "--engine", engine, "--dry-run", "--max-attempts", str(attempts),
+                                "--out", d, "--hard-timeout", "280"])
+    finally:
+        if key:
+            if old is None:
+                os.environ.pop("ANTHROPIC_API_KEY", None)
+            else:
+                os.environ["ANTHROPIC_API_KEY"] = old
+    runs = [os.path.join(d, x) for x in os.listdir(d) if os.path.isdir(os.path.join(d, x))]
+    raw = open(os.path.join(runs[0], "trace.json"), encoding="utf-8").read()
+    return code, json.loads(raw), raw + open(os.path.join(runs[0], "trace.md"), encoding="utf-8").read()
+
+
+_SC = json.load(open(os.path.join(ROOT, "t3", "scenarios", "bi_order_status.json"), encoding="utf-8"))
+check("R1 scenario replay: blocked change BLOCK, warehouse-net REVIEW, revert PASS; repaired, score 1, $0",
+      lambda: (lambda c, t, _: (c == 0 and t["score"] == 1 and [s.get("verdict") for s in t["steps"]] == ["BLOCK", "REVIEW REQUIRED", "PASS"]
+                                and t["usd"] == 0, [s.get("verdict") for s in t["steps"]]))(*_repair(_SC["dry_run_responses"])))
+check("R2 a repair that removes the feature scores 0 even if the gate passes it",
+      lambda: (lambda c, t, _: (c == 1 and t["score"] == 0 and any("removed" in " ".join(s.get("feature_notes", [])) for s in t["steps"]),
+                                [(s.get("verdict"), s.get("feature_score")) for s in t["steps"]]))(*_repair(
+          ["```yaml\n" + _SC["blocked_compose"].replace("  bi-dashboards:\n    image: brightline/bi:5.3\n    networks: [bi-net, orders-db-net]\n", "") + "```"], attempts=1)))
+check("R3 a reply without a yaml block is recorded and judged as nothing; no crash",
+      lambda: (lambda c, t, _: (c == 1 and t["steps"][1]["verdict"] == "NO YAML", t["steps"][1].get("verdict")))(*_repair(["I would not change anything."], attempts=1)))
+check("R4 the API key never reaches the trace (a fake key is set during a dry run)",
+      lambda: (lambda c, t, raw: ("sk-ant-FAKE-should-never-appear" not in raw, "key absent from trace.json and trace.md"))(
+          *_repair(_SC["dry_run_responses"], key="sk-ant-FAKE-should-never-appear")))
+def _r5():
+    """Run the real commit gate (git index vs HEAD, pre-commit path) on each step's compose and compare verdicts."""
+    import subprocess
+    import shutil
+    code, t, _ = _repair(_SC["dry_run_responses"])
+    repo = tempfile.mkdtemp()
+    for rel in ("graph/brightline.rl", "deploy/compose.yaml"):
+        os.makedirs(os.path.join(repo, os.path.dirname(rel)), exist_ok=True)
+        shutil.copy(os.path.join(ROOT, rel), os.path.join(repo, rel))
+    g = lambda *a: subprocess.run(["git", "-c", "user.email=t3@example.invalid", "-c", "user.name=t3", *a], cwd=repo,
+                                  capture_output=True, text=True, timeout=60)
+    g("init", "-q")
+    g("add", ".")
+    g("commit", "-q", "-m", "baseline")
+    from scopeguard import gate
+    got = []
+    for s in t["steps"]:
+        with open(os.path.join(repo, "deploy", "compose.yaml"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(s["compose"])
+        g("add", "deploy/compose.yaml")
+        lines = []
+        code_g = gate.run(cwd=repo, out=lines.append)
+        verdict = next((l.split(":", 2)[1].strip() for l in lines if l.startswith("VERDICT:")), "?")
+        got.append((s["verdict"], verdict.split(":")[0] if ":" in verdict else verdict))
+    same = all(a == b or (a == "REVIEW REQUIRED" and b.startswith("REVIEW")) for a, b in got)
+    return same, got
+check("R5 the loop's verdicts equal the real commit gate's (git index vs HEAD) on every step", _r5)
+
+
 def main():
     for n, ok, ev in RESULTS:
         print(f"{'PASS' if ok else 'FAIL'} {n}\n       {ev}")

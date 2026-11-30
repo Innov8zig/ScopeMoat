@@ -83,6 +83,49 @@ def _review(out, summary, problems):
     return EXIT[engine.REVIEW]
 
 
+def judge(conn, head_text, staged_text, out=print):
+    """Judge a proposed compose.yaml (staged_text) against the one at HEAD on an open baseline connection.
+    Returns (exit code, verdict, engine result or None). The commit gate and the T3 repair harness both call
+    this, so they cannot disagree."""
+    try:
+        head_links, staged_links = compose.links(head_text), compose.links(staged_text)
+        names = compose.services(head_text) | compose.services(staged_text)
+    except compose.Unsupported as e:
+        return _review(out, f"{COMPOSE} uses a setting ScopeGuard does not model", [str(e)]), engine.REVIEW, None
+    known = {r["n"] for r in conn.execute("MATCH (s:System) RETURN s.name AS n")}
+    unknown = sorted(names - known)
+    if unknown:
+        return (_review(out, f"{COMPOSE} names services that are not in the model",
+                        [f"unknown service '{n}'; add it to the store (with review) first" for n in unknown]),
+                engine.REVIEW, None)
+    store_backed, contradictions = _overlay_head(conn, head_links)
+    if contradictions:
+        return _review(out, f"{COMPOSE} at HEAD disagrees with the baseline store", contradictions), engine.REVIEW, None
+
+    ops, lines = [], []
+    for a, b in sorted(set(head_links) - set(staged_links)):
+        if (a, b) in store_backed:
+            lines.append(f"- {a} -- {b} (no longer share {', '.join(head_links[(a, b)])}; "
+                         "kept: the store records this link, so removing it needs a store update)")
+        else:
+            ops.append({"op": "remove", "rel": "CONNECTS_TO", "source": a, "target": b, "origin": "compose"})
+            lines.append(f"- {a} -- {b} (no longer share {', '.join(head_links[(a, b)])})")
+    for a, b in sorted(set(staged_links) - set(head_links)):
+        ops.append({"op": "add", "rel": "CONNECTS_TO", "source": a, "target": b,
+                    "segmentation": "none", "origin": "compose"})
+        lines.append(f"+ {a} -- {b} (open, share {', '.join(staged_links[(a, b)])})")
+    out("Network links changed by the staged file:")
+    for n in lines or ["(none)"]:
+        out(f"  {n}")
+    if not ops:
+        out(f"VERDICT:  PASS: {engine.PASS_TEXT} (no network links added or removed in the model)")
+        out(engine.COVERAGE)
+        return 0, engine.PASS, None
+    result = engine.evaluate(conn, ops)
+    report(result, out)
+    return EXIT[result.verdict], result.verdict, result
+
+
 def run(cwd=".", out=print):
     root = _git(["rev-parse", "--show-toplevel"], cwd).strip()
     staged = set(filter(None, _git(["diff", "--cached", "--name-only", "--no-renames", "-z"], root).split("\0")))
@@ -103,12 +146,6 @@ def run(cwd=".", out=print):
     else:
         out(f"Staged:   no change to {COMPOSE}; validating the baseline at HEAD")
         staged_text = head_text
-    try:
-        head_links, staged_links = compose.links(head_text), compose.links(staged_text)
-        names = compose.services(head_text) | compose.services(staged_text)
-    except compose.Unsupported as e:
-        return _review(out, f"{COMPOSE} uses a setting ScopeGuard does not model", [str(e)])
-
     tmp = tempfile.mkdtemp(prefix="scopeguard-gate-")
     try:
         path = os.path.join(tmp, "baseline.rl")
@@ -118,37 +155,7 @@ def run(cwd=".", out=print):
         try:
             out(f"Baseline: {STORE} at HEAD (sha256 {info['sha256'][:12]}; {info['description']}; "
                 f"restricted_hops={info['policy']}) plus {COMPOSE} at HEAD")
-            known = {r["n"] for r in conn.execute("MATCH (s:System) RETURN s.name AS n")}
-            unknown = sorted(names - known)
-            if unknown:
-                return _review(out, f"{COMPOSE} names services that are not in the model",
-                               [f"unknown service '{n}'; add it to the store (with review) first" for n in unknown])
-            store_backed, contradictions = _overlay_head(conn, head_links)
-            if contradictions:
-                return _review(out, f"{COMPOSE} at HEAD disagrees with the baseline store", contradictions)
-
-            ops, lines = [], []
-            for a, b in sorted(set(head_links) - set(staged_links)):
-                if (a, b) in store_backed:
-                    lines.append(f"- {a} -- {b} (no longer share {', '.join(head_links[(a, b)])}; "
-                                 "kept: the store records this link, so removing it needs a store update)")
-                else:
-                    ops.append({"op": "remove", "rel": "CONNECTS_TO", "source": a, "target": b, "origin": "compose"})
-                    lines.append(f"- {a} -- {b} (no longer share {', '.join(head_links[(a, b)])})")
-            for a, b in sorted(set(staged_links) - set(head_links)):
-                ops.append({"op": "add", "rel": "CONNECTS_TO", "source": a, "target": b,
-                            "segmentation": "none", "origin": "compose"})
-                lines.append(f"+ {a} -- {b} (open, share {', '.join(staged_links[(a, b)])})")
-            out("Network links changed by the staged file:")
-            for n in lines or ["(none)"]:
-                out(f"  {n}")
-            if not ops:
-                out(f"VERDICT:  PASS: {engine.PASS_TEXT} (no network links added or removed in the model)")
-                out(engine.COVERAGE)
-                return 0
-            result = engine.evaluate(conn, ops)
-            report(result, out)
-            return EXIT[result.verdict]
+            return judge(conn, head_text, staged_text, out)[0]
         finally:
             conn.close()
     finally:

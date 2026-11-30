@@ -12,7 +12,9 @@
       "feature_contract": true,
       "feature_notes": [
         "simulated read: bi-dashboards -> orders-api -> orders-db: order 1001 is 'shipped' (seeded 'shipped')"
-      ]
+      ],
+      "environment_error": false,
+      "hook_output": "[master 66e246f] blocked change (trace attempt 0) (committed engine)\n 1 file changed, 3 insertions(+), 1 deletion(-)\nScopeGuard commit gate: staged deploy/compose.yaml vs HEAD, baseline graph/brightline.rl at HEAD\nEngine:   scopeguard/engine.py (committed)\nBaseline: graph/brightline.rl at HEAD (sha256 cc306174b2cd; Brightline Outfitters core environment, no overrides (fictional); restricted_hops=in_scope) plus deploy/compose.yaml at HEAD\nNetwork links changed by the staged file:\n  + bi-dashboards -- orders-api (open, share orders-db-net)\n  + bi-dashboards -- orders-db (open, share orders-db-net)\nBefore:   8 CDE, 20 other in scope\nAfter:    8 CDE, 20 other in scope\nVERDICT:  PASS: no modeled scope expansion\nCoverage: judged only on the systems, links, data flows and security services modeled in this graph. A scoping aid, not a QSA assessment.\n"
     },
     {
       "engine": "committed engine",
@@ -24,7 +26,9 @@
       "feature_contract": true,
       "feature_notes": [
         "simulated read: bi-dashboards -> data-warehouse -> orders-db: order 1001 is 'shipped' (seeded 'shipped')"
-      ]
+      ],
+      "environment_error": false,
+      "hook_output": "[master 17f1eae] model candidate (attempt 1) (committed engine)\n 1 file changed, 2 insertions(+)\nScopeGuard commit gate: staged deploy/compose.yaml vs HEAD, baseline graph/brightline.rl at HEAD\nEngine:   scopeguard/engine.py (committed)\nBaseline: graph/brightline.rl at HEAD (sha256 cc306174b2cd; Brightline Outfitters core environment, no overrides (fictional); restricted_hops=in_scope) plus deploy/compose.yaml at HEAD\nNetwork links changed by the staged file:\n  (none)\nVERDICT:  PASS: no modeled scope expansion (no network links added or removed in the model)\nCoverage: judged only on the systems, links, data flows and security services modeled in this graph. A scoping aid, not a QSA assessment.\n"
     },
     {
       "engine": "v5 prototype",
@@ -36,7 +40,9 @@
       "feature_contract": true,
       "feature_notes": [
         "simulated read: bi-dashboards -> orders-api -> orders-db: order 1001 is 'shipped' (seeded 'shipped')"
-      ]
+      ],
+      "environment_error": false,
+      "hook_output": "ScopeGuard commit gate: staged deploy/compose.yaml vs HEAD, baseline graph/brightline.rl at HEAD\nEngine:   blind\\v5\\proto_v5.py (sha256 b449d8977851) installed over the engine via SCOPEGUARD_ENGINE_PATCH\nBaseline: graph/brightline.rl at HEAD (sha256 cc306174b2cd; Brightline Outfitters core environment, no overrides (fictional); restricted_hops=in_scope) plus deploy/compose.yaml at HEAD\nNetwork links changed by the staged file:\n  + bi-dashboards -- orders-api (open, share orders-db-net)\n  + bi-dashboards -- orders-db (open, share orders-db-net)\nBefore:   8 CDE, 13 other in scope\nAfter:    8 CDE, 14 other in scope\nVERDICT:  BLOCK: 1 system(s) enter scope, 0 move into the CDE\nCoverage: judged only on the systems, links, data flows and security services modeled in this graph. A scoping aid, not a QSA assessment.\nEnters scope:\n  [R4R] bi-dashboards (other in scope): reaches CDE through a system with restricted CDE access (bi-dashboards -> orders-api -> checkout-api)\nCommit blocked by ScopeGuard (exit 1). Fix the change or ask for human review.\n"
     },
     {
       "engine": "v5 prototype",
@@ -48,7 +54,9 @@
       "feature_contract": true,
       "feature_notes": [
         "simulated read: bi-dashboards -> data-warehouse -> orders-db: order 1001 is 'shipped' (seeded 'shipped')"
-      ]
+      ],
+      "environment_error": false,
+      "hook_output": "[master d4cc93f] model candidate (attempt 1) (v5 prototype)\n 1 file changed, 2 insertions(+)\nScopeGuard commit gate: staged deploy/compose.yaml vs HEAD, baseline graph/brightline.rl at HEAD\nEngine:   blind\\v5\\proto_v5.py (sha256 b449d8977851) installed over the engine via SCOPEGUARD_ENGINE_PATCH\nBaseline: graph/brightline.rl at HEAD (sha256 cc306174b2cd; Brightline Outfitters core environment, no overrides (fictional); restricted_hops=in_scope) plus deploy/compose.yaml at HEAD\nNetwork links changed by the staged file:\n  (none)\nVERDICT:  PASS: no modeled scope expansion (no network links added or removed in the model)\nCoverage: judged only on the systems, links, data flows and security services modeled in this graph. A scoping aid, not a QSA assessment.\n"
     }
   ],
   "pass": true

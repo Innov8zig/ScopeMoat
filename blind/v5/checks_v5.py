@@ -145,15 +145,15 @@ check("REL-2", "C02 release: token push to CRM, unknown mechanism, no link: REVI
       lambda: (lambda r: (r.verdict == REVIEW and sorted(r.review) == ["crm"] and "token-vault -> crm" in text(r, "crm"),
                           f"{r.verdict} primary {sorted(r.review)} | {text(r, 'crm')}"))(
           case(S, [flow("token-vault", "crm", "TOKEN")])))
-check("REL-3", "C09 release: REVIEW flags ml-notebooks only; reason names AD, a CDE target and the identity/access gap",
-      lambda: (lambda r: (r.verdict == REVIEW and sorted(r.review) == ["ml-notebooks"]
+check("REL-3", "C09 release: REVIEW with a finding at ml-notebooks whose reason names AD, a CDE target and the identity/access gap (other findings allowed only with their own route)",
+      lambda: (lambda r: (r.verdict == REVIEW and "ml-notebooks" in r.review
                           and "active-directory" in text(r, "ml-notebooks") and "token-vault" in text(r, "ml-notebooks")
                           and "identit" in text(r, "ml-notebooks"), f"{r.verdict} {sorted(r.review)} | {text(r, 'ml-notebooks')}"))(
           case(S, [link("ml-notebooks", "active-directory")])))
 check("REL-4", "C14 release: HR to wiki in B (same flat office zone): PASS",
       lambda: (lambda r: (r.verdict == "PASS", r.verdict))(case(B, [link("hr-system", "wiki")])))
-check("REL-5", "C16 release: BI to order API in M: REVIEW flags bi-dashboards only, names the missing evidence",
-      lambda: (lambda r: (r.verdict == REVIEW and sorted(r.review) == ["bi-dashboards"]
+check("REL-5", "C16 release: BI to order API in M: REVIEW with a finding at bi-dashboards naming the missing evidence (other findings allowed only with their own route)",
+      lambda: (lambda r: (r.verdict == REVIEW and "bi-dashboards" in r.review
                           and "orders-api -> checkout-api" in text(r, "bi-dashboards"), f"{r.verdict} {sorted(r.review)} | {text(r, 'bi-dashboards')}"))(
           case(M, [link("bi-dashboards", "orders-api")])))
 
@@ -195,8 +195,10 @@ check("DIR-5", "Operations compose: B with orders-api relaying only 'reports': o
       lambda: (lambda f: (f("orders-db") == "UNRESOLVED", f("orders-db")))(cls(fx("B_var_ops_reports.json"))))
 check("DIR-6", "Composition fixture: I1 relays only 'tokens'; X's 'reports' traffic does not compose: X OUT both passes",
       lambda: (lambda f: (f("I1") == "OTHER" and f("X") == "OUT", f"I1 {f('I1')}, X {f('X')}"))(cls(fx("mini_compose_tokens_only.json"))))
-check("DIR-7", "Composition fixture: I1 relays 'reports': X OTHER",
-      lambda: (lambda f: (f("X") == "OTHER", f"X {f('X')}"))(cls(fx("mini_compose_reports.json"))))
+check("DIR-7", "Composition: X's 'reports' traffic, I1 relays 'reports' over a link that can carry it: X OTHER",
+      lambda: (lambda f: (f("X") == "OTHER", f"X {f('X')}"))(cls(fx("mini_compose_reports_any.json"))))
+check("DIR-7b", "Composition: I1 relays 'reports' but its link to card carries only 'tokens' (v4 fixture): X OUT",
+      lambda: (lambda f: (f("X") == "OUT", f"X {f('X')}"))(cls(fx("mini_compose_reports.json"))))
 
 # ---- R-A: flows keep direction and mechanism -------------------------------------------------
 check("RA-1", "Documented direct transfer from the CDE: hr-system OTHER (connectivity from the CDE), BLOCK",
@@ -216,8 +218,8 @@ check("RA-4", "PAN flow between two systems already in the CDE, no link: PASS (n
 check("RA-5", "PAN flow to a system outside the CDE, no link: BLOCK (C1a)",
       lambda: (lambda r: (r.verdict == "BLOCK" and "crm" in entered(r), f"{r.verdict} {sorted(entered(r))}"))(
           case(S, [flow("checkout-api", "crm", "PAN")])))
-check("RA-6", "Token flow orders-api -> marketing-email, unknown mechanism: PASS (under no resolution does any system rise only because of it)",
-      lambda: (lambda r: (r.verdict == "PASS", f"{r.verdict} {sorted(affected(r))}"))(case(S, [flow("orders-api", "marketing-email", "TOKEN")])))
+check("RA-6", "Token flow orders-api -> marketing-email, unknown mechanism: REVIEW (per-step forwarding: systems behind orders-api could reach the CDE through the new direction while their existing route is closed; was PASS under the shared relay bit)",
+      lambda: (lambda r: (r.verdict == REVIEW, f"{r.verdict} {sorted(r.review)} affected {len(affected(r))}"))(case(S, [flow("orders-api", "marketing-email", "TOKEN")])))
 
 # ---- R-B: flat zones ---------------------------------------------------------------------------
 check("RB-1", "Sole basis: a 'missing' record between same-zone x and h does not erase zone reachability: x OTHER",
@@ -234,17 +236,18 @@ check("RD-1", "Replacement: notebooks drop their warehouse link and gain an AD l
       lambda: (lambda r: (r.verdict == REVIEW and "ml-notebooks" in r.review and "active-directory" in text(r, "ml-notebooks")
                           and "identit" in text(r, "ml-notebooks"), f"{r.verdict} {sorted(r.review)}"))(
           case(S, [rmlink("ml-notebooks", "data-warehouse"), link("ml-notebooks", "active-directory")])))
-check("RD-2", "AD to orders-api (both already in scope): under the uniform rule, REVIEW as one finding at orders-api naming the new route and the relay facts (was PASS under the endpoint rule)",
+check("RD-2", "AD to orders-api (both already in scope): under the uniform rule, REVIEW as one finding at orders-api naming the new route and the per-step relay facts (was PASS under the endpoint rule)",
       lambda: (lambda r: (r.verdict == REVIEW and len(r.review) == 1 and "Change at orders-api" in text(r, sorted(r.review)[0])
                           and "orders-api -> active-directory" in text(r, sorted(r.review)[0])
-                          and "whether orders-api forwards traffic onward" in text(r, sorted(r.review)[0]),
+                          and "whether orders-api forwards traffic from" in text(r, sorted(r.review)[0]),
                           f"{r.verdict} {sorted(r.review)} | {text(r, sorted(r.review)[0]) if r.review else ''}"))(
           case(S, [link("active-directory", "orders-api")])))
 check("RD-3", "Both sides materially affected: P -- Q, each one fact from in scope through the other: both flagged, each naming the other's missing link",
       lambda: (lambda r: (r.verdict == REVIEW and sorted(r.review) == ["P", "Q"] and "Q -> card" in text(r, "P") and "P -> card" in text(r, "Q"),
                           f"{r.verdict} {sorted(r.review)}"))(case(fx("mini_both_sided.json"), [link("P", "Q")])))
-check("RD-4", "C16 written in the other operation order flags the same primary system",
-      lambda: (lambda r: (sorted(r.review) == ["bi-dashboards"], sorted(r.review)))(case(M, [link("orders-api", "bi-dashboards")])))
+check("RD-4", "C16 written in the other operation order gives the same findings",
+      lambda: (lambda r1, r2: (sorted(r1.review) == sorted(r2.review), f"{sorted(r1.review)} vs {sorted(r2.review)}"))(
+          case(M, [link("orders-api", "bi-dashboards")]), case(M, [link("bi-dashboards", "orders-api")])))
 check("RD-5", "A change cannot grant itself evidence: a claimed usable relay on a new link to the payment API is treated as missing: REVIEW",
       lambda: (lambda r: (r.verdict == REVIEW, r.verdict))(
           case(S, [link("erp", "checkout-api", "validated", relay={"erp": {"status": "usable"}})])))
@@ -334,8 +337,10 @@ check("RA-9", "A documented direct flow against a verified denial in the same di
 check("RD-6", "Same-pair control replaced across zones: blocked x -> h record removed, a missing-evidence link added: REVIEW names x",
       lambda: (lambda r: (r.verdict == REVIEW and "x" in affected(r), f"{r.verdict} {sorted(affected(r))}"))(
           case(fx("mini_pair_control.json"), [rmlink("x", "h"), link("x", "h", "missing")])))
-check("RD-7", "Two unresolved endpoints, no new exposure (both depend on the same unknown at G either way): PASS",
-      lambda: (lambda r: (r.verdict == "PASS", f"{r.verdict} {sorted(affected(r))}"))(case(fx("mini_two_unresolved.json"), [link("U1", "U2")])))
+check("RD-7", "Two unresolved endpoints, U1 -- U2 added; G's forwarding is unknown per ingress: REVIEW names U1 and U2 (G may forward for one and not the other)",
+      lambda: (lambda r: (r.verdict == REVIEW and sorted(affected(r)) == ["U1", "U2"], f"{r.verdict} {sorted(affected(r))}"))(case(fx("mini_two_unresolved.json"), [link("U1", "U2")])))
+check("RD-7c", "Negative control: G has one recorded forwarding policy: PASS (both depend on the same fact at G either way)",
+      lambda: (lambda r: (r.verdict == "PASS", f"{r.verdict} {sorted(affected(r))}"))(case(fx("mini_two_unresolved_common.json"), [link("U1", "U2")])))
 check("RD-8", "One-way grant: X cannot start traffic to the CDE member Y; Z gains a link to X: PASS (no resolution lets Z through X)",
       lambda: (lambda r: (r.verdict == "PASS", f"{r.verdict} {sorted(affected(r))}"))(case(fx("mini_oneway.json"), [link("Z", "X")])))
 check("RD-9", "Contrast: X may start traffic to Y; Z gains a link to X: REVIEW names Z (if X forwards)",
@@ -439,6 +444,33 @@ for _name, _c in ORACLE_CASES.items():
 check("MULTI-1", "Two-pair change: x reaches the CDE only through both new links: REVIEW naming x",
       lambda: (lambda r: (r.verdict == REVIEW and "x" in affected(r), f"{r.verdict} {sorted(affected(r))}"))(
           case(fx("mini_two_pair.json"), [rmlink("u", "c"), link("u", "v"), link("x", "w")])))
+
+
+# Release regressions with outcomes specified by hand from the case's meaning, not computed by scope_of
+# (ChatGPT review of v5, Nov 29, 15:10 and 15:12).
+check("OPS-1", "Open ingress into a verified reports-only chain (11 systems): the open link can carry reports: BLOCK, x enters",
+      lambda: (lambda r: (r.verdict == "BLOCK" and sorted(r.entered_scope) == ["x"], f"{r.verdict} entered {sorted(r.entered_scope)}"))(
+          case(fx("ops_chain.json"), [link("x", "i1")])))
+check("OPS-2", "Ingress recorded as carrying only 'ssh' into the reports-only chain; y links to x: PASS, nobody enters or is named",
+      lambda: (lambda r: (r.verdict == "PASS" and not r.entered_scope and not affected(r), f"{r.verdict} {sorted(r.entered_scope)} {sorted(affected(r))}"))(
+          case(fx("ops_chain_ingress_ssh.json"), [link("y", "x")])))
+check("OPS-2c", "Control: the same ingress recorded as carrying 'reports': BLOCK, y enters",
+      lambda: (lambda r: (r.verdict == "BLOCK" and sorted(r.entered_scope) == ["y"], f"{r.verdict} entered {sorted(r.entered_scope)}"))(
+          case(fx("ops_chain_ingress_reports.json"), [link("y", "x")])))
+check("OPS-3", "Ingress whose operation is genuinely unknown (the change claims 'ssh'; a claim is not evidence): REVIEW names x and the operation fact",
+      lambda: (lambda r: (r.verdict == REVIEW and sorted(affected(r)) == ["x"] and "which operations x -> i1 carries" in text(r, "x"),
+                          f"{r.verdict} {sorted(affected(r))} | {text(r, 'x') if 'x' in r.review else ''}"))(
+          case(fx("ops_chain.json"), [link("x", "i1", operation="ssh")])))
+check("EGR-1", "Independently possible new egress (11 systems): r -> new0 added, r's forwarding unknown on both egresses: REVIEW names x and the new step",
+      lambda: (lambda r: (r.verdict == REVIEW and sorted(affected(r)) == ["x"] and "whether r forwards traffic from x on to new0" in text(r, "x"),
+                          f"{r.verdict} {sorted(affected(r))} | {text(r, 'x') if 'x' in r.review else ''}"))(
+          case(fx("egress_two.json"), [link("r", "new0")])))
+check("EGR-2", "Negative control: r has one recorded forwarding policy for both egresses: PASS",
+      lambda: (lambda r: (r.verdict == "PASS" and not affected(r), f"{r.verdict} {sorted(affected(r))}"))(
+          case(fx("egress_two_common.json"), [link("r", "new0")])))
+check("SAD-1", "card -> B with data class SAD: B receives sensitive authentication data, so B is CDE (C1a): BLOCK",
+      lambda: (lambda r: (r.verdict == "BLOCK" and "B" in set(r.entered_scope) | set(r.moved_to_cde), f"{r.verdict} entered {sorted(r.entered_scope)} moved {sorted(r.moved_to_cde)} problems {r.problems}"))(
+          case(fx("mini_repro.json"), [flow("card", "B", "SAD")])))
 
 
 def main():

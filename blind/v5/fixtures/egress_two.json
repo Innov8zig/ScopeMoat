@@ -1,0 +1,127 @@
+{
+  "description": "x reaches relay r; r -> old0 leads by verified relays to card; a second verified chain starts at new0. No evidence that r forwards x's traffic over either egress.",
+  "graph": {
+    "systems": [
+      {
+        "name": "x",
+        "zone": "z-x",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "r",
+        "zone": "z-r",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "old0",
+        "zone": "z-old0",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "old1",
+        "zone": "z-old1",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "old2",
+        "zone": "z-old2",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "new0",
+        "zone": "z-new0",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "new1",
+        "zone": "z-new1",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "new2",
+        "zone": "z-new2",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "card",
+        "zone": "z-card",
+        "stores_pan": true,
+        "processes_pan": true
+      },
+      {
+        "name": "pad1",
+        "zone": "z-pad1",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "pad2",
+        "zone": "z-pad2",
+        "stores_pan": false,
+        "processes_pan": false
+      }
+    ],
+    "links": [
+      {
+        "a": "x",
+        "b": "r",
+        "segmentation": "none"
+      },
+      {
+        "a": "r",
+        "b": "old0",
+        "segmentation": "none"
+      },
+      {
+        "a": "old0",
+        "b": "old1",
+        "segmentation": "none",
+        "relay": {
+          "old0": {
+            "status": "usable"
+          }
+        }
+      },
+      {
+        "a": "old1",
+        "b": "card",
+        "segmentation": "none",
+        "relay": {
+          "old1": {
+            "status": "usable"
+          }
+        }
+      },
+      {
+        "a": "new0",
+        "b": "new1",
+        "segmentation": "none",
+        "relay": {
+          "new0": {
+            "status": "usable"
+          }
+        }
+      },
+      {
+        "a": "new1",
+        "b": "card",
+        "segmentation": "none",
+        "relay": {
+          "new1": {
+            "status": "usable"
+          }
+        }
+      }
+    ],
+    "flows": [],
+    "secures": []
+  }
+}

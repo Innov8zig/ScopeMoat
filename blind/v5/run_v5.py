@@ -50,6 +50,31 @@ for p in sorted(glob.glob(os.path.join(ROOT, "blind", "cases", "C*.json"))):
     fc = sum("fail-closed" in f.reason() for f in r.review.values())
     print(f"  {os.path.basename(p)[:3]} {r.verdict:<15} {len(r.review)} / {covered} / {fc}  {sorted(r.review)}")
 print()
+# Membership: every system the report names (heads plus grouped members) against the frozen review lists.
+# The heads-only match above can hide missing or extra members; this comparison does not.
+import csv  # noqa: E402
+exp = {r["case"]: r for r in csv.DictReader(open(os.path.join(ROOT, "blind", "expected_changes.csv"), newline=""))}
+tot_exp = tot_hit = tot_extra = exact = 0
+print("Membership (REVIEW cases; expected review list vs every system named):")
+for p in sorted(glob.glob(os.path.join(ROOT, "blind", "cases", "C*.json"))):
+    c = json.load(open(p))
+    cid = os.path.basename(p)[:3]
+    want = {n.strip() for n in exp[cid]["review"].replace(";", ",").split(",") if n.strip()}
+    if exp[cid]["verdict"] != "REVIEW" and not want:
+        continue
+    conn, _ = cli.load_baseline(os.path.join(FX4, c["baseline"] + ".json"))
+    try:
+        r = E.evaluate(conn, c["ops"])
+    finally:
+        conn.close()
+    named = set(r.review) | {m for v in (getattr(r, "review_groups", {}) or {}).values() for m in v}
+    tot_exp += len(want)
+    tot_hit += len(want & named)
+    tot_extra += len(named - want)
+    exact += named == want
+    print(f"  {cid} expected {sorted(want)}; named {len(named)}; missing {sorted(want - named)}; extra {len(named - want)}")
+print(f"Membership: {exact} cases exact; {tot_hit}/{tot_exp} expected systems named; {tot_extra} systems named beyond the lists")
+print()
 chk = subprocess.run([sys.executable, os.path.join(HERE, "checks_v5.py"), "--patch", os.path.join(HERE, "proto_v5.py")],
                      capture_output=True, text=True)
 print(chk.stdout.strip().splitlines()[-1])

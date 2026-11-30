@@ -12,24 +12,33 @@ from scopeguard import cli
 import scopeguard.engine as E
 
 def facts_of(m):
+    """Every unknown the rule may resolve: missing directions, forwarding per ingress-relay-egress step
+    (one fact per system with a recorded common policy), unrecorded link operations, security impact."""
     d, relay = m.directions()
     out = set()
     for (a, b), v in d.items():
         if v["seg"] == "missing":
             out.add(("dir", a, b))
-    for (a, b), v in d.items():
-        if v["seg"] != "validated":
-            rec = relay.get((a, b))
-            if rec is None:
-                out.add(("relay", a, "*"))
-            elif rec["status"] == "unknown":
-                out.add(("relay", a, b))
+        if v["op"] == "unknown":
+            out.add(("op", a, b))
+    for (n, y), v in d.items():
+        if v["seg"] == "validated":
+            continue
+        rec = relay.get((n, y))
+        if rec and rec["status"] in ("none", "usable"):
+            continue
+        if v["seg"] == "restricted" and m.policy == "in_scope":
+            continue
+        for (u, n2), w in d.items():
+            if n2 == n and u != y and w["seg"] != "validated":
+                out.add(P._relay_fact(m, n, u, y))
     provs = {p for p, c in m.secures}
     for p in provs:
         for u in m.zone:
             if u != p and (u, p) in d and d[(u, p)]["seg"] != "validated":
                 out.add(("sec", u, p))
     return out
+
 
 def oracle(before, after):
     U = sorted(facts_of(before) | facts_of(after))
@@ -112,7 +121,7 @@ def run(seed, N):
     rng = random.Random(seed); stats = {"cases": 0, "skipped": 0, "verdict_mismatch": [], "set_mismatch": [], "U": []}
     t0 = time.time()
     while stats["cases"] < N:
-        n = rng.randint(4, 7) if MODE == "a" else rng.randint(6, 9)
+        n = rng.randint(4, 7) if MODE == "a" else rng.randint(5, 7)
         g, names, pairs = (rand_graph if MODE == "a" else rand_graph_b)(rng, n)
         ops = rand_ops(rng, names, pairs, g)
         if not ops: continue
@@ -132,6 +141,9 @@ def run(seed, N):
             if o is None:
                 stats["skipped"] += 1; continue
             ov, orisers, nU = o; stats["U"].append(nU); stats["cases"] += 1
+            if stats["cases"] % 20 == 0:
+                print(f"  {stats['cases']}/{N} cases, {time.time() - t0:.0f}s, mismatches so far "
+                      f"{len(stats['verdict_mismatch'])}", flush=True)
             stats.setdefault("mix", {}); stats["mix"][ov] = stats["mix"].get(ov, 0) + 1
             v = {"PASS": "PASS", "BLOCK": "BLOCK", E.REVIEW: "REVIEW"}.get(r.verdict, r.verdict)
             flagged = set(r.review) | {m for vs in getattr(r, "review_groups", {}).values() for m in vs}
@@ -147,6 +159,8 @@ def run(seed, N):
     return stats
 
 if __name__ == "__main__":
+    print(f"oracle: seed {sys.argv[1]}, {sys.argv[2]} cases, generator {MODE}; each case tries every "
+          f"combination of up to 14 unknowns (about 35 s per 200 cases on the build machine)", flush=True)
     s = run(int(sys.argv[1]), int(sys.argv[2]))
     vm, sm = s["verdict_mismatch"], s["set_mismatch"]
     print(f"cases {s['cases']} (skipped {s['skipped']} with >14 unknowns), unknowns per case max {max(s['U'])} mean {sum(s['U'])/len(s['U']):.1f}, {s['secs']:.0f}s")

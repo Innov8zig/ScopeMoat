@@ -24,12 +24,16 @@ class Model:
         self.zone, self.pan, self.links, self.flows, self.secures = {}, set(), [], [], []
         self.policy = E.DEFAULT_HOP_POLICY
         self.conflicts = []
+        self.common = set()  # systems with one recorded forwarding policy for every ingress and egress
 
     @classmethod
     def from_conn(cls, conn):
         m = cls()
-        for r in conn.execute("MATCH (s:System) RETURN s.name AS n, s.zone AS z, s.stores_pan AS s, s.processes_pan AS p"):
+        for r in conn.execute("MATCH (s:System) RETURN s.name AS n, s.zone AS z, s.stores_pan AS s, s.processes_pan AS p, "
+                              "s.forwarding AS fw"):
             m.zone[r["n"]] = r["z"]
+            if r["fw"] == "common":
+                m.common.add(r["n"])
             if r["s"] or r["p"]:
                 m.pan.add(r["n"])
         for r in conn.execute("MATCH (a:System)-[r:CONNECTS_TO]->(b:System) RETURN a.name AS a, b.name AS b, "
@@ -50,7 +54,7 @@ class Model:
 
     def copy(self):
         c = Model()
-        c.zone, c.pan, c.policy = dict(self.zone), set(self.pan), self.policy
+        c.zone, c.pan, c.policy, c.common = dict(self.zone), set(self.pan), self.policy, set(self.common)
         c.links = [json.loads(json.dumps(l)) for l in self.links]
         c.flows = [dict(f) for f in self.flows]
         c.secures = list(self.secures)
@@ -105,30 +109,54 @@ class Model:
 
 
 # ---------------------------------------------------------------- scope -----------------------------
+def _meet(t, e):
+    """Traffic labelled t crossing a link that carries e. 'any' carries every operation."""
+    if e == "any":
+        return t
+    if t == "any" or t == e:
+        return e
+    return None
+
+
+def _passes(ops, t):
+    """Labels that leave a relay forwarding `ops` when traffic labelled t arrives. Open traffic ('any') can
+    be any operation, so a relay that forwards only some operations narrows it to those."""
+    if "any" in ops or t in ops:
+        return {t}
+    if t == "any":
+        return set(ops)
+    return set()
+
+
+def _relay_fact(m, n, u, y):
+    """The unknown that decides whether n forwards traffic arriving from u onward to y. One fact per
+    ingress-relay-egress step, unless the fixture records one forwarding policy for n."""
+    return ("relay", n, "*", "*") if n in m.common else ("relay", n, u, y)
+
+
 class _Scope(dict):
-    """{system: Finding}, plus the transit table: nxt[(n, op_in)] set means n forwards op_in traffic to the CDE."""
+    """{system: Finding}, plus the transit table: nxt[(n, u, t)] set means n forwards traffic that entered
+    from u labelled t onward to the CDE."""
     nxt, cde = None, None
 
 
 def scope_of(m, worst, extra=None):
     """Best (worst=False) or worst (worst=True) case scope as {system: Finding}.
-    extra: one resolved fact {"kind": "dir", "x", "y"} | {"kind": "relay", "n", "y"} | {"kind": "sec", "x", "p"}."""
+    extra: resolved facts, each ("dir", x, y) | ("relay", n, u, y) or ("relay", n, "*", "*") | ("op", x, y) |
+    ("sec", x, p)."""
     d, relay = m.directions()
     facts = extra if isinstance(extra, (list, tuple, set, frozenset)) else ([extra] if extra else [])
-    sec_facts, node_relay = set(), set()
+    sec_facts, relay_facts, op_facts = set(), set(), set()
     for fct in facts:
         k = fct[0]
         if k == "dir" and (fct[1], fct[2]) in d and d[(fct[1], fct[2])]["seg"] == "missing":  # only evidence present here
             d[(fct[1], fct[2])] = dict(d[(fct[1], fct[2])], seg="none")
-        elif k == "relay" and fct[2] == "*":
-            node_relay.add(fct[1])  # n forwards onward wherever no relay record says otherwise
         elif k == "relay":
-            rec = relay.get((fct[1], fct[2]))
-            if not rec or rec["status"] == "unknown":
-                relay[(fct[1], fct[2])] = {"status": "usable", "ops": (rec or {}).get("ops", ["any"])}
+            relay_facts.add(tuple(fct))
+        elif k == "op":
+            op_facts.add((fct[1], fct[2]))
         elif k == "sec":
             sec_facts.add((fct[1], fct[2]))
-    extra = {}
 
     def possible(x, y):
         s = d.get((x, y))
@@ -138,16 +166,31 @@ def scope_of(m, worst, extra=None):
         s = d.get((x, y))
         return bool(s) and (s["seg"] == "none" or (worst and s["seg"] == "missing"))
 
-    def relay_ok(n, y, op_in):
+    def label(x, y):
+        e = d[(x, y)]["op"]
+        if e == "unknown" and (worst or (x, y) in op_facts):
+            return "any"  # resolved: the link can carry whatever the next relay forwards
+        return e
+
+    def forwards(n, u, y):
         rec = relay.get((n, y))
         if rec and rec["status"] in ("none", "usable"):
-            ok = rec["status"] == "usable"
-        elif d.get((n, y), {}).get("seg") == "restricted" and m.policy == "in_scope":
-            ok = True  # C6b default for restricted links
-        else:
-            ok = worst or (rec is None and n in node_relay)
-        ops = rec["ops"] if rec else ["any"]
-        return ok and ("any" in ops or op_in in ops)
+            return rec["status"] == "usable"
+        if d.get((n, y), {}).get("seg") == "restricted" and m.policy == "in_scope":
+            return True  # C6b default for restricted links
+        return worst or _relay_fact(m, n, u, y) in relay_facts
+
+    def leaving(n, u, y, t):
+        """Labels on n -> y for traffic that entered n from u labelled t."""
+        if not possible(n, y) or not forwards(n, u, y):
+            return set()
+        rec = relay.get((n, y))
+        out = set()
+        for t2 in _passes(rec["ops"] if rec else ["any"], t):
+            t3 = _meet(t2, label(n, y))
+            if t3 is not None:
+                out.add(t3)
+        return out
 
     nbrs = {}
     for (x, y) in d:
@@ -157,7 +200,7 @@ def scope_of(m, worst, extra=None):
     scope = {}
     chd = set(m.pan)
     for f in m.flows:
-        if f["data"] == "PAN":
+        if f["data"] in ("PAN", "SAD"):
             chd.update((f["source"], f["target"]))
     for n in sorted(chd):
         scope[n] = Finding(n, "R1")
@@ -177,41 +220,52 @@ def scope_of(m, worst, extra=None):
     for p, c in sorted(m.secures):
         if c in cde and p not in scope:
             scope[p] = Finding(p, "R3", [p, c])
-    # C2b: (n, op_in) routable if n can forward op_in traffic onward to the CDE; fixed point
-    ops = {"any"} | {v["op"] for v in d.values()}
+    # C2b: nxt[(n, u, t)] set if n forwards traffic that entered from u labelled t onward to the CDE; fixed point
+    labels = {"any", "unknown"} | {v["op"] for v in d.values()} | {o for r in relay.values() for o in r["ops"]}
     nxt = {}
-    changed = True
-    while changed:
-        changed = False
-        for n in sorted(nbrs):
-            if n in cde:
-                continue
-            for op_in in sorted(ops):
-                if (n, op_in) in nxt:
-                    continue
-                for y in sorted(nbrs[n]):
-                    if not possible(n, y) or not relay_ok(n, y, op_in):
-                        continue
-                    if y in cde or (y, d[(n, y)]["op"]) in nxt:
-                        nxt[(n, op_in)] = y
-                        changed = True
-                        break
+    # worklist: (n, u, t) becomes routable when some step n -> y leaves with t3 and y is CDE or (y, n, t3) is
+    succ = {}
+    for (u, n) in d:
+        succ.setdefault(n, set()).add(u)
+    todo = []
 
-    def route(n, op_in):
-        path, seen = [n], set()
-        while n not in cde and (n, op_in) not in seen:
-            seen.add((n, op_in))
-            y = nxt[(n, op_in)]
-            op_in = d[(n, y)]["op"]
-            n = y
+    def try_state(n, u, t):
+        if (n, u, t) in nxt or n in cde:
+            return
+        for y in sorted(nbrs[n]):
+            if y == u:
+                continue
+            for t3 in sorted(leaving(n, u, y, t)):
+                if y in cde or (y, n, t3) in nxt:
+                    nxt[(n, u, t)] = (y, t3)
+                    todo.append((n, u))
+                    return
+    for (u, n) in sorted(d):
+        for t in sorted(labels):
+            try_state(n, u, t)
+    while todo:
+        y, n = todo.pop()  # (y, n, *) gained a label: states (n, u, t) whose step n -> y may now work
+        if (n, y) not in d:
+            continue
+        for u in sorted(succ.get(n, ())):
+            if u != y:
+                for t in sorted(labels):
+                    try_state(n, u, t)
+
+    def route(u, n, t):
+        path, seen = [u, n], set()
+        while n not in cde and (n, u, t) not in seen:
+            seen.add((n, u, t))
+            y, t = nxt[(n, u, t)]
+            u, n = n, y
             path.append(n)
         return path
     for u in sorted(nbrs):
         if u in scope:
             continue
         for n in sorted(nbrs[u]):
-            if n not in cde and possible(u, n) and (n, d[(u, n)]["op"]) in nxt:
-                p = [u] + route(n, d[(u, n)]["op"])
+            if n not in cde and possible(u, n) and (n, u, label(u, n)) in nxt:
+                p = route(u, n, label(u, n))
                 rel = any(d.get((a, b), {}).get("seg") == "restricted" for a, b in zip(p, p[1:]))
                 scope[u] = Finding(u, "R4R" if rel else "R4", p)
                 break
@@ -265,15 +319,24 @@ def _apply_model(m, op):
 
 def _normalize(ops):
     out, problems, notes = [], [], []
-    base, p0, n0 = E._normalize([{k: v for k, v in o.items() if k not in ("from", "relay", "mechanism", "operation")} for o in ops])
+    # SAD is account data (C1a): validated like PAN by the engine's normalizer, then restored
+    strip = [{k: (("PAN" if v == "SAD" else v) if k == "data" else v) for k, v in o.items()
+              if k not in ("from", "relay", "mechanism", "operation")} for o in ops]
+    base, p0, n0 = E._normalize(strip)
     problems += p0
     notes += n0
     for orig, o in zip([o for o in ops], base):
         o = dict(o)
+        if orig.get("data") == "SAD":
+            o["data"] = "SAD"
         for claim in ("from", "relay"):
             if orig.get(claim):
                 notes.append(f"the change claims {claim} evidence on {orig['source']} -- {orig['target']}; "
                              "a claim is not evidence, so it is treated as missing")
+        if orig.get("operation") not in (None, "any") and orig.get("rel") == "CONNECTS_TO":
+            notes.append(f"the change claims {orig['source']} -- {orig['target']} carries only "
+                         f"{orig['operation']!r}; a claim is not evidence, so the operation is treated as unknown")
+            o["operation"] = "unknown"
         if orig.get("mechanism"):
             if orig["mechanism"] not in ("direct", "mediated", "offline", "unknown"):
                 problems.append(f"unknown flow mechanism {orig['mechanism']!r}")
@@ -293,18 +356,19 @@ def _fact_text(f):
     if f[0] == "dir":
         return f"segmentation evidence on {f[1]} -> {f[2]} (none recorded)"
     if f[0] == "relay" and f[2] == "*":
-        return f"whether {f[1]} forwards traffic onward (no relay evidence recorded)"
+        return f"whether {f[1]} forwards traffic onward (one recorded forwarding policy; not known)"
     if f[0] == "relay":
-        return f"whether {f[1]} forwards traffic onward to {f[2]} (recorded as unknown)"
+        return f"whether {f[1]} forwards traffic from {f[2]} on to {f[3]} (not known)"
+    if f[0] == "op":
+        return f"which operations {f[1]} -> {f[2]} carries (not recorded)"
     served = ", ".join(_SECURES.get(f[2], [])) or "the CDE"
     return (f"whether {f[1]} can affect identities, access or the other security services {f[2]} provides "
             f"to {served} (C2c, C2d)")
 
-
 DEPTH_CAP = 40
 
 
-FACT_BUDGETS = (0, 1, 2, 3, 4, 6, 8, 12)  # routes are tried with the fewest unresolved facts first
+FACT_BUDGETS = (0, 2, 4, 12)  # routes are tried with the fewest unresolved facts first
 
 
 def _witness_routes(m, x, dc, rc, floor, accept=None, before_has=None):
@@ -320,28 +384,13 @@ def _witness_routes(m, x, dc, rc, floor, accept=None, before_has=None):
             return None
         return [("dir", u, v)] if s["seg"] == "missing" else []
 
-    def relay_need(n, y, op_in):
-        rec = relay.get((n, y))
-        ops = rec["ops"] if rec else ["any"]
-        if not ("any" in ops or op_in in ops):
-            return None
-        if rec and rec["status"] == "none":
-            return None
-        if rec and rec["status"] == "usable":
-            return []
-        if d.get((n, y), {}).get("seg") == "restricted" and m.policy == "in_scope":
-            return []
-        # No record: the unknown is whether n forwards onward at all (one fact per system).
-        # A record with status unknown is evidence about this pair only.
-        return [("relay", n, y)] if rec else [("relay", n, "*")]
-
     nbrs = {}
     for (a, b) in d:
         nbrs.setdefault(a, set()).add(b)
         nbrs.setdefault(b, set()).add(a)
     chd = set(m.pan)
     for f in m.flows:
-        if f["data"] == "PAN":
+        if f["data"] in ("PAN", "SAD"):
             chd.update((f["source"], f["target"]))
 
     def cde_opts(c):
@@ -394,13 +443,434 @@ def _witness_routes(m, x, dc, rc, floor, accept=None, before_has=None):
     return found, False  # routes through other systems are searched once for everyone in _transit
 
 
+def _forward_best(m, x, dc, rc):
+    """Cheapest change-using route from x into the CDE, counting unknown facts as cost. States are
+    (system, ingress, operation label, used-the-change), so the search is polynomial and exhaustive:
+    None means x has no change-using route under any resolution. Returns (path, facts) or None."""
+    import heapq
+    d, relay = m.directions()
+    nbrs = {}
+    for (a, b) in d:
+        nbrs.setdefault(a, set()).add(b)
+    chd = set(m.pan)
+    for f in m.flows:
+        if f["data"] in ("PAN", "SAD"):
+            chd.update((f["source"], f["target"]))
+    allnb = {}
+    for (a, b) in d:
+        allnb.setdefault(a, set()).add(b)
+        allnb.setdefault(b, set()).add(a)
+
+    def end_opts(y):
+        if y in chd:
+            return [((), False)]
+        out = []
+        for h in sorted(allnb.get(y, set()) & chd):
+            for a, b in ((y, h), (h, y)):
+                s = d.get((a, b))
+                if s and s["seg"] in ("none", "missing"):
+                    out.append(((("dir", a, b),) if s["seg"] == "missing" else (), (a, b) in dc))
+        return out
+
+    def step(u, v):
+        s = d.get((u, v))
+        if not s or s["seg"] == "validated":
+            return None
+        return (("dir", u, v),) if s["seg"] == "missing" else ()
+
+    def relay_need(n, u, y):
+        rec = relay.get((n, y))
+        if rec and rec["status"] == "none":
+            return None
+        if rec and rec["status"] == "usable":
+            return ()
+        if d.get((n, y), {}).get("seg") == "restricted" and m.policy == "in_scope":
+            return ()
+        return (_relay_fact(m, n, u, y),)
+
+    def labels_of(u, v):
+        e = d[(u, v)]["op"]
+        return [("unknown", ()), ("any", (("op", u, v),))] if e == "unknown" else [(e, ())]
+
+    start = (x, None, "any", False)
+    best = {start: 0}
+    parent = {start: (None, ())}
+    heap = [(0, 0, start)]
+    tick = 0
+    while heap:
+        cost, _, st = heapq.heappop(heap)
+        if best.get(st, 1e9) < cost:
+            continue
+        v, u, t, used = st
+        if v != x:
+            for ef, eu in end_opts(v):
+                if used or eu:
+                    path, facts, cur = [], [], st
+                    while cur is not None:
+                        path.append(cur[0])
+                        prev, fs = parent[cur]
+                        facts.extend(fs)
+                        cur = prev
+                    return list(reversed(path)), list(dict.fromkeys(list(facts) + list(ef)))
+            if v in chd:
+                continue  # entering a CHD system ends the route
+        for y in sorted(nbrs.get(v, ())):
+            if y == u or y == x:
+                continue
+            need = step(v, y)
+            if need is None:
+                continue
+            if u is not None:
+                r = relay_need(v, u, y)
+                if r is None:
+                    continue
+                need = need + r
+                rec = relay.get((v, y))
+                outs = _passes(rec["ops"] if rec else ["any"], t)
+            else:
+                outs = {"any"}
+            u2 = used or (v, y) in dc or (v, y) in rc
+            for e, efacts in labels_of(v, y):
+                for t2 in outs:
+                    t3 = _meet(t2, e)
+                    if t3 is None:
+                        continue
+                    ns = (y, v, t3, u2)
+                    c2 = cost + len(need) + len(efacts)
+                    if c2 < best.get(ns, 1e9):
+                        best[ns] = c2
+                        parent[ns] = (st, need + efacts)
+                        tick += 1
+                        heapq.heappush(heap, (c2, tick, ns))
+    return None
+
+
+def _disjoint_possible(nbrs, x, a, b, ends):
+    """Necessary condition for a loop-free route x ~> a -> b ~> CDE: two system-disjoint paths from {x, b}
+    to {a, CDE end}. Max flow with unit system capacities. False proves no such route exists; otherwise
+    returns the two paths (from x, from b), which give a candidate route when they end at a and at the CDE."""
+    if x == a:
+        seen_r, todo_r, par = {b}, [b], {b: None}
+        while todo_r:
+            v = todo_r.pop(0)
+            if v in ends:
+                p = [v]
+                while par[p[-1]] is not None:
+                    p.append(par[p[-1]])
+                return [x], list(reversed(p))
+            for w in nbrs.get(v, ()):
+                if w not in seen_r and w != x:
+                    seen_r.add(w)
+                    par[w] = v
+                    todo_r.append(w)
+        return False
+    if x == b or b == a:
+        return False
+    cap = {}
+
+    def arc(u, v, c=1):
+        cap[(u, v)] = cap.get((u, v), 0) + c
+        cap.setdefault((v, u), 0)
+    nodes = set(nbrs) | {w for vs in nbrs.values() for w in vs} | {x, a, b}
+    for v in nodes:
+        arc(("in", v), ("out", v))
+    for u, vs in nbrs.items():
+        for v in vs:
+            arc(("out", u), ("in", v))
+    arc("S", ("in", x))
+    arc("S", ("in", b))
+    arc(("out", a), "T")
+    for e in ends:
+        if e not in (x, a):
+            arc(("out", e), "T")
+    adj = {}
+    for (u, v) in cap:
+        adj.setdefault(u, []).append(v)
+    flow = 0
+    for _ in range(2):
+        prev, todo_r = {"S": None}, ["S"]
+        while todo_r and "T" not in prev:
+            u = todo_r.pop(0)
+            for v in adj.get(u, ()):
+                if v not in prev and cap[(u, v)] > 0:
+                    prev[v] = u
+                    todo_r.append(v)
+        if "T" not in prev:
+            break
+        v = "T"
+        while prev[v] is not None:
+            u = prev[v]
+            cap[(u, v)] -= 1
+            cap[(v, u)] += 1
+            v = u
+        flow += 1
+    if flow < 2:
+        return False
+    # decompose: follow saturated arcs from x and from b
+    def follow(start):
+        path, v, seen_v = [start], ("out", start), {start}
+        while True:
+            nxt_v = None
+            for w in adj.get(v, ()):
+                if w == "T":
+                    if cap[("T", v)] > 0:
+                        return path
+                    continue
+                if w != "S" and w[0] == "in" and cap[(w, v)] > 0 and w[1] not in seen_v:
+                    nxt_v = w
+                    break
+            if nxt_v is None:
+                return path
+            seen_v.add(nxt_v[1])
+            path.append(nxt_v[1])
+            v = ("out", nxt_v[1])
+    return follow(x), follow(b)
+
+
+def _reach_fast(m, x, facts, cde0):
+    """True only if x provably reaches the CDE in model m with these facts resolved: a direct possible link
+    to a CDE member, or a transit route over possible steps whose relays forward the traffic (recorded,
+    restricted default, or a resolved fact) with compatible operations. cde0 must be a subset of the CDE
+    under these facts (the best case without facts is). Used only to prune, so missing a route is safe."""
+    d, relay = m.directions()
+    fs = set(facts)
+    dirs = {(f[1], f[2]) for f in fs if f[0] == "dir"}
+    ops_ok = {(f[1], f[2]) for f in fs if f[0] == "op"}
+
+    def possible(a, b):
+        s_ = d.get((a, b))
+        return bool(s_) and (s_["seg"] in ("none", "restricted") or (s_["seg"] == "missing" and (a, b) in dirs))
+
+    def label(a, b):
+        e = d[(a, b)]["op"]
+        return "any" if e == "unknown" and (a, b) in ops_ok else e
+
+    def forwards(n, u, y):
+        rec = relay.get((n, y))
+        if rec and rec["status"] in ("none", "usable"):
+            return rec["status"] == "usable"
+        if d.get((n, y), {}).get("seg") == "restricted" and m.policy == "in_scope":
+            return True
+        return _relay_fact(m, n, u, y) in fs
+    nbrs = {}
+    for (a, b) in d:
+        nbrs.setdefault(a, set()).add(b)
+    for n in nbrs.get(x, ()):
+        if n in cde0 and (possible(x, n) or possible(n, x)):
+            return True
+    start = [(n, x, label(x, n)) for n in sorted(nbrs.get(x, ())) if possible(x, n)]
+    seen_s, todo_s = set(start), list(start)
+    while todo_s:
+        n, u, t = todo_s.pop()
+        if n in cde0:
+            return True
+        for y in nbrs.get(n, ()):
+            if y == u or not possible(n, y) or not forwards(n, u, y):
+                continue
+            rec = relay.get((n, y))
+            for t2 in _passes(rec["ops"] if rec else ["any"], t):
+                t3 = _meet(t2, label(n, y))
+                if t3 is not None and (y, n, t3) not in seen_s:
+                    seen_s.add((y, n, t3))
+                    todo_s.append((y, n, t3))
+    return False
+
+
+FORWARD_CAP = 50000  # search steps per system in the exhaustive fallback; reaching it is reported (fail-closed)
+
+
+def _forward_exhaustive(m, x, dc, rc, test, before_has):
+    """Every loop-free change-using route from x, depth first. Returns "witness", "none" or "cut".
+    Sound prunes: a partial route whose facts already give x class OTHER in the baseline is dropped
+    (more facts only widen the baseline); a partial route that can no longer reach the change, or the CDE
+    after it, without revisiting a system is dropped."""
+    d, relay = m.directions()
+    nbrs = {}
+    for (a, b) in d:
+        if d[(a, b)]["seg"] != "validated":
+            nbrs.setdefault(a, set()).add(b)
+    chd = set(m.pan)
+    for f in m.flows:
+        if f["data"] in ("PAN", "SAD"):
+            chd.update((f["source"], f["target"]))
+    allnb = {}
+    for (a, b) in d:
+        allnb.setdefault(a, set()).add(b)
+        allnb.setdefault(b, set()).add(a)
+    ends = set(chd)
+    for y in allnb:
+        for h in allnb.get(y, set()) & chd:
+            for a, b in ((y, h), (h, y)):
+                if d.get((a, b), {}).get("seg") in ("none", "missing"):
+                    ends.add(y)
+    elems = sorted(set(dc) | set(rc))
+
+    def end_opts(y):
+        if y in chd:
+            return [((), False)]
+        out = []
+        for h in sorted(allnb.get(y, set()) & chd):
+            for a, b in ((y, h), (h, y)):
+                s = d.get((a, b))
+                if s and s["seg"] in ("none", "missing"):
+                    out.append(((("dir", a, b),) if s["seg"] == "missing" else (), (a, b) in dc))
+        return out
+
+    def reach(src, avoid):
+        seen_r, todo_r = {src}, [src]
+        while todo_r:
+            a = todo_r.pop()
+            for b in nbrs.get(a, ()):
+                if b not in seen_r and b not in avoid:
+                    seen_r.add(b)
+                    todo_r.append(b)
+        return seen_r
+
+    def still_possible(n, visited, used):
+        r = reach(n, visited - {n})
+        if used:
+            return bool(r & ends)
+        for a, b in elems:
+            if a in r and b not in visited and reach(b, visited | {a}) & ends:
+                return True
+        return bool(r & end_change_nodes)  # the change is the last step into the CDE
+
+    def relay_need(n, u, y):
+        rec = relay.get((n, y))
+        if rec and rec["status"] == "none":
+            return None
+        if rec and rec["status"] == "usable":
+            return ()
+        if d.get((n, y), {}).get("seg") == "restricted" and m.policy == "in_scope":
+            return ()
+        return (_relay_fact(m, n, u, y),)
+
+    end_change = any(eu for e in ends for _, eu in end_opts(e))
+    end_change_nodes = {e for e in ends if any(eu for _, eu in end_opts(e))}
+    pairs = [(ab, _disjoint_possible(nbrs, x, ab[0], ab[1], ends)) for ab in elems]
+    if not end_change and not any(p for _, p in pairs):
+        return "none"  # no loop-free route can use the change
+
+    def route_facts(path):
+        """Facts for one loop-free route with operation labels resolved as permissively as the route allows,
+        or None if a verified denial or an operation limit blocks it."""
+        facts, labels = [], {"any"}
+        for i in range(len(path) - 1):
+            v, y = path[i], path[i + 1]
+            s_ = d.get((v, y))
+            if not s_ or s_["seg"] == "validated":
+                return None
+            if s_["seg"] == "missing":
+                facts.append(("dir", v, y))
+            if i > 0:
+                r = relay_need(v, path[i - 1], y)
+                if r is None:
+                    return None
+                facts.extend(r)
+                rec = relay.get((v, y))
+                labels = set().union(*[_passes(rec["ops"] if rec else ["any"], t) for t in labels]) if labels else set()
+            e = s_["op"]
+            if e == "unknown":
+                facts.append(("op", v, y))
+                e = "any"
+            labels = {t3 for t3 in (_meet(t, e) for t in labels) if t3 is not None}
+            if not labels:
+                return None
+        return facts
+    def bfs_path(src, goals, avoid):
+        par, todo_b = {src: None}, [src]
+        while todo_b:
+            v = todo_b.pop(0)
+            if v in goals:
+                out_p = [v]
+                while par[out_p[-1]] is not None:
+                    out_p.append(par[out_p[-1]])
+                return list(reversed(out_p))
+            for w in sorted(nbrs.get(v, ())):
+                if w not in par and w not in avoid:
+                    par[w] = v
+                    todo_b.append(w)
+        return None
+    cands = []
+    for (a, b), p in pairs:
+        if not p:
+            continue
+        if p[0][-1] == a and p[1][-1] in ends:
+            cands.append(p[0] + p[1])
+        # greedy pairings: one side shortest first, the other avoiding it
+        p1 = bfs_path(x, {a}, {b})
+        if p1:
+            p2 = bfs_path(b, ends, set(p1))
+            if p2:
+                cands.append(p1 + p2)
+        p2 = bfs_path(b, ends - {x}, {a, x})
+        if p2:
+            p1 = bfs_path(x, {a}, set(p2))
+            if p1:
+                cands.append(p1 + p2)
+    for route in cands:
+        if True:
+            fs = route_facts(route)
+            if fs is not None:
+                for ef, eu in end_opts(route[-1]):
+                    if test(x, route, list(dict.fromkeys(fs + list(ef)))):
+                        return "witness"
+    steps = [0]
+
+    def dfs(path, facts, used, t):
+        steps[0] += 1
+        if steps[0] > FORWARD_CAP:
+            return "cut"
+        v = path[-1]
+        u = path[-2] if len(path) > 1 else None
+        if facts and before_has(facts):
+            return "none"
+        if not still_possible(v, set(path), used):
+            return "none"
+        result = "none"
+        for y in sorted(nbrs.get(v, ())):
+            if y in path:
+                continue
+            s = d[(v, y)]
+            need = (("dir", v, y),) if s["seg"] == "missing" else ()
+            if u is not None:
+                r = relay_need(v, u, y)
+                if r is None:
+                    continue
+                need = need + r
+                rec = relay.get((v, y))
+                outs = _passes(rec["ops"] if rec else ["any"], t)
+            else:
+                outs = {"any"}
+            u2 = used or (v, y) in dc or (v, y) in rc
+            e0 = s["op"]
+            for e, efacts in ([("unknown", ()), ("any", (("op", v, y),))] if e0 == "unknown" else [(e0, ())]):
+                for t2 in sorted(outs):
+                    t3 = _meet(t2, e)
+                    if t3 is None:
+                        continue
+                    f2 = facts + need + efacts
+                    for ef, eu in end_opts(y):
+                        if (u2 or eu) and test(x, path + [y], list(dict.fromkeys(f2 + ef))):
+                            return "witness"
+                    if y in chd:
+                        continue
+                    r2 = dfs(path + [y], f2, u2, t3)
+                    if r2 in ("witness", "cut"):
+                        return r2
+        return result
+    return dfs([x], (), False, "any")
+
+
 TRANSIT_CAP = 200000  # backward search steps per evaluation; reaching it is reported (fail-closed)
 
 
 def _transit(m, dc, rc, want, test, covered=None):
-    """One backward search from every possible CDE end over all routes that relay through other systems.
-    want: systems still looking for a witness. test(x, path, facts) -> True accepts a witness for x.
-    Returns (unresolved systems if the step limit was reached, else empty)."""
+    """One backward search from every possible CDE end over routes that relay through other systems.
+    A state is a route suffix starting at v (next hop w) with the facts it needs and A, the operation labels
+    that traffic entering v may carry and still reach the end. want: systems still looking for a witness.
+    test(x, path, facts) -> True accepts a witness for x. Returns the undecided systems that can reach the
+    change if the search was cut off, else []."""
     d, relay = m.directions()
 
     def step(u, v):
@@ -409,25 +879,36 @@ def _transit(m, dc, rc, want, test, covered=None):
             return None
         return [("dir", u, v)] if s["seg"] == "missing" else []
 
-    def relay_need(n, y, op_in):
+    def relay_need(n, u, y):
+        """Facts for n forwarding traffic from u on to y, or None if verified denied."""
         rec = relay.get((n, y))
-        ops = rec["ops"] if rec else ["any"]
-        if not ("any" in ops or op_in in ops):
-            return None
         if rec and rec["status"] == "none":
             return None
         if rec and rec["status"] == "usable":
             return []
         if d.get((n, y), {}).get("seg") == "restricted" and m.policy == "in_scope":
             return []
-        return [("relay", n, y)] if rec else [("relay", n, "*")]
+        return [_relay_fact(m, n, u, y)]
+
+    def labels_of(u, v):
+        """(label, facts) choices for link u -> v."""
+        e = d[(u, v)]["op"]
+        return [("unknown", []), ("any", [("op", u, v)])] if e == "unknown" else [(e, [])]
+
+    L = frozenset({"any", "unknown"} | {v["op"] for v in d.values()} | {o for r in relay.values() for o in r["ops"]})
+
+    def accept_set(n, w, e_nw, A_w):
+        """Labels that may enter n and leave toward w (carrying e_nw) with a label in A_w."""
+        rec = relay.get((n, w))
+        ops = rec["ops"] if rec else ["any"]
+        return frozenset(t for t in L if any(_meet(t2, e_nw) in A_w for t2 in _passes(ops, t)))
 
     preds = {}
     for (a, b) in d:
         preds.setdefault(b, set()).add(a)
     chd = set(m.pan)
     for f in m.flows:
-        if f["data"] == "PAN":
+        if f["data"] in ("PAN", "SAD"):
             chd.update((f["source"], f["target"]))
     nbrs = {}
     for (a, b) in d:
@@ -446,9 +927,6 @@ def _transit(m, dc, rc, want, test, covered=None):
     want = set(want)
     steps = 0
     single = len({frozenset(k) for k in set(dc) | set(rc)}) == 1
-    inbound_ops = {}
-    for (a, b), v in d.items():
-        inbound_ops.setdefault(b, set()).add(v["op"])
     tails = {a for a, _ in dc} | {n for n, _ in rc}
     reaches_change, todo = set(tails), list(tails)
     while todo:
@@ -457,15 +935,32 @@ def _transit(m, dc, rc, want, test, covered=None):
             if u not in reaches_change and step(u, v) is not None:
                 reaches_change.add(u)
                 todo.append(u)
+    # A witness must start at a system that can reach the change. A route suffix that has not used the change
+    # yet must sit downstream of a change head; one that has must sit downstream of some system still wanted.
+    want &= reaches_change
+
+    def forward_from(seeds):
+        seen_f, todo_f = set(seeds), list(seeds)
+        while todo_f:
+            a = todo_f.pop()
+            for b in nbrs.get(a, ()):
+                if b not in seen_f and step(a, b) is not None:
+                    seen_f.add(b)
+                    todo_f.append(b)
+        return seen_f
+    heads = {b for _, b in dc} | {y for _, y in rc} | {n for n, _ in rc}
+    below_change = forward_from(heads)
+    below_want = forward_from(want)
     cut = [False]
     for budget in FACT_BUDGETS:
         if not want:
             break
         seen, cut[0] = {}, False
-        frontier = [((y,), frozenset(f), u) for y, f, u in starts if len(f) <= budget]
+        # state: (path, facts, used, A); path[0] = v, path[1] = w (absent at the end of a route)
+        frontier = [((y,), frozenset(f), u, L) for y, f, u in starts if len(f) <= budget]
         while frontier and want:
             nxt = []
-            for path, facts, used in frontier:
+            for path, facts, used, A in frontier:
                 v = path[0]
                 w = path[1] if len(path) > 1 else None
                 for u in sorted(preds.get(v, ())):
@@ -478,38 +973,39 @@ def _transit(m, dc, rc, want, test, covered=None):
                     if need is None:
                         continue
                     if w is not None:
-                        r = relay_need(v, w, d[(u, v)]["op"])
+                        r = relay_need(v, u, w)
                         if r is None:
                             continue
                         need = need + r
-                    f2 = facts | frozenset(need)
-                    if len(f2) > budget:
-                        cut[0] = True
-                        continue
                     u2 = used or (u, v) in dc or (u, v) in rc or (w is not None and (v, w) in rc)
-                    steps += 1
-                    if steps > TRANSIT_CAP:
-                        return sorted(want & reaches_change)
-                    key = (u, v, u2)
-                    lst = seen.setdefault(key, [])
-                    if any(o <= f2 for o in lst):
-                        continue
-                    lst[:] = [o for o in lst if not f2 <= o] + [f2]
-                    p2 = (u,) + path
-                    if u2 and u in want and test(u, list(p2), sorted(f2)):
-                        want.discard(u)
-                    if u2 and single and covered:
-                        # Sound prune for a change on one pair: if the baseline, under these facts plus the relay
-                        # fact any upstream system would add at u, already forwards u's incoming traffic to the CDE,
-                        # no system upstream of u can be a witness through this route.
-                        rec = relay.get((u, v))
-                        extra = () if rec or (d[(u, v)]["seg"] == "restricted" and m.policy == "in_scope") else (("relay", u, "*"),)
-                        if covered(u, inbound_ops.get(u, ()), f2 | frozenset(extra)):
+                    for e, efacts in labels_of(u, v):
+                        f2 = facts | frozenset(need) | frozenset(efacts)
+                        if len(f2) > budget:
+                            cut[0] = True
                             continue
-                    nxt.append((p2, f2, u2))
+                        steps += 1
+                        if steps > TRANSIT_CAP:
+                            return sorted(want & reaches_change)
+                        cand = e in A  # traffic started by u enters v labelled e
+                        A_u = accept_set(u, v, e, A)
+                        key = (u, v, u2)
+                        lst = seen.setdefault(key, [])
+                        # a state is dominated by one needing a subset of its facts that accepts at least as
+                        # many labels upstream and is at least as good a witness for u itself
+                        if any(of <= f2 and oa >= A_u and (oc or not cand) for of, oa, oc in lst):
+                            continue
+                        lst[:] = [(of, oa, oc) for of, oa, oc in lst
+                                  if not (f2 <= of and A_u >= oa and (cand or not oc))] + [(f2, A_u, cand)]
+                        if (u2 and u not in below_want) or (not u2 and u not in below_change):
+                            continue
+                        p2 = (u,) + path
+                        if u2 and u in want and cand and test(u, list(p2), sorted(f2)):
+                            want.discard(u)
+                        if u2 and single and covered and A_u and covered(u, v, f2, A_u):
+                            continue  # see covered() in _witnesses: no system upstream of u can be a witness here
+                        if A_u:
+                            nxt.append((p2, f2, u2, A_u))
             frontier = nxt
-    # If the largest budget still cut routes off, the search was not exhaustive: undecided systems that
-    # can reach a change element are reported, never passed.
     return sorted(want & reaches_change) if cut[0] and want else []
 
 
@@ -539,16 +1035,33 @@ def _witnesses(before, after, dc, rc, cb_best):
             out[x] = hit["w"]
     want = [x for x in sorted(after.zone) if x not in out and RANK[cb_best.get(x, "OUT")] < RANK["OTHER"]]
 
+    # Cheapest route first for every wanted system; the exhaustive route search handles only the systems
+    # whose cheapest route fails the same-resolution test.
+    fallback = []
+    for x in want:
+        fb = _forward_best(after, x, dc, rc)
+        if fb is None:
+            continue  # no change-using route under any resolution
+        ka, kb = _klass(under(after, "a", fb[1]), x), _klass(under(before, "b", fb[1]), x)
+        if RANK[ka] > RANK[kb]:
+            out[x] = (ka, fb[0], fb[1], kb)
+        else:
+            fallback.append(x)
+    want = fallback
+
     def test(x, path, facts):
         ka, kb = _klass(under(after, "a", facts), x), _klass(under(before, "b", facts), x)
         if RANK[ka] > RANK[kb]:
             out[x] = (ka, path, list(facts), kb)
             return True
         return False
-    def covered(u, ops_in, facts):
-        sc = under(before, "b", facts)
-        return u in sc.cde or all((u, op) in sc.nxt for op in ops_in)
-    capped = _transit(after, dc, rc, want, test, covered)
+    capped = []
+    cde0 = under(before, "b", ()).cde
+    for x in want:
+        def before_has(facts, x=x):
+            return _reach_fast(before, x, facts, cde0)
+        if _forward_exhaustive(after, x, dc, rc, test, before_has) == "cut":
+            capped.append(x)
     return out, capped
 
 
@@ -684,8 +1197,12 @@ def load_baseline(path):
     if "graph" in spec:
         g = spec["graph"]
         for s in g["systems"]:
-            conn.execute("CREATE (:System {name:$n, zone:$z, role:'', stores_pan:$s, processes_pan:$p, is_tokenizer:false})",
-                         {"n": s["name"], "z": s["zone"], "s": bool(s.get("stores_pan")), "p": bool(s.get("processes_pan"))})
+            if s.get("forwarding", "") not in ("", "common"):
+                raise ValueError(f"system {s['name']}: forwarding must be 'common' or absent")
+            conn.execute("CREATE (:System {name:$n, zone:$z, role:'', stores_pan:$s, processes_pan:$p, is_tokenizer:false, "
+                         "forwarding:$fw})",
+                         {"n": s["name"], "z": s["zone"], "s": bool(s.get("stores_pan")), "p": bool(s.get("processes_pan")),
+                          "fw": s.get("forwarding", "")})
         for l in g.get("links", []):
             _create_link(conn, l)
         for f in g.get("flows", []):

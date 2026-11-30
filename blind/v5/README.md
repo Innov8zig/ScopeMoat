@@ -1,5 +1,18 @@
 # Prototype v5: one rule for every system
 
+Status (Nov 29, evening): this branch fixes the two false PASS cases ChatGPT reproduced against 00395bb. Not approved, not merged.
+
+What changed after the review
+- Operations are labels that narrow along a route. An open link carries "any"; a relay that forwards only "reports" narrows it to reports; a link that carries only "tokens" blocks reports. A change that claims an operation for its new link is not evidence, so that link's operation is treated as unknown (REVIEW, with the fact named).
+- The shared relay bit (choice 1 below) is withdrawn. Forwarding is one unknown per ingress-relay-egress step. A fixture can record one forwarding policy for a system (`"forwarding": "common"`); then one fact covers all its steps.
+- SAD is account data (C1a): a SAD flow makes both ends CDE, like PAN.
+- The route search now finds each system's cheapest route first, then runs a loop-free exhaustive search only where that route fails the test, with sound prunes and a step cap that fails closed.
+- Checks: 63 (new: OPS-1, OPS-2, OPS-2c, OPS-3, EGR-1, EGR-2, SAD-1, RD-7c, DIR-7b). Expectations of RA-6, RD-7, REL-3, REL-5 and RD-4 changed with the per-step model; see checks_v5.py. Mutation test: 8 broken copies; 6 fail checks, 2 make the search exceed its limits.
+- Frozen comparison: 60/60, 17/17 verdicts, 15/17 fully (heads), 509/510. Membership (every named system against the frozen review lists): 5/5 expected systems named, 75 more named beyond the lists.
+- Open: at 150 systems one change can take over 10 minutes (per-system step caps add up). A per-change budget is being prototyped.
+
+The text below describes the version at 00395bb.
+
 Prototype only. The engine in scopeguard/ is unchanged. Run:
 
     .\.venv\Scripts\python.exe blind\v5\run_v5.py

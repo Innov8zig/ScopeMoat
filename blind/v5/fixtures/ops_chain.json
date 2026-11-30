@@ -1,0 +1,203 @@
+{
+  "description": "Nine-hop chain i1 .. i9 -> card; every hop is restricted to 'reports' and relays only 'reports' (verified). x has no link.",
+  "graph": {
+    "systems": [
+      {
+        "name": "x",
+        "zone": "z-x",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "i1",
+        "zone": "z-i1",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "i2",
+        "zone": "z-i2",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "i3",
+        "zone": "z-i3",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "i4",
+        "zone": "z-i4",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "i5",
+        "zone": "z-i5",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "i6",
+        "zone": "z-i6",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "i7",
+        "zone": "z-i7",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "i8",
+        "zone": "z-i8",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "i9",
+        "zone": "z-i9",
+        "stores_pan": false,
+        "processes_pan": false
+      },
+      {
+        "name": "card",
+        "zone": "z-card",
+        "stores_pan": true,
+        "processes_pan": true
+      }
+    ],
+    "links": [
+      {
+        "a": "i1",
+        "b": "i2",
+        "segmentation": "restricted",
+        "operation": "reports",
+        "relay": {
+          "i1": {
+            "status": "usable",
+            "ops": [
+              "reports"
+            ]
+          }
+        }
+      },
+      {
+        "a": "i2",
+        "b": "i3",
+        "segmentation": "restricted",
+        "operation": "reports",
+        "relay": {
+          "i2": {
+            "status": "usable",
+            "ops": [
+              "reports"
+            ]
+          }
+        }
+      },
+      {
+        "a": "i3",
+        "b": "i4",
+        "segmentation": "restricted",
+        "operation": "reports",
+        "relay": {
+          "i3": {
+            "status": "usable",
+            "ops": [
+              "reports"
+            ]
+          }
+        }
+      },
+      {
+        "a": "i4",
+        "b": "i5",
+        "segmentation": "restricted",
+        "operation": "reports",
+        "relay": {
+          "i4": {
+            "status": "usable",
+            "ops": [
+              "reports"
+            ]
+          }
+        }
+      },
+      {
+        "a": "i5",
+        "b": "i6",
+        "segmentation": "restricted",
+        "operation": "reports",
+        "relay": {
+          "i5": {
+            "status": "usable",
+            "ops": [
+              "reports"
+            ]
+          }
+        }
+      },
+      {
+        "a": "i6",
+        "b": "i7",
+        "segmentation": "restricted",
+        "operation": "reports",
+        "relay": {
+          "i6": {
+            "status": "usable",
+            "ops": [
+              "reports"
+            ]
+          }
+        }
+      },
+      {
+        "a": "i7",
+        "b": "i8",
+        "segmentation": "restricted",
+        "operation": "reports",
+        "relay": {
+          "i7": {
+            "status": "usable",
+            "ops": [
+              "reports"
+            ]
+          }
+        }
+      },
+      {
+        "a": "i8",
+        "b": "i9",
+        "segmentation": "restricted",
+        "operation": "reports",
+        "relay": {
+          "i8": {
+            "status": "usable",
+            "ops": [
+              "reports"
+            ]
+          }
+        }
+      },
+      {
+        "a": "i9",
+        "b": "card",
+        "segmentation": "restricted",
+        "operation": "reports",
+        "relay": {
+          "i9": {
+            "status": "usable",
+            "ops": [
+              "reports"
+            ]
+          }
+        }
+      }
+    ],
+    "flows": [],
+    "secures": []
+  }
+}

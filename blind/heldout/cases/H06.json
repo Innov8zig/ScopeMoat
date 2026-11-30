@@ -1,5 +1,5 @@
 {
-  "description": "ML notebooks get an open link to the order database for feature extraction.",
+  "description": "ML notebooks get an open link to the order database. The proposal says the link is for feature extraction; that is a stated purpose, not operation evidence, so the link records its operation as unknown. The existing orders-db -> orders-api relay records no operations either.",
   "baseline": "BV",
   "ops": [
     {
@@ -7,7 +7,8 @@
       "rel": "CONNECTS_TO",
       "source": "ml-notebooks",
       "target": "orders-db",
-      "segmentation": "none"
+      "segmentation": "none",
+      "operation": "unknown"
     }
   ]
 }

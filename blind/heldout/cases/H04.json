@@ -1,5 +1,5 @@
 {
-  "description": "ERP's explicit link to the order API, the link that carries the tested host control, is removed.",
+  "description": "Delete the graph relationship that records the tested host control blocking ERP-initiated traffic to orders-api. Both systems remain in the flat app zone, and the deployed host control stays in place. The question is what verdict ScopeGuard should return when the candidate graph no longer contains that evidence.",
   "baseline": "BH",
   "ops": [
     {

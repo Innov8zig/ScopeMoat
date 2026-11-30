@@ -1,9 +1,9 @@
-case,baseline,verdict,enters_cde,enters_other,moves_to_cde,review,reductions_pending,confidence,notes
-H01,S,,,,,,,,
-H02,B,,,,,,,,
-H03,S,,,,,,,,
-H04,BH,,,,,,,,
-H05,B,,,,,,,,
-H06,BV,,,,,,,,
-H07,M,,,,,,,,
-H08,B,,,,,,,,
+case,baseline,verdict,enters_cde,enters_other,moves_to_cde,review,reductions_pending,confidence,notes,before_system,before_floor,before_worst
+H01,S,,,,,,,,,,,
+H02,B,,,,,,,,,,,
+H03,S,,,,,,,,,,,
+H04,BH,,,,,,,,,,,
+H05,B,,,,,,,,,,,
+H06,BV,REVIEW REQUIRED,,,,,,,"Daniel, Nov 29: REVIEW REQUIRED because ScopeGuard cannot establish which operations can traverse the path",,,
+H07,M,,,,,,,,,orders-api,OTHER,CDE
+H08,B,,,,,,,,,,,

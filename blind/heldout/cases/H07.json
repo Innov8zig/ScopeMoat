@@ -1,5 +1,5 @@
 {
-  "description": "The payment API to order API link and its documented token push are decommissioned, and in the same change fraud scoring gets an open link to the token vault.",
+  "description": "The payment API to order API link and its documented token push are decommissioned, and in the same change the ad attribution service (marketing zone) gets an open link to the token vault.",
   "baseline": "M",
   "ops": [
     {
@@ -18,7 +18,7 @@
     {
       "op": "add",
       "rel": "CONNECTS_TO",
-      "source": "fraud-scoring",
+      "source": "ad-pixel-service",
       "target": "token-vault",
       "segmentation": "none"
     }

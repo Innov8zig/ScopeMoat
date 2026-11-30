@@ -1,9 +1,9 @@
 case,baseline,verdict,enters_cde,enters_other,moves_to_cde,review,reductions_pending,confidence,notes,before_system,before_floor,before_worst
-H01,S,,,,,,,,,,,
-H02,B,,,,,,,,,,,
-H03,S,,,,,,,,,,,
-H04,BH,,,,,,,,,,,
-H05,B,,,,,,,,,,,
-H06,BV,REVIEW REQUIRED,,,,,,,"Daniel, Nov 29: REVIEW REQUIRED because ScopeGuard cannot establish which operations can traverse the path",,,
-H07,M,,,,,,,,,orders-api,OTHER,CDE
-H08,B,,,,,,,,,,,
+H01,S,BLOCK,crm,customer-db;erp;fraud-scoring;fulfillment;orders-db;refund-service,,,,high,"CRM gains unrestricted access to PAN-handling checkout-api (C1b). Its flat app peers can now reach a CDE member (C2a/C7c). orders-api was already OTHER.",,,
+H02,B,REVIEW,,,,data-warehouse,,high,"The warehouse can now initiate traffic to the CDE patching provider. Review whether it can affect CDE patching (C2d/C7b). The inventory-report purpose supplies no operation or security-impact evidence. patch-server stays OTHER.",,,
+H03,S,REVIEW,,,,orders-db,,medium,"The token flow confirms a transfer from orders-db to hr-system, with delivery unknown (C7a). Review orders-db: a direct delivery path could let it proceed via HR and a usable office relay toward log-aggregator and the CDE. This takes multiple unresolved facts. The recorded transfer alone gives HR no reverse path and establishes no confirmed expansion.",,,
+H04,BH,REVIEW,,,,erp,,high,"BH before: erp is UNRESOLVED (possible OTHER). The tested control blocks ERP-initiated access to orders-api. The reverse direction is open and alternate app relays are unverified, so OUT is unsupported. The model-only deletion loses the control evidence. Verify or restore that record. Flat-zone fallback can make a graph-only evaluator report BLOCK even though the control stays deployed.",,,
+H05,B,PASS,,,,,,high,"log-aggregator stays OTHER through its flat corp connection to the CDE jump-host. orders-api stays OTHER through the restricted checkout-api link. Removing a basis with the class unchanged gives no reduction (C7d).",,,
+H06,BV,REVIEW,,,,ml-notebooks,,high,"BV before: data-warehouse and ml-notebooks are both UNRESOLVED (possible OTHER). The tested warehouse-to-orders-db denial blocks that route; the reverse direction is open. The warehouse still reaches customer-db with onward access unverified. Notebooks reach the warehouse, with no confirmed onward access. The new link bypasses the tested denial and reaches the recorded relay to orders-api and restricted token-api access. Its operation is unknown. Omitted BV relay ops decode as any under the existing format; this is a known encoding limit, not evidence of which operations were verified.",,,
+H07,M,BLOCK,ad-pixel-service,cms;marketing-email,,,orders-api,high,"The open vault link makes ad-pixel-service CDE (C1b) and its flat marketing peers OTHER (C2a/C7c). Removing the checkout-api link and direct token push removes orders-api's confirmed OTHER basis. Its modeled after-state is UNRESOLVED, so record the reduction pending validation alongside BLOCK (C7d).",orders-api,OTHER,CDE
+H08,B,REVIEW,,,,dev-laptops,,high,"Laptops can now reach orders-db. B establishes the database's own restricted onward route through orders-api, but does not establish that orders-db relays laptop traffic. Review that missing fact (C7b). The debugging purpose supplies no forwarding evidence.",,,

@@ -1,4 +1,4 @@
-# Held-out blind set (DRAFT 3, not frozen)
+# Held-out blind set (FROZEN Nov 29, 2026)
 
 Purpose: test the approved rules on cases they were not tuned on. The 17 cases in blind/cases and the v4 checks were used to design the rules, so agreement there is expected. Revised Nov 29 after ChatGPT's review of draft 1: H04, H06 and H07 replaced (they repeated tuned decisions), H05 wording fixed, M pinned. Revised again Nov 29 evening with Daniel's decisions: H04 is a model-only deletion (the control stays deployed); H06 records no operation evidence on the new link or the relay; H07's expansion moved to ad-pixel-service in the marketing zone, away from orders-api; M's orders-api before-state is scored as two fields; S, B and M are pinned as copies in heldout/fixtures/.
 
@@ -48,4 +48,8 @@ What each case is for (so a reviewer can object before freezing; it does not giv
 
 ## Encoding note (H06)
 
-blind/v4/FORMAT.md reads an omitted operation as "any": an omitted relay `ops` means the relay forwards every operation, and an open link with no `operation` carries any. H06's new link therefore records `"operation": "unknown"` explicitly. The format has no way to say a relay forwards unknown operations, so BV's orders-db relay still reads as forwarding any. Daniel confirms or changes this before freezing.
+blind/v4/FORMAT.md reads an omitted operation as "any": an omitted relay `ops` means the relay forwards every operation, and an open link with no `operation` carries any. H06's new link therefore records `"operation": "unknown"` explicitly. The format has no way to say a relay forwards unknown operations, so BV's orders-db relay still reads as forwarding any. Daniel accepted this as a known encoding limit at the freeze (H06 notes); it is not evidence of which operations were verified.
+
+## Freeze record
+
+Answers by Daniel, Nov 29, 2026. One normalisation by Claude before the freeze: H06's verdict REVIEW REQUIRED was written as REVIEW, the sheet's vocabulary (PASS, BLOCK, REVIEW). Claude had put REVIEW REQUIRED in that cell in draft 3; no other cell was changed. No engine or prototype had run on these cases when they were frozen.

@@ -106,7 +106,7 @@ def _link_text(op):
     return f"{what} (new link {op['source']} -- {op['target']})"
 
 
-def _promotion(v, promoted, ops, seen=None):
+def _promotion(v, promoted, ops, seen=None, changed=None):
     """Follow the evidence that put v into the CDE back to an operation in the change: an added link on v's
     finding route, or an added card-data flow between two systems on it. When that route ends at another promoted
     system, follow that one. Never credit a link merely because it touches v."""
@@ -116,6 +116,8 @@ def _promotion(v, promoted, ops, seen=None):
     texts = []
     for a, b in hops:
         op = _op_for((a, b), ops)
+        if op and changed is not None and tuple(sorted((a, b))) not in changed:
+            op = None  # the link was already there with the same evidence: re-adding it changed nothing
         if op:
             texts.append(f"{_link_text(op)}, which puts {v} in the CDE ({f.rule}: {' -> '.join(f.path)}); "
                          f"this path reaches the CDE at {v}")
@@ -133,7 +135,7 @@ def _promotion(v, promoted, ops, seen=None):
         return texts
     nxt = f.path[-1] if f.path else None
     if nxt and nxt != v and nxt in promoted and nxt not in seen:
-        inner = _promotion(nxt, promoted, ops, seen)
+        inner = _promotion(nxt, promoted, ops, seen, changed)
         if inner and not inner[0].startswith("cause not traced"):
             return [f"{t.split(', which puts ')[0]}, which puts {nxt} in the CDE and so {v} "
                     f"({f.rule}: {' -> '.join(f.path)}); this path reaches the CDE at {v}" for t in inner]
@@ -156,7 +158,9 @@ def attribution(result, row, ops):
                 promoted[n] = f
     for v in reversed(row["path"]):
         if v in promoted:
-            texts.extend(_promotion(v, promoted, ops))
+            rec = getattr(result, "reach", None) or {}
+            changed = {tuple(p) for p in ((rec.get("candidate") or {}).get("evidence_changes") or [])}
+            texts.extend(_promotion(v, promoted, ops, changed=changed))
             break  # the path reaches the CDE at its first promoted system from the end
     if not texts:
         texts.append("not traced to a single attachment: the change altered evidence on or around this path "

@@ -13,16 +13,21 @@ import re
 COLORS = {"change": "#d62728", "cde": "#ffd7d7", "start": "#fff3c4"}
 
 
-def _id(name):
-    """One Mermaid id per exact system name (a readable prefix plus a hash, so 'a-b' and 'a_b' differ)."""
-    return "n_" + re.sub(r"[^A-Za-z0-9]", "", name)[:24] + "_" + hashlib.sha256(name.encode()).hexdigest()[:8]
+def node_ids(text):
+    """{system name: Mermaid id} parsed back from a diagram this module wrote (for tests and tooling)."""
+    out = {}
+    for m in re.finditer(r'^  (n\d+)\["([^"<]+)', text, re.M):
+        out.setdefault(m.group(2), m.group(1))
+    return out
 
 
 def write(path, text, inputs=()):
     """Write a picture without ever replacing an existing file (or an input of this evaluation).
     Returns (ok, message)."""
+    def key(x):
+        return os.path.normcase(os.path.realpath(os.path.abspath(x)))
     full = os.path.abspath(path)
-    if any(os.path.abspath(i) == full for i in inputs if i):
+    if any(key(i) == key(full) for i in inputs if i):
         return False, f"{path} is an input of this evaluation; choose another file"
     try:
         with open(full, "x", encoding="utf-8", newline="\n") as f:
@@ -56,6 +61,10 @@ def mermaid(result, ops=None, title=None):
     elif not rec.get("new"):
         lines.append('  none["Relate: no new path to the CDE"]')
     starts, cdes, change_edges, n_edges, notes = set(), set(), [], 0, []
+    ids = {}
+
+    def _id(name):  # one sequential id per exact system name in this diagram
+        return ids.setdefault(name, f"n{len(ids)}")
     for name in sorted(rec.get("new") or {}):
         row = rows.get(name)
         if not row:
@@ -91,7 +100,7 @@ def mermaid(result, ops=None, title=None):
     # one node line per system even if it appears on several paths
     seen, out = set(), []
     for l in lines:
-        if l.startswith("  n_") and "[" in l and "-->" not in l:
+        if re.match(r"  n\d+\[", l):
             if l in seen:
                 continue
             seen.add(l)

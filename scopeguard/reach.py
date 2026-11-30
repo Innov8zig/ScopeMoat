@@ -186,7 +186,9 @@ class Provider:
         except Exception as e:  # a malformed answer is never trusted
             raise Unavailable(f"Relate returned a malformed answer for the {self.state}: {type(e).__name__}: {e}") from e
         self.record = {"state": self.state, "revision": tok, "graph_identity": actual_identity, "query": query.strip(),
-                       "params": params, "rows": [dict(r) for r in result_rows]}
+                       "params": params, "rows": [dict(r) for r in result_rows],
+                       # added links that created or widened a direction (a redundant re-add changes nothing)
+                       "evidence_changes": sorted({tuple(r["change"]) for r in rows if r["change"]})}
         return found
 
     def _witness_problem(self, path, ev, ch, written, cde):
@@ -196,7 +198,7 @@ class Provider:
         policy = self._policy
         labels = None
         for i, (a, b) in enumerate(zip(path, path[1:])):
-            w = written.get(f"{a}->{b}")
+            w = written.get((a, b))
             if w is None:
                 return f"no evidence {a} -> {b} was written"
             if w["seg"] != ev[i] or (w["change"] or None) != (ch[i] or None) or w["seg"] not in ELIGIBLE:
@@ -229,7 +231,7 @@ class Provider:
             raise Unavailable(f"Relate holds {rev[0]['edges']} evidence edges and {rev[0]['cde']} CDE systems for the "
                               f"{self.state}; {len(rows)} and {len(cde)} were written")
         names = {r["x"] for r in rows} | {r["y"] for r in rows} | set(cde)
-        written = {r["rid"]: r for r in rows}
+        written = {(r["x"], r["y"]): r for r in rows}  # exact directed pairs; rid strings are for display only
         found = {}
         for r in result_rows:
             if set(r) != {"system", "path", "rels", "evidence", "changes"}:

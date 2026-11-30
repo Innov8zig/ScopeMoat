@@ -148,7 +148,7 @@ def _attachment(head_text, staged_text, a, b, nets):
     return "; ".join(parts) or f"{a} and {b} now share a network"
 
 
-def judge(conn, head_text, staged_text, out=print, explain=False, picture=None):
+def judge(conn, head_text, staged_text, out=print, explain=False, picture=None, picture_inputs=()):
     """Judge a proposed compose.yaml (staged_text) against the one at HEAD on an open baseline connection.
     Returns (exit code, verdict, engine result or None). The commit gate and the T3 repair harness both call
     this, so they cannot disagree."""
@@ -193,21 +193,21 @@ def judge(conn, head_text, staged_text, out=print, explain=False, picture=None):
         out(f"VERDICT:  PASS: {engine.PASS_TEXT} (no network links added or removed in the model)")
         out(engine.COVERAGE)
         report_reach(result, out, explain, ops)
-        _picture(result, ops, picture, out)
+        _picture(result, ops, picture, out, picture_inputs)
         return 0, engine.PASS, result
     result = engine.evaluate(conn, ops)
     report(result, out, explain=explain, ops=ops)
-    _picture(result, ops, picture, out)
+    _picture(result, ops, picture, out, picture_inputs)
     return EXIT[result.verdict], result.verdict, result
 
 
-def _picture(result, ops, path, out):
+def _picture(result, ops, path, out, inputs=()):
     if not path:
         return
     from scopeguard import picture
     text = picture.mermaid(result, ops, title=f"{COMPOSE}: staged change vs HEAD")
     if text:
-        ok, msg = picture.write(path, text, inputs=(os.path.abspath(COMPOSE),))
+        ok, msg = picture.write(path, text, inputs=tuple(inputs) or (os.path.abspath(COMPOSE), os.path.abspath(STORE)))
         out(f"Picture:  {msg}" if ok else f"Picture:  not written: {msg}")
 
 
@@ -250,7 +250,8 @@ def run(cwd=".", out=print, explain=False, picture=None):
         try:
             out(f"Baseline: {STORE} at HEAD (sha256 {info['sha256'][:12]}; {info['description']}; "
                 f"restricted_hops={info['policy']}) plus {COMPOSE} at HEAD")
-            return judge(conn, head_text, staged_text, out, explain=explain, picture=picture)[0]
+            return judge(conn, head_text, staged_text, out, explain=explain, picture=picture,
+                         picture_inputs=(os.path.join(root, COMPOSE), os.path.join(root, STORE)))[0]
         finally:
             conn.close()
     finally:

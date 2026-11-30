@@ -1101,15 +1101,35 @@ try:
     finally:
         _c8.close()
     _m8d = _pic.mermaid(_r8d, _ops8d) or ""
-    _m8d_ok = (_r8d.verdict == BLOCK and _pic._id("a-b") != _pic._id("a_b")
-               and f'{_pic._id("a-b")} -->|"NEW, open: added by the change"| {_pic._id("a_b")}' in _m8d
-               and f'{_pic._id("a_b")} -->|"restricted"| {_pic._id("b")}' in _m8d)
+    def _edge(text, a, b, label):
+        ids = _pic.node_ids(text)
+        return a in ids and b in ids and ids[a] != ids[b] and f'{ids[a]} -->|"{label}"| {ids[b]}' in text
+    _m8d_ok = (_r8d.verdict == BLOCK and len(set(_pic.node_ids(_m8d).values())) == 3
+               and _edge(_m8d, "a-b", "a_b", "NEW, open: added by the change") and _edge(_m8d, "a_b", "b", "restricted"))
+    # names sharing a long prefix (ChatGPT round 3) also stay distinct
+    _long = ("sameprefixforbothsystems77", "sameprefixforbothsystems17894")
+    _g8e = {"description": "K8e", "graph": {"systems": [
+        {"name": _long[0], "zone": "z1", "stores_pan": False, "processes_pan": False},
+        {"name": _long[1], "zone": "z2", "stores_pan": False, "processes_pan": False},
+        {"name": "cde8", "zone": "z3", "stores_pan": True, "processes_pan": True}],
+        "links": [{"a": _long[1], "b": "cde8", "segmentation": "restricted"}], "flows": [], "secures": []}}
+    _p8e = os.path.join(GATE_DIR, "k8e.json")
+    json.dump(_g8e, open(_p8e, "w", encoding="utf-8"))
+    _c8e, _ = _cli.load_baseline(_p8e)
+    try:
+        _ops8e = [{"op": "add", "rel": "CONNECTS_TO", "source": _long[0], "target": _long[1], "segmentation": "none"}]
+        _r8e = evaluate(_c8e, _ops8e)
+    finally:
+        _c8e.close()
+    _m8e = _pic.mermaid(_r8e, _ops8e) or ""
+    _m8d_ok = _m8d_ok and _r8e.verdict == BLOCK and _edge(_m8e, _long[0], _long[1], "NEW, open: added by the change")
     check("K8 the path picture is drawn from Relate's rows: BI -> orders-api -> checkout-api with the new attachment "
-          "marked; a changed row changes the picture; no new path says so; a-b and a_b stay distinct nodes",
+          "marked; a changed row changes the picture; no new path says so; names differing only in punctuation or "
+          "after a long shared prefix stay distinct nodes",
           "```mermaid" in _m8
-          and f'{_pic._id("bi-dashboards")} -->|"NEW, open: bi-dashboards joins orders-db-net"| {_pic._id("orders-api")}' in _m8
-          and f'{_pic._id("orders-api")} -->|"restricted"| {_pic._id("checkout-api")}' in _m8
-          and "relate-said-this" in _m8b and _pic._id("orders-api") not in _m8b
+          and _edge(_m8, "bi-dashboards", "orders-api", "NEW, open: bi-dashboards joins orders-db-net")
+          and _edge(_m8, "orders-api", "checkout-api", "restricted")
+          and "relate-said-this" in _m8b and "orders-api" not in _pic.node_ids(_m8b)
           and _m8d_ok
           and "Relate: no new path to the CDE" in _m8c,
           "picture follows the rows" if "relate-said-this" in _m8b else "picture ignores the rows")
@@ -1121,8 +1141,11 @@ try:
                       {"a": "u", "b": "a", "segmentation": "none", "relay": {"u": {"status": "usable"}}},
                       {"a": "a", "b": "b", "segmentation": "none"}], "flows": [], "secures": []}}
     _o13 = {}
-    for _lbl, _extra in (("flow only", []), ("flow + a--x", [{"op": "add", "rel": "CONNECTS_TO", "source": "a",
-                                                              "target": "x", "segmentation": "none"}])):
+    for _lbl, _extra in (("flow only", []),
+                         ("flow + a--x", [{"op": "add", "rel": "CONNECTS_TO", "source": "a", "target": "x",
+                                           "segmentation": "none"}]),
+                         ("flow + redundant a--b", [{"op": "add", "rel": "CONNECTS_TO", "source": "a", "target": "b",
+                                                     "segmentation": "none"}])):
         _ops13 = [{"op": "add", "rel": "SENDS", "source": "b", "target": "card", "data": "PAN"}] + _extra
         _c13, _ = _cli.load_baseline(_mini(_g13, "k13"))
         try:
@@ -1134,7 +1157,7 @@ try:
         _o13[_lbl] = (_r13.verdict, [l for l in _l13 if l.startswith("Opened by")])
     _want13 = "Opened by:   new PAN flow b -> card, which puts b in the CDE and so a (R2: a -> b); this path reaches the CDE at a"
     check("K13 CDE-promotion attribution follows the evidence (the PAN flow), with or without an unrelated added link "
-          "touching the promoted system; that link is never blamed",
+          "touching the promoted system or a redundant re-add of a link on its route; neither is blamed",
           all(v == "BLOCK" and o == [_want13] for v, o in _o13.values()), f"{_o13}")
     # K14: --picture never overwrites a file, and refuses an input of the evaluation
     _d14 = tempfile.mkdtemp(prefix="scopeguard-pic-")
@@ -1156,6 +1179,21 @@ try:
           and _p14c.returncode == 1 and os.path.exists(_new14) and "```mermaid" in open(_new14).read(),
           f"input kept {open(_ch14, 'rb').read() == _before14}; existing kept {open(_other14).read() == 'keep me'}; new written {os.path.exists(_new14)}")
     shutil.rmtree(_d14, ignore_errors=True)
+    kg = Repo(store_path=STORE); repos.append(kg)
+    os.remove(os.path.join(kg.dir, "graph", "brightline.rl"))
+    os.makedirs(os.path.join(kg.dir, "sub"))
+    _gp1 = subprocess.run([sys.executable, "-m", "scopeguard", "gate", "--picture", "graph/brightline.rl"], cwd=kg.dir,
+                          capture_output=True, text=True, encoding="utf-8", env=_env)
+    os.remove(os.path.join(kg.dir, "deploy", "compose.yaml"))
+    _gp2 = subprocess.run([sys.executable, "-m", "scopeguard", "gate", "--picture", os.path.join("..", "deploy", "compose.yaml")],
+                          cwd=os.path.join(kg.dir, "sub"), capture_output=True, text=True, encoding="utf-8", env=_env)
+    _gate_inputs_safe = (not os.path.exists(os.path.join(kg.dir, "graph", "brightline.rl"))
+                         and not os.path.exists(os.path.join(kg.dir, "deploy", "compose.yaml"))
+                         and "is an input of this evaluation" in _gp1.stdout and "is an input of this evaluation" in _gp2.stdout)
+    check("K14b gate --picture never writes to the gate's inputs (store and compose under the Git root), even when their "
+          "working copies are absent and the command runs from a subdirectory",
+          _gate_inputs_safe, f"store path free {not os.path.exists(os.path.join(kg.dir, 'graph', 'brightline.rl'))}; "
+          f"compose path free {not os.path.exists(os.path.join(kg.dir, 'deploy', 'compose.yaml'))}")
     # K15: the model and its fingerprint come from one snapshot; a fingerprint failure is REVIEW, not ERROR
     _orig_gi = _reach.graph_identity
     _calls = {"n": 0}
@@ -1212,6 +1250,20 @@ try:
     check("K16 a Relate row that asserts a hop with no written evidence is refused (REVIEW), never a BLOCK on it",
           _r16.verdict == REVIEW and not _r16.entered_scope and any("does not support" in p for p in _r16.problems),
           f"clean {_clean16}; injected {_r16.verdict} {_r16.problems[:1]}")
+
+    # K17: names that collide when written as 'x->y' strings ('a' -> 'b->c' vs 'a->b' -> 'c') are checked exactly
+    _g17 = {"description": "K17", "graph": {"systems": [_sys("a"), _sys("b->c"), _sys("a->b"), _sys("c"), _sys("d", True)],
+            "links": [{"a": "a->b", "b": "c", "segmentation": "validated"},
+                      {"a": "b->c", "b": "d", "segmentation": "restricted"}], "flows": [], "secures": []}}
+    _c17, _ = _cli.load_baseline(_mini(_g17, "k17"))
+    try:
+        _r17 = evaluate(_c17, [{"op": "add", "rel": "CONNECTS_TO", "source": "a", "target": "b->c", "segmentation": "none"}])
+    finally:
+        _c17.close()
+    check("K17 the witness check uses exact directed pairs: a valid path a -> b->c -> d is accepted (BLOCK) even though "
+          "an unrelated hop a->b -> c has the same display id",
+          _r17.verdict == BLOCK and "a" in _r17.entered_scope and _r17.entered_scope["a"].path == ["a", "b->c", "d"]
+          and not _r17.problems, f"{_r17.verdict} {list(_r17.entered_scope)} {_r17.problems[:1]}")
 
     # K7: Relate's answer matches the v5 rule on every shipped fixture and case and on random graphs
     _xc = subprocess.run([sys.executable, os.path.join(HERE, "blind", "v5", "reach_crosscheck.py"), "60"], cwd=HERE,

@@ -62,7 +62,11 @@ def main(argv=None):
         if c.returncode != 0:
             print(f"clone failed: {c.stderr}")
             return 1
-        git("checkout", "--quiet", "-B", "clean-replay", sha)
+        co = git("checkout", "--quiet", "-B", "clean-replay", sha)
+        cloned = git("rev-parse", "HEAD").stdout.strip()
+        if co.returncode != 0 or cloned != sha:
+            print(f"checkout failed: exit {co.returncode}; clone HEAD {cloned or '(none)'} is not the requested {sha}")
+            return 1
         git("config", "core.hooksPath", ".git/hooks")  # never run the user's global hooks
         dirty = git("status", "--porcelain").stdout.strip()
         inst = subprocess.run([sys.executable, "-m", "scopeguard", "install-hook"], cwd=clone, capture_output=True,
@@ -100,6 +104,7 @@ def main(argv=None):
           and blocked["commit_exit"] == 1 and not blocked["committed"] and "BLOCK" in blocked["verdict"]
           and model["commit_exit"] == 0 and model["committed"] and model["feature_contract"])
     result = {"trace": os.path.relpath(args.trace, ROOT).replace("\\", "/"), "ref": args.ref, "commit": sha,
+              "clone_head": cloned,
               "python": sys.executable, "engine_override_removed": True, "rows": rows, "pass": ok}
     out_path = os.path.join(os.path.dirname(os.path.abspath(args.trace)), "clean_replay.json")
     with open(out_path, "w", encoding="utf-8", newline="\n") as f:

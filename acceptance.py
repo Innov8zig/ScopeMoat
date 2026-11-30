@@ -125,13 +125,15 @@ _kr = _ev(_kc, json.load(open(os.path.join(HERE, "changes", "pan_to_siem.json"))
 _kc.close()
 _cnt = lambda d: (sum(f.category == "CDE" for f in d.values()), sum(f.category != "CDE" for f in d.values()))
 _kb, _ka = _cnt(_kr.before), _cnt(_kr.after)
-check("T5b output separates CDE from other in-scope systems (printed counts equal the engine's before/after)",
+check("T5b output separates CDE from other in-scope systems: 8 CDE / 5 other -> 13 CDE / 3 other (pinned, and equal to the engine's before/after)",
       f"Before:   {_kb[0]} CDE, {_kb[1]} other in scope" in out_k and f"After:    {_ka[0]} CDE, {_ka[1]} other in scope" in out_k
-      and _ka[0] > _kb[0],
+      and "Before:   8 CDE, 5 other in scope" in out_k and "After:    13 CDE, 3 other in scope" in out_k,
       f"before {_kb[0]} CDE / {_kb[1]} other; after {_ka[0]} CDE / {_ka[1]} other")
-check("T5f entering scope and moving into the CDE reported separately (each list matches its definition)",
-      code_k == 1 and names(entered_k) and names(moved_k)
-      and "siem" in names(moved_k) and not set(names(moved_k)) & set(names(entered_k))
+check("T5f entering scope and moving into the CDE reported separately (complete lists pinned; each matches its definition)",
+      code_k == 1
+      and sorted(names(entered_k)) == ["dev-laptops", "orders-api", "orders-db"]
+      and sorted(names(moved_k)) == ["active-directory", "backup-server", "log-aggregator", "patch-server", "siem"]
+      and not set(names(moved_k)) & set(names(entered_k))
       and all(n not in _kr.before for n in names(entered_k))
       and all(n in _kr.before and _kr.before[n].category != "CDE" and _kr.after[n].category == "CDE" for n in names(moved_k)),
       f"{len(entered_k)} enter {sorted(names(entered_k))}, {len(moved_k)} move into CDE {sorted(names(moved_k))}")
@@ -160,19 +162,34 @@ check("T5d PAN proposal blocked; warehouse becomes CDE",
 # and restricted_hops is in_scope, so the redesign's new open link to orders-api puts the warehouse in scope.
 # The test ties the BLOCK to that link (the only system entering is the warehouse, its blocking path starts with
 # the new link, and the same change without the link does not BLOCK), and pins the exact removed PAN flow.
-_t_ops = json.load(open(os.path.join(HERE, "changes", "tokenized_redesign.json")))["ops"]
+_t_spec = json.load(open(os.path.join(HERE, "changes", "tokenized_redesign.json")))
+_t_ops = _t_spec["ops"]
 _t_link = [o for o in _t_ops if o["rel"] == "CONNECTS_TO" and o["op"] == "add"]
 _t_rest = [o for o in _t_ops if o not in _t_link]
-code_tn, out_tn = run_ops(_t_rest)
+# control: the same redesign without its new open link, still replacing pan_to_warehouse (written next to it so
+# the relative 'replaces' path resolves)
+_t_ctl = os.path.join(HERE, "changes", "_t5d_control.json")
+with open(_t_ctl, "w", encoding="utf-8", newline="\n") as _f:
+    json.dump({"description": "T5d control: the tokenized redesign without its new open link",
+               "replaces": _t_spec["replaces"], "ops": _t_rest}, _f)
+try:
+    code_tn, out_tn = run("brightline", "_t5d_control")
+finally:
+    os.remove(_t_ctl)
+_deps_tn = section(out_tn, "Remaining dependencies of changed systems:")
 _entered_t = section(out_t, "Enters scope:")
-check("T5d tokenized redesign on the as-built baseline: BLOCK caused by its new open link; the exact removed PAN flow is listed",
+check("T5d tokenized redesign on the as-built baseline: BLOCK (exit 1) caused by its new open link; without the link PASS (exit 0) with the remaining token dependency; the exact removed PAN flow is listed in both",
       code_t == 1 and "VERDICT:  BLOCK" in out_t and names(_entered_t) == ["data-warehouse"]
       and len(_t_link) == 1 and {_t_link[0]["source"], _t_link[0]["target"]} == {"orders-api", "data-warehouse"}
       and "(data-warehouse -> orders-api -> checkout-api)" in _entered_t[0]
-      and code_tn != 1
+      and code_tn == 0 and "VERDICT:  PASS" in out_tn
       and "- SENDS checkout-api -> data-warehouse (PAN)" in removed
-      and "- SENDS data-warehouse -> checkout-api (PAN)" not in removed,
-      f"exit {code_t}; entered {names(_entered_t)}; without the link exit {code_tn}; removed {removed}")
+      and "- SENDS data-warehouse -> checkout-api (PAN)" not in removed
+      and "- SENDS checkout-api -> data-warehouse (PAN)" in section(out_tn, "Removed from the replaced proposal:")
+      and "data-warehouse:" in _deps_tn
+      and "SENDS <- orders-api (TOKEN)" in _deps_tn[_deps_tn.index("data-warehouse:") + 1:],
+      f"exit {code_t}; entered {names(_entered_t)}; without the link exit {code_tn}; removed {removed}; "
+      f"control dependencies {_deps_tn}")
 from scopeguard.engine import BLOCK, COVERAGE, REVIEW, evaluate, validate_graph  # noqa: E402
 _all_out = out_o + out_s + out_m + out_k + out_p + out_t + out_u + out_e + out_tn
 check("T5e pass wording and coverage: 'no modeled scope expansion', coverage line on every verdict and error, no compliance claim",
@@ -556,9 +573,19 @@ try:
     n = Repo(head_compose=HARMLESS); repos.append(n)  # a change that passed earlier is now HEAD
     n.stage(BASE_COMPOSE)  # the next commit undoes it; under v5 a removal of a compose-only link is PASS
     code, out = n.gate()
-    check("T2w a passing compose change does not leave the next commit in REVIEW (HEAD links overlay the store)",
-          code == 0 and "disagrees" not in out and "- ml-notebooks -- bi-dashboards" in out.replace(
-              "- bi-dashboards -- ml-notebooks", "- ml-notebooks -- bi-dashboards"), f"exit {code}")
+    _links = lambda o: sorted(l.strip()[:2] + "--".join(sorted(x.strip() for x in l.strip()[2:].split("(")[0].split("--")))
+                              for l in o.splitlines() if l.startswith("  + ") or l.startswith("  - "))
+    _rm = _links(out)
+    # the next commit adds a further link while HEAD already holds the accepted bi-net attachment: it must be judged
+    # on its own new links only (HEAD's link is not re-reported, nothing 'disagrees'); under v5 it is REVIEW
+    n.stage(compose_with(ml_notebooks=["ml-net", "bi-net"], orders_db=["orders-db-net", "warehouse-net", "bi-net"]))
+    code2, out2 = n.gate()
+    _add = _links(out2)
+    check("T2w the next commit after a passing compose change is judged against HEAD's links (HEAD overlays the store)",
+          code == 0 and "disagrees" not in out and _rm == ["- bi-dashboards--ml-notebooks"]
+          and code2 == 2 and "disagrees" not in out2 and "VERDICT:  REVIEW REQUIRED" in out2
+          and _add == ["+ bi-dashboards--orders-db", "+ ml-notebooks--orders-db"],
+          f"removal exit {code} {_rm}; addition exit {code2} {_add}")
 
     for label, nets in (("empty list", []), ("empty mapping", {})):
         g = Repo(); repos.append(g)
@@ -754,6 +781,21 @@ try:
     check("J9 whichever scopeguard module is imported first, the engine and the CLI use the v5 rules",
           all(code == 0 and mods == ["scopeguard.rules_v5"] * 3 for _, code, mods in _orders),
           f"{[(f, c) for f, c, _ in _orders]}")
+
+    _j10 = os.path.join(GATE_DIR, "j10.json")
+    with open(_j10, "w", encoding="utf-8") as _f:
+        json.dump({"description": "J10", "ops": [{"op": "add", "rel": "CONNECTS_TO", "source": "Y", "target": "Z",
+                                                  "segmentation": "none"}]}, _f)
+    _fx10 = os.path.join(HERE, "blind", "v5", "fixtures", "mini_bystander.json")  # systems card, bastion, I1, I2, Y, Z
+    _e10 = []
+    for _mod in ("scopeguard", "scopeguard.cli"):
+        _p = subprocess.run([sys.executable, "-m", _mod, "check", _fx10, _j10], cwd=HERE, capture_output=True,
+                            text=True, encoding="utf-8", env=dict(os.environ, PYTHONPATH=HERE))
+        _e10.append((_mod, _p.returncode, _p.stdout))
+    check("J10 both CLI entry points (python -m scopeguard, python -m scopeguard.cli) judge the supplied v5 graph, not Brightline",
+          all(c == 0 and "Before:   2 CDE, 2 other in scope" in o and "unknown system" not in o and "VERDICT:  PASS" in o
+              for _, c, o in _e10) and _e10[0][2] == _e10[1][2],
+          f"{[(m, c, [l for l in o.splitlines() if l.startswith(('Before', 'VERDICT'))]) for m, c, o in _e10]}")
 
     # J5: the ERROR paths that ChatGPT's re-review found unlabelled (malformed YAML, no HEAD, no store at HEAD).
     y = Repo(); repos.append(y)

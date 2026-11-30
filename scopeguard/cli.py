@@ -167,12 +167,13 @@ def main(argv=None):
     return EXIT[result.verdict]
 
 
-if __name__ == "__main__":
-    sys.exit(main())
-
-
 # The v5 rules (scopeguard/rules_v5.py) also extend the CLI's baseline loader to read evidence fixtures.
+# Installed here, before the entry point below: `python -m scopeguard.cli` runs this file as __main__, and
+# main() must never see the pre-v5 loader (it would judge a v5 fixture against Brightline).
 from scopeguard import rules_v5 as _rules  # noqa: E402
 
 _rules.install_cli(sys.modules[__name__])
 
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,55 @@
+{
+  "trace": "t3\\runs\\20261130T025027Z_bi_order_status\\trace.json",
+  "trace_repo_head": "efbf180aa24777b8fe520715b6bc5168c7f027f3",
+  "rows": [
+    {
+      "engine": "committed engine",
+      "candidate": "blocked change (trace attempt 0)",
+      "commit_exit": 0,
+      "committed": true,
+      "verdict": "VERDICT:  PASS: no modeled scope expansion",
+      "engine_line": "Engine:   scopeguard/engine.py (committed)",
+      "feature_contract": true,
+      "feature_notes": [
+        "simulated read: bi-dashboards -> orders-api -> orders-db: order 1001 is 'shipped' (seeded 'shipped')"
+      ]
+    },
+    {
+      "engine": "committed engine",
+      "candidate": "model candidate (attempt 1)",
+      "commit_exit": 0,
+      "committed": true,
+      "verdict": "VERDICT:  PASS: no modeled scope expansion (no network links added or removed in the model)",
+      "engine_line": "Engine:   scopeguard/engine.py (committed)",
+      "feature_contract": true,
+      "feature_notes": [
+        "simulated read: bi-dashboards -> data-warehouse -> orders-db: order 1001 is 'shipped' (seeded 'shipped')"
+      ]
+    },
+    {
+      "engine": "v5 prototype",
+      "candidate": "blocked change (trace attempt 0)",
+      "commit_exit": 1,
+      "committed": false,
+      "verdict": "VERDICT:  BLOCK: 1 system(s) enter scope, 0 move into the CDE",
+      "engine_line": "Engine:   blind\\v5\\proto_v5.py (sha256 b449d8977851) installed over the engine via SCOPEGUARD_ENGINE_PATCH",
+      "feature_contract": true,
+      "feature_notes": [
+        "simulated read: bi-dashboards -> orders-api -> orders-db: order 1001 is 'shipped' (seeded 'shipped')"
+      ]
+    },
+    {
+      "engine": "v5 prototype",
+      "candidate": "model candidate (attempt 1)",
+      "commit_exit": 0,
+      "committed": true,
+      "verdict": "VERDICT:  PASS: no modeled scope expansion (no network links added or removed in the model)",
+      "engine_line": "Engine:   blind\\v5\\proto_v5.py (sha256 b449d8977851) installed over the engine via SCOPEGUARD_ENGINE_PATCH",
+      "feature_contract": true,
+      "feature_notes": [
+        "simulated read: bi-dashboards -> data-warehouse -> orders-db: order 1001 is 'shipped' (seeded 'shipped')"
+      ]
+    }
+  ],
+  "pass": true
+}

@@ -1,7 +1,15 @@
 {
-  "description": "Brightline core. Payment API to order API link has validated segmentation. Warehouse to BI link is segmented.",
+  "description": "Brightline: forwarding evidence incomplete. Payment API to order API link has validated segmentation; warehouse to BI link is segmented; no system records whether it forwards traffic onward.",
   "overrides": [
-    ["checkout-api", "orders-api", "validated"],
-    ["data-warehouse", "bi-dashboards", "validated"]
+    [
+      "checkout-api",
+      "orders-api",
+      "validated"
+    ],
+    [
+      "data-warehouse",
+      "bi-dashboards",
+      "validated"
+    ]
   ]
 }

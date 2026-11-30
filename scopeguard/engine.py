@@ -414,3 +414,15 @@ def evaluate(conn, ops, replaces=None):
         verdict, summary = PASS, PASS_TEXT
     return Result(verdict, summary, entered, moved, review, missing, [], removed,
                   deps if replaces else {}, before_best, after_best, notes)
+
+
+# The engine's rules are the v5 rules (scopeguard/rules_v5.py, ported Nov 29, 2026 after the blind review and
+# the held-out score). Installing them rebinds compute_scope and evaluate in this module, so every caller
+# (the CLI, the commit gate, the T3 harness) uses them. The functions above are the pre-v5 rules, kept only
+# as the reference the blind review's before-fix score (56b3669) was taken on; nothing calls them after this.
+RULES = "v5"
+from scopeguard import rules_v5 as _rules  # noqa: E402
+
+if hasattr(_rules, "install"):  # else rules_v5 is the module being imported first; it installs itself at its end
+    _rules.install()
+

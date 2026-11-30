@@ -1,0 +1,114 @@
+"""Clean-checkout replay: the default hook, no engine override, on a fresh clone of a commit.
+
+    .\\.venv\\Scripts\\python.exe -m t3.clean_replay t3\\runs\\<run>\\trace.json [--ref HEAD]
+
+Clones this repository at --ref (default HEAD) into a temporary folder, so only committed files are used.
+Removes SCOPEGUARD_ENGINE_PATCH and PYTHONPATH from the environment, installs the clone's own pre-commit hook
+(python -m scopeguard install-hook, run inside the clone) and runs a real git commit for the trace's blocked
+change and for the model's final candidate. Nothing is pushed; the clone is deleted afterwards.
+
+PASS only if: every verdict names the committed engine with the v5 rules (no override), the blocked change is
+refused (exit 1, no commit, BLOCK) and the candidate commits (exit 0) with the feature contract met
+(t3/feature.py; a simulation of the documented BI wiring, not a container run).
+Writes clean_replay.json next to the trace. A watchdog ends the run after --hard-timeout seconds (default 300).
+"""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from t3 import feature  # noqa: E402
+from t3.hook_replay import GIT_ID, watchdog  # noqa: E402
+
+DEFAULT_ENGINE = "Engine:   scopeguard/engine.py (committed; rules v5: scopeguard/rules_v5.py sha256 "
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("trace")
+    ap.add_argument("--ref", default="HEAD")
+    ap.add_argument("--hard-timeout", type=int, default=300)
+    args = ap.parse_args(argv)
+    watchdog(args.hard_timeout)
+    t = json.load(open(args.trace, encoding="utf-8"))
+    final = [s for s in t["steps"] if s.get("by") == "model" and s.get("compose")]
+    if not final:
+        print("trace has no model candidate to replay")
+        return 1
+    candidates = [("blocked change (trace attempt 0)", t["steps"][0]["compose"]),
+                  (f"model candidate (attempt {final[-1]['attempt']})", final[-1]["compose"])]
+
+    env = {k: v for k, v in os.environ.items() if k not in ("SCOPEGUARD_ENGINE_PATCH", "PYTHONPATH")}
+    sha = subprocess.run(["git", "-C", ROOT, "rev-parse", args.ref], capture_output=True, text=True, env=env)
+    if sha.returncode != 0:
+        print(f"cannot resolve {args.ref}: {sha.stderr.strip()}")
+        return 1
+    sha = sha.stdout.strip()
+    tmp = tempfile.mkdtemp(prefix="scopeguard-clean-")
+    clone = os.path.join(tmp, "ScopeGuard")
+    rows = []
+    try:
+        def git(*a):
+            return subprocess.run(["git", *GIT_ID, *a], cwd=clone, capture_output=True, text=True, encoding="utf-8",
+                                  env=env, timeout=200)
+        c = subprocess.run(["git", "clone", "--quiet", "--no-hardlinks", ROOT, clone], capture_output=True, text=True,
+                           env=env, timeout=200)
+        if c.returncode != 0:
+            print(f"clone failed: {c.stderr}")
+            return 1
+        git("checkout", "--quiet", "-B", "clean-replay", sha)
+        git("config", "core.hooksPath", ".git/hooks")  # never run the user's global hooks
+        dirty = git("status", "--porcelain").stdout.strip()
+        inst = subprocess.run([sys.executable, "-m", "scopeguard", "install-hook"], cwd=clone, capture_output=True,
+                              text=True, env=env, timeout=60)
+        hook = open(os.path.join(clone, ".git", "hooks", "pre-commit"), encoding="utf-8").read() if inst.returncode == 0 else ""
+        hook_uses_clone = os.path.realpath(clone).replace("\\", "/") in hook.replace("\\", "/")
+        if inst.returncode != 0 or dirty or not hook_uses_clone:
+            print(f"setup failed: install exit {inst.returncode}; clone dirty {bool(dirty)}; hook uses the clone {hook_uses_clone}")
+            return 1
+        head = open(os.path.join(clone, "deploy", "compose.yaml"), encoding="utf-8").read()
+        sc = json.load(open(os.path.join(clone, "t3", "scenarios", t["scenario"] + ".json"), encoding="utf-8"))
+        base = git("rev-parse", "HEAD").stdout.strip()
+        for label, text in candidates:
+            with open(os.path.join(clone, "deploy", "compose.yaml"), "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+            git("add", "deploy/compose.yaml")
+            r = git("commit", "-m", label)
+            out = r.stdout + r.stderr
+            verdict = next((l for l in out.splitlines() if l.startswith("VERDICT:")), "(no verdict line)")
+            eng = next((l for l in out.splitlines() if l.startswith("Engine:")), "(no engine line)")
+            made = git("rev-parse", "HEAD").stdout.strip() != base
+            ok_c, notes = feature.contract(text, head, sc["feature"]) if sc["feature"].get("contract") else (None, [])
+            rows.append({"candidate": label, "commit_exit": r.returncode, "committed": made, "verdict": verdict,
+                         "engine_line": eng, "default_engine": eng.startswith(DEFAULT_ENGINE) and "installed over" not in eng,
+                         "feature_contract": ok_c, "feature_notes": notes,
+                         "environment_error": verdict == "(no verdict line)", "hook_output": out[-4000:]})
+            print(f"{label:34} | git commit exit {r.returncode} ({'committed' if made else 'refused'}) | "
+                  f"{verdict.replace('VERDICT:  ', '')[:60]} | feature {'delivered' if ok_c else 'NOT delivered'}", flush=True)
+            print(f"{'':34} | {eng}", flush=True)
+            git("reset", "-q", "--hard", base)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    blocked, model = rows[0], rows[1]
+    ok = (all(r["default_engine"] and not r["environment_error"] for r in rows)
+          and blocked["commit_exit"] == 1 and not blocked["committed"] and "BLOCK" in blocked["verdict"]
+          and model["commit_exit"] == 0 and model["committed"] and model["feature_contract"])
+    result = {"trace": os.path.relpath(args.trace, ROOT).replace("\\", "/"), "ref": args.ref, "commit": sha,
+              "python": sys.executable, "engine_override_removed": True, "rows": rows, "pass": ok}
+    out_path = os.path.join(os.path.dirname(os.path.abspath(args.trace)), "clean_replay.json")
+    with open(out_path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(result, f, indent=2)
+    print(f"Clean-checkout replay of {sha[:7]}: {'PASS' if ok else 'FAIL'} (default hook, no override: the blocked "
+          f"change is refused and the model's candidate commits with the feature delivered). "
+          f"Written to {os.path.relpath(out_path, ROOT)}")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

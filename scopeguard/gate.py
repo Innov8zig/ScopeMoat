@@ -94,21 +94,34 @@ def _label(out, line):
     _LABELLED["done"] = True
 
 
+def _content_sha(path):
+    """sha256 of a source file with line endings normalised, so a Windows checkout (CRLF) and a Linux one (LF)
+    of the same commit print the same hash."""
+    import hashlib
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()[:12]
+
+
 def engine_label():
-    """Which engine judges this run. Default: the committed engine. Before v5 is ported, setting
-    SCOPEGUARD_ENGINE_PATCH to the prototype file (blind/v5/proto_v5.py) installs it over the engine for this
-    process only; the gate prints the file and its sha256 on every run, so a verdict always says what produced it."""
+    """Which engine judges this run, printed on every verdict. Default: the committed engine with the v5 rules
+    (scopeguard/rules_v5.py). SCOPEGUARD_ENGINE_PATCH can still name another rules file to install over it
+    for this process only (used to replay the prototype); the label then names that file and its hash."""
     if _ENGINE["label"]:
         return _ENGINE["label"]
     path = os.environ.get(ENGINE_PATCH_ENV)
     if not path:
-        _ENGINE["label"] = "scopeguard/engine.py (committed)"
+        # name the rules actually installed, not the ones expected: the label must not say v5 if v5 did not load
+        mod = getattr(engine.evaluate, "__module__", "unknown")
+        if mod == "scopeguard.rules_v5":
+            rules = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rules_v5.py")
+            _ENGINE["label"] = (f"scopeguard/engine.py (committed; rules {engine.RULES}: scopeguard/rules_v5.py "
+                                f"sha256 {_content_sha(rules)})")
+        else:
+            _ENGINE["label"] = f"scopeguard/engine.py (committed; rules from {mod}, not the v5 rules)"
         return _ENGINE["label"]
-    import hashlib
     import importlib.util
     full = path if os.path.isabs(path) else os.path.join(os.getcwd(), path)
-    with open(full, "rb") as f:
-        digest = hashlib.sha256(f.read()).hexdigest()[:12]
+    digest = _content_sha(full)
     spec = importlib.util.spec_from_file_location("scopeguard_engine_patch", full)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

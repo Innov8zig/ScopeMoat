@@ -82,7 +82,7 @@ The Brightline baseline is a single-file Relate store committed to this repo: `g
 - Checks open it read-only, copy it into an in-memory Relate database, and run each what-if there in a rolled-back transaction. The committed file never changes; `acceptance.py` verifies its hash before and after.
 - Inspect it with the Relate CLI: `relate --database graph/brightline.rl --read-only "MATCH (s:System) RETURN s.zone AS zone, count(*) AS systems ORDER BY zone"`
 - Rebuild it from `scopeguard/environment.py`: `python -m scopeguard build-store --force`
-- Brightline's order API receives tokens through a firewall that lets that traffic through, so the link is `restricted`, not `validated`. Under the default policy the flat app tier behind it is connected-to: the baseline is 8 CDE and 20 other in-scope systems out of 30. Fixtures such as `fixtures/t1_segmented.json` show the same company with that link segmented.
+- Brightline's order API receives tokens through a firewall that lets that traffic through, so the link is `restricted`, not `validated`. Under the v5 rules and the default policy the baseline is 8 CDE and 13 other in-scope systems out of 30 on the known facts; more are UNRESOLVED because Brightline records no forwarding evidence. `fixtures/t1_segmented.json` ("Brightline: forwarding evidence incomplete") shows the same company with that link segmented: there a new open link is REVIEW, and the report names the forwarding facts that are not recorded.
 
 ### Setup choice: restricted hops
 
@@ -138,6 +138,8 @@ The agent does what AI is good at. It reads its own code change, asks ScopeGuard
 
 ## Scoping rules
 
+Since Nov 29, 2026 the engine runs the v5 rules (`scopeguard/rules_v5.py`, defined in `blind/v5/README.md` and `blind/v4/FORMAT.md`): one rule for every system. A change is REVIEW REQUIRED if some plausible resolution of the unknown facts (a missing segmentation direction, whether a system forwards traffic onward, an unrecorded operation, whether a system can affect a security service) makes the change raise a system's class against the baseline under the same resolution, and BLOCK if the known facts already establish it. Flat zones give reachability; an unrecorded relay is an unknown, never a route. The findings keep the rule labels below where a known basis applies, and use RD for a finding that depends on unknown facts, which the report lists. The table below is the basis vocabulary; the full v5 definitions are in blind/v5. This section is rewritten with the final README.
+
 Each rule maps to the PCI SSC Information Supplement "Guidance for PCI DSS Scoping and Network Segmentation" v1.1 (May 2017), Section 3, and the PCI DSS v4.0.1 glossary definition of the CDE.
 
 | Rule | In scope because | Category | Source |
@@ -166,7 +168,7 @@ These are deliberate simplifications. Each one is a reason a real scoping exerci
 - The model adds no scope from a TOKEN data flow by itself. Whether a token-receiving system is really out of scope depends on its connectivity (modeled) and on who can reach tokenization or detokenization (not modeled; PCI SSC tokenization guidance makes this conditional).
 - The firewalls that provide segmentation are in scope (p. 11) but are not modeled.
 - R3 follows direct security relationships only. A system that can change a security service the CDE depends on is not traced unless a direct relationship is recorded.
-- R4 assumes an open link gives access through the intermediate system. Host-level controls that prevent pivoting are not modeled.
+- Under v5 an unrecorded relay is an unknown: a chain through systems that do not record whether they forward traffic is REVIEW, not BLOCK. The format cannot yet record that a system forwards nothing toward its flat-zone neighbours, so some REVIEW findings cannot be cleared by recording evidence alone.
 - Zones stand in for network segments. Sensitive authentication data is not a separate data class. People and processes are not modeled.
 - The commit gate understands one change type: services attached to plain compose networks. Anything else in `deploy/compose.yaml` that can change reachability is REVIEW REQUIRED (see "The commit gate").
 

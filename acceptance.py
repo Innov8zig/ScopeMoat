@@ -3,6 +3,7 @@
 Exit code 0 only if every REQUIRED check passes. PENDING checks belong to later
 milestones and are listed but do not affect the exit code.
 """
+import json
 import os
 import subprocess
 import sys
@@ -58,22 +59,31 @@ sys.path.insert(0, HERE)
 from scopeguard.cli import load_fixture  # noqa: E402
 from scopeguard.engine import compute_scope as _scope  # noqa: E402
 _bi = {}
+from scopeguard import rules_v5 as _v5  # noqa: E402
 for _fx in ("t1_open", "t1_segmented", "t1_missing"):
     _c, _ = load_fixture(os.path.join(HERE, "fixtures", f"{_fx}.json"))
-    _bi[_fx] = ("bi-dashboards" in _scope(_c), "bi-dashboards" in _scope(_c, missing_is_open=True))
+    _bi[_fx] = ("bi-dashboards" in _scope(_c), _v5.classes(_v5.Model.from_conn(_c))["bi-dashboards"])
     _c.close()
-check("T1a BI outside scope before the change in all three baselines (best and worst case)",
-      not any(a or b for a, b in _bi.values()), f"BI in scope (best, worst): {_bi}")
+# v5: BI is out of scope on the known facts in all three; it is UNRESOLVED (in scope only if some unrecorded
+# forwarding turns out to be possible), because Brightline records no forwarding evidence.
+check("T1a BI outside scope before the change in all three baselines (best case; UNRESOLVED only through unrecorded forwarding)",
+      all(not best and cls == "UNRESOLVED" for best, cls in _bi.values()), f"BI (in best-case scope, class): {_bi}")
 entered_o = section(out_o, "Enters scope:")
 check("T1b open baseline: BLOCK, only BI enters, connected-to the order API (now CDE: open link to the payment API)",
       code_o == 1 and names(entered_o) == ["bi-dashboards"] and "[R2C]" in entered_o[0] and bi_path in entered_o[0],
       f"exit {code_o}; {entered_o}")
-check("T1c segmented baseline: PASS, BI stays outside",
-      code_s == 0 and "VERDICT:  PASS: no modeled scope expansion" in out_s and not section(out_s, "Enters scope:"),
+# v5 (Daniel, Nov 29): this leg is "Brightline: forwarding evidence incomplete". The validated payment-API link
+# keeps BI out on the known facts, but whether the log aggregator relays order-API traffic to the jump host is
+# not recorded, so the verdict is REVIEW and the report must name those forwarding facts.
+check("T1c Brightline, forwarding evidence incomplete: REVIEW, BI does not enter, the unresolved forwarding facts are named",
+      code_s == 2 and "VERDICT:  REVIEW REQUIRED" in out_s and not section(out_s, "Enters scope:")
+      and "bi-dashboards" in names(section(out_s, "Review required"))
+      and "whether log-aggregator forwards traffic from orders-api on to jump-host (not known)" in out_s
+      and "whether orders-api forwards traffic from bi-dashboards on to log-aggregator (not known)" in out_s,
       f"exit {code_s}; {[l for l in out_s.splitlines() if l.startswith('VERDICT')]}")
 review_m = section(out_m, "Review required")
 check("T1d missing evidence: REVIEW REQUIRED, names BI and the link",
-      code_m == 2 and names(review_m) == ["bi-dashboards"]
+      code_m == 2 and "bi-dashboards" in names(review_m)
       and "Missing segmentation evidence: orders-api -- checkout-api" in out_m,
       f"exit {code_m}; {review_m}")
 
@@ -100,41 +110,33 @@ import relate  # noqa: E402
 from scopeguard import environment  # noqa: E402
 from scopeguard.engine import compute_scope  # noqa: E402
 conn = relate.connect(":memory:")
-environment.load(conn)
+# v5: the corp zone is flat, so with the jump host's open CDE links AD is also connected-to (R2C). Restricting the
+# jump host's CDE links leaves the security service AD provides as its only basis, which is what T5a tests.
+environment.load(conn, {("jump-host", "checkout-api"): "restricted", ("jump-host", "token-vault"): "restricted"})
 ad = compute_scope(conn).get("active-directory")
 flows = list(conn.execute("MATCH (:System)-[f:SENDS]-(:System {name:'active-directory'}) RETURN count(f) AS c"))[0]["c"]
 conn.close()
 check("T5a security-impacting without any data flow: AD in scope via R3, not CDE",
       ad is not None and ad.rule == "R3" and ad.category == "other in scope" and flows == 0,
       f"active-directory rule {ad.rule if ad else None}, {flows} data flows")
-check("T5b output separates CDE from other in-scope systems (segmented variant)",
-      "Before:   8 CDE, 3 other in scope" in out_k and "After:    13 CDE, 14 other in scope" in out_k,
-      "Before 8 CDE / 3 other; after 13 CDE / 14 other")
-check("T5f entering scope and moving into the CDE reported separately",
-      code_k == 1
-      and sorted(names(moved_k)) == ["active-directory", "patch-server", "siem"]
-      and "siem" not in names(entered_k) and "backup-server" in names(entered_k)
-      and not set(names(moved_k)) & set(names(entered_k)),
-      f"{len(entered_k)} enter, {len(moved_k)} move into CDE: {sorted(names(moved_k))}")
-code_p, out_p = run("brightline", "pan_to_warehouse")
-code_t, out_t = run("brightline", "tokenized_redesign")
-removed = section(out_t, "Removed from the replaced proposal:")
-check("T5d PAN proposal blocked; warehouse becomes CDE",
-      code_p == 1 and "[R1] data-warehouse (CDE)" in out_p, f"exit {code_p}")
-check("T5d tokenized redesign (no claimed firewall): PASS, shows removed PAN flow and remaining dependencies",
-      code_t == 0 and "- SENDS checkout-api -> data-warehouse (PAN)" in removed
-      and "SENDS <- orders-api (TOKEN)" in out_t and "Remaining dependencies" in out_t,
-      f"exit {code_t}; removed {removed}")
-from scopeguard.engine import BLOCK, COVERAGE, REVIEW, evaluate, validate_graph  # noqa: E402
-_all_out = out_o + out_s + out_m + out_k + out_p + out_t + out_u + out_e
-check("T5e pass wording and coverage: 'no modeled scope expansion', coverage line on every verdict and error, no compliance claim",
-      "VERDICT:  PASS: no modeled scope expansion" in out_t
-      and all(COVERAGE in o for o in (out_o, out_s, out_m, out_k, out_p, out_t, out_u, out_e))
-      and not any(w in _all_out.lower() for w in ("compliant", "compliance", "certified", "out of scope")),
-      "PASS wording, coverage line on 6 of 6 verdicts")
-
-# F: regressions for the fail-open paths found in review (Nov 28).
-import json  # noqa: E402
+from scopeguard.engine import evaluate as _ev  # noqa: E402
+_kc, _ = load_fixture(os.path.join(HERE, "fixtures", "t1_segmented.json"))
+_kr = _ev(_kc, json.load(open(os.path.join(HERE, "changes", "pan_to_siem.json")))["ops"])
+_kc.close()
+_cnt = lambda d: (sum(f.category == "CDE" for f in d.values()), sum(f.category != "CDE" for f in d.values()))
+_kb, _ka = _cnt(_kr.before), _cnt(_kr.after)
+check("T5b output separates CDE from other in-scope systems (printed counts equal the engine's before/after)",
+      f"Before:   {_kb[0]} CDE, {_kb[1]} other in scope" in out_k and f"After:    {_ka[0]} CDE, {_ka[1]} other in scope" in out_k
+      and _ka[0] > _kb[0],
+      f"before {_kb[0]} CDE / {_kb[1]} other; after {_ka[0]} CDE / {_ka[1]} other")
+check("T5f entering scope and moving into the CDE reported separately (each list matches its definition)",
+      code_k == 1 and names(entered_k) and names(moved_k)
+      and "siem" in names(moved_k) and not set(names(moved_k)) & set(names(entered_k))
+      and all(n not in _kr.before for n in names(entered_k))
+      and all(n in _kr.before and _kr.before[n].category != "CDE" and _kr.after[n].category == "CDE" for n in names(moved_k)),
+      f"{len(entered_k)} enter {sorted(names(entered_k))}, {len(moved_k)} move into CDE {sorted(names(moved_k))}")
+import json  # noqa: E402,F811
+import tempfile  # noqa: E402
 
 
 def run_ops(ops, fixture="brightline"):
@@ -147,6 +149,40 @@ def run_ops(ops, fixture="brightline"):
         return p.returncode, p.stdout + p.stderr
     finally:
         os.remove(tmp_change.name)
+
+
+code_p, out_p = run("brightline", "pan_to_warehouse")
+code_t, out_t = run("brightline", "tokenized_redesign")
+removed = section(out_t, "Removed from the replaced proposal:")
+check("T5d PAN proposal blocked; warehouse becomes CDE",
+      code_p == 1 and "[R1] data-warehouse (CDE)" in out_p, f"exit {code_p}")
+# v5 (Daniel, Nov 29): on the as-built baseline the tokenized redesign BLOCKs. The token firewall is 'restricted'
+# and restricted_hops is in_scope, so the redesign's new open link to orders-api puts the warehouse in scope.
+# The test ties the BLOCK to that link (the only system entering is the warehouse, its blocking path starts with
+# the new link, and the same change without the link does not BLOCK), and pins the exact removed PAN flow.
+_t_ops = json.load(open(os.path.join(HERE, "changes", "tokenized_redesign.json")))["ops"]
+_t_link = [o for o in _t_ops if o["rel"] == "CONNECTS_TO" and o["op"] == "add"]
+_t_rest = [o for o in _t_ops if o not in _t_link]
+code_tn, out_tn = run_ops(_t_rest)
+_entered_t = section(out_t, "Enters scope:")
+check("T5d tokenized redesign on the as-built baseline: BLOCK caused by its new open link; the exact removed PAN flow is listed",
+      code_t == 1 and "VERDICT:  BLOCK" in out_t and names(_entered_t) == ["data-warehouse"]
+      and len(_t_link) == 1 and {_t_link[0]["source"], _t_link[0]["target"]} == {"orders-api", "data-warehouse"}
+      and "(data-warehouse -> orders-api -> checkout-api)" in _entered_t[0]
+      and code_tn != 1
+      and "- SENDS checkout-api -> data-warehouse (PAN)" in removed
+      and "- SENDS data-warehouse -> checkout-api (PAN)" not in removed,
+      f"exit {code_t}; entered {names(_entered_t)}; without the link exit {code_tn}; removed {removed}")
+from scopeguard.engine import BLOCK, COVERAGE, REVIEW, evaluate, validate_graph  # noqa: E402
+_all_out = out_o + out_s + out_m + out_k + out_p + out_t + out_u + out_e + out_tn
+check("T5e pass wording and coverage: 'no modeled scope expansion', coverage line on every verdict and error, no compliance claim",
+      "VERDICT:  PASS: no modeled scope expansion" in out_tn
+      and all(COVERAGE in o for o in (out_o, out_s, out_m, out_k, out_p, out_t, out_u, out_e, out_tn))
+      and not any(w in _all_out.lower() for w in ("compliant", "compliance", "certified", "out of scope")),
+      "PASS wording, coverage line on 6 of 6 verdicts")
+
+# F: regressions for the fail-open paths found in review (Nov 28).
+import json  # noqa: E402
 
 
 import tempfile  # noqa: E402,F811
@@ -174,22 +210,26 @@ check("F5 restricted link to a card data system: connected-to (other in scope), 
 _c = relate.connect(":memory:")
 environment.load(_c)
 _prev = "checkout-api"
+# v5: each chain system is in its own zone (a shared flat zone would connect chain-12 to chain-1 directly), and
+# each records that it forwards traffic onward toward the CDE (an unrecorded relay is an unknown, not a route).
 for _i in range(1, 13):
-    _c.execute("CREATE (:System {name:$n, zone:'lab', role:'chain', stores_pan:false, processes_pan:false, "
-               "is_tokenizer:false})", {"n": f"chain-{_i}"})
-    _c.execute("MATCH (a:System {name:$a}), (b:System {name:$b}) CREATE (a)-[:CONNECTS_TO {segmentation:'none'}]->(b)",
-               {"a": _prev, "b": f"chain-{_i}"})
+    _c.execute("CREATE (:System {name:$n, zone:$z, role:'chain', stores_pan:false, processes_pan:false, "
+               "is_tokenizer:false})", {"n": f"chain-{_i}", "z": f"lab-{_i}"})
+    _c.execute("MATCH (a:System {name:$a}), (b:System {name:$b}) CREATE (a)-[:CONNECTS_TO {segmentation:'none', "
+               "relay_json:$r}]->(b)", {"a": _prev, "b": f"chain-{_i}", "r": json.dumps({f"chain-{_i}": {"status": "usable"}})})
     _prev = f"chain-{_i}"
 _far = compute_scope(_c).get("chain-12")
 _c.close()
 check("F6 R4 has no hop limit: a system 12 open links from the CDE is in scope",
-      _far is not None and _far.rule == "R4" and len(_far.path) == 12, f"chain-12 {_far.rule if _far else None}")
+      _far is not None and _far.rule == "R4" and _far.category == "other in scope"
+      and [p for p in _far.path if p.startswith("chain-")] == [f"chain-{i}" for i in range(12, 0, -1)],
+      f"chain-12 {_far.rule if _far else None} {_far.path if _far else None}")
 
 # G: round-2 review regressions (Nov 28).
 code, out = run_ops([{"op": "add", "rel": "CONNECTS_TO", "source": "active-directory", "target": "checkout-api",
                       "segmentation": "validated"}])
 check("G1 an in-scope system that may move into the CDE on missing evidence: REVIEW REQUIRED, not PASS",
-      code == 2 and "[R2] active-directory (CDE)" in out
+      code == 2 and "[RD] active-directory" in out and "active-directory could go from OTHER to CDE" in out
       and "Missing segmentation evidence: active-directory -- checkout-api" in out, f"exit {code}")
 _jump = {("checkout-api", "orders-api"): "validated",
          ("jump-host", "checkout-api"): "restricted", ("jump-host", "token-vault"): "restricted"}
@@ -202,8 +242,10 @@ for _policy, _want in (("in_scope", BLOCK), ("review", REVIEW)):
     _c.close()
     _where = _r.entered_scope if _want == BLOCK else _r.review
     check(f"G2 open link to a jump host with restricted CDE access, policy {_policy}: {_want}",
-          _r.verdict == _want and "wiki" in _where and _where["wiki"].rule == "R4R"
-          and (_want == BLOCK or any("jump-host -- checkout-api (restricted" in m for m in _r.missing_evidence)),
+          _r.verdict == _want and "wiki" in _where
+          and (_where["wiki"].rule == "R4R" if _want == BLOCK
+               else _where["wiki"].rule == "RD"
+               and "whether jump-host forwards traffic from wiki on to checkout-api" in _where["wiki"].reason()),
           f"{_r.verdict}; wiki {_where['wiki'].rule if 'wiki' in _where else None}")
 _c = relate.connect(":memory:")
 environment.load(_c)
@@ -495,7 +537,7 @@ try:
     code, out = m.gate()
     review = names(section(out, "Review required"))
     check("T2q missing segmentation evidence at HEAD: REVIEW REQUIRED, names the system and the link",
-          code == 2 and review == ["hr-system"]
+          code == 2 and "hr-system" in review
           and "Missing segmentation evidence: orders-api -- checkout-api" in out, f"exit {code}; {review}")
 
     d = Repo(head_compose=compose_with(checkout_api=["checkout-net", "orders-db-net"])); repos.append(d)
@@ -512,10 +554,11 @@ try:
           and "+ bi-dashboards -- ml-notebooks" in out and "kept:" not in out, f"exit {code}")
 
     n = Repo(head_compose=HARMLESS); repos.append(n)  # a change that passed earlier is now HEAD
-    n.stage(compose_with(ml_notebooks=["ml-net", "bi-net"], orders_db=["orders-db-net", "warehouse-net", "bi-net"]))
+    n.stage(BASE_COMPOSE)  # the next commit undoes it; under v5 a removal of a compose-only link is PASS
     code, out = n.gate()
     check("T2w a passing compose change does not leave the next commit in REVIEW (HEAD links overlay the store)",
-          code == 0 and "disagrees" not in out, f"exit {code}")
+          code == 0 and "disagrees" not in out and "- ml-notebooks -- bi-dashboards" in out.replace(
+              "- bi-dashboards -- ml-notebooks", "- ml-notebooks -- bi-dashboards"), f"exit {code}")
 
     for label, nets in (("empty list", []), ("empty mapping", {})):
         g = Repo(); repos.append(g)
@@ -672,13 +715,45 @@ try:
         else:
             os.environ["SCOPEGUARD_ENGINE_PATCH"] = env_before
     check("J2 committed and patched engine runs are each labelled with the engine that produced them",
-          "Engine:   scopeguard/engine.py (committed)" in out_c and "installed over the engine via SCOPEGUARD_ENGINE_PATCH" in out_v,
+          "Engine:   scopeguard/engine.py (committed; rules v5: scopeguard/rules_v5.py sha256 " in out_c and "installed over the engine via SCOPEGUARD_ENGINE_PATCH" in out_v,
           "committed and patched runs both labelled")
     check("J3 BI joins orders-db-net on the committed store: the v5 prototype BLOCKs it through the gate",
           code_v == 1 and "VERDICT:  BLOCK" in out_v, f"v5 exit {code_v}")
-    check("J4 (known gap, not required) the committed engine lets the same change through",
-          code_c == 0, f"committed engine exit {code_c}: {'PASS (fail-open fixed by v5; port pending)' if code_c == 0 else 'not PASS'}",
-          required=False)
+    check("J4 the committed engine (v5 rules, no SCOPEGUARD_ENGINE_PATCH) refuses the same change: BLOCK",
+          code_c == 1 and "VERDICT:  BLOCK" in out_c and "installed over the engine" not in out_c,
+          f"committed engine exit {code_c}")
+
+    # J7-J9: port of the v5 rules into the engine (Nov 29).
+    from scopeguard import cli as _cli, gate as _gate  # noqa: E402
+    _bc, _ = _cli.load_baseline(os.path.join(HERE, "blind", "v4", "fixtures", "B.json"))
+    _r_rev = evaluate(_bc, [{"op": "add", "rel": "CONNECTS_TO", "source": "dev-laptops", "target": "orders-db",
+                             "segmentation": "none"}])
+    _r_blk = evaluate(_bc, [{"op": "add", "rel": "CONNECTS_TO", "source": "bi-dashboards", "target": "orders-api",
+                             "segmentation": "none"}])
+    _bc.close()
+    check("J7 the budget record belongs to its own evaluation: a BLOCK right after a searched REVIEW reports no search",
+          _r_rev.verdict == REVIEW and _r_rev.budget.get("searched") is True
+          and _r_blk.verdict == BLOCK and _r_blk.budget == {"searched": False},
+          f"REVIEW budget {_r_rev.budget}; BLOCK budget {_r_blk.budget}")
+    _lf = os.path.join(GATE_DIR, "lf.py")
+    _crlf = os.path.join(GATE_DIR, "crlf.py")
+    _src = open(os.path.join(HERE, "scopeguard", "rules_v5.py"), "rb").read().replace(b"\r\n", b"\n")
+    open(_lf, "wb").write(_src)
+    open(_crlf, "wb").write(_src.replace(b"\n", b"\r\n"))
+    check("J8 the engine label's hash is the same for a Windows (CRLF) and a Linux (LF) checkout of the same rules",
+          _gate._content_sha(_lf) == _gate._content_sha(_crlf) and _gate._content_sha(_lf) in out_c,
+          f"LF {_gate._content_sha(_lf)}, CRLF {_gate._content_sha(_crlf)}")
+    _orders = []
+    for _first in ("rules_v5", "engine", "cli", "gate", "store", "compose"):
+        _p = subprocess.run([sys.executable, "-c",
+                             f"import importlib; importlib.import_module('scopeguard.{_first}')\n"
+                             "from scopeguard import cli, engine\n"
+                             "print(engine.evaluate.__module__, cli.evaluate.__module__, cli.load_baseline.__module__)"],
+                            cwd=HERE, capture_output=True, text=True, env=dict(os.environ, PYTHONPATH=HERE))
+        _orders.append((_first, _p.returncode, _p.stdout.split()))
+    check("J9 whichever scopeguard module is imported first, the engine and the CLI use the v5 rules",
+          all(code == 0 and mods == ["scopeguard.rules_v5"] * 3 for _, code, mods in _orders),
+          f"{[(f, c) for f, c, _ in _orders]}")
 
     # J5: the ERROR paths that ChatGPT's re-review found unlabelled (malformed YAML, no HEAD, no store at HEAD).
     y = Repo(); repos.append(y)

@@ -475,7 +475,8 @@ check("SAD-1", "card -> B with data class SAD: B receives sensitive authenticati
 
 # Per-change budget: running out must fail closed (REVIEW, all unresolved systems in one finding), never PASS.
 def _with(name, value, fn):
-    m = sys.modules.get("v4patch") or (mod if "mod" in globals() else None)
+    # with --patch: the prototype's module; without it: the rules the engine was ported to (scopeguard/rules_v5.py)
+    m = sys.modules.get("v4patch") or (mod if "mod" in globals() else None) or sys.modules.get("scopeguard.rules_v5")
     if m is None or not hasattr(m, name):
         return False, f"prototype has no {name}"
     old = getattr(m, name)

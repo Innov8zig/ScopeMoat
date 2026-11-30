@@ -169,3 +169,10 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+# The v5 rules (scopeguard/rules_v5.py) also extend the CLI's baseline loader to read evidence fixtures.
+from scopeguard import rules_v5 as _rules  # noqa: E402
+
+_rules.install_cli(sys.modules[__name__])
+

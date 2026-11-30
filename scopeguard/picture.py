@@ -60,8 +60,8 @@ def mermaid(result, ops=None, title=None):
         lines.append(f'  err["Relate could not answer: REVIEW REQUIRED"]')
     elif not rec.get("new"):
         lines.append('  none["Relate: no new path to the CDE"]')
-    starts, cdes, change_edges, n_edges, notes = set(), set(), [], 0, []
-    ids = {}
+    # collect every returned path first: one declaration per system (roles merged), one edge per hop
+    roles, edges, notes, ids = {}, {}, [], {}
 
     def _id(name):  # one sequential id per exact system name in this diagram
         return ids.setdefault(name, f"n{len(ids)}")
@@ -70,11 +70,13 @@ def mermaid(result, ops=None, title=None):
         if not row:
             continue
         path, ev, ch = row["path"], row["evidence"], row["changes"]
-        starts.add(path[0])
-        cdes.add(path[-1])
         for i, v in enumerate(path):
-            tag = "<br/>enters scope" if i == 0 else "<br/>CDE" if i == len(path) - 1 else ""
-            lines.append(f'  {_id(v)}["{v}{tag}"]')
+            _id(v)
+            r = roles.setdefault(v, set())
+            if i == 0:
+                r.add("start")
+            if i == len(path) - 1:
+                r.add("cde")
         if not any(ch):  # the change is not on the path (for example it put the path's end into the CDE)
             for t in attribution(result, row, ops):
                 notes.append(f"{name}: opened by {t}")
@@ -82,13 +84,20 @@ def mermaid(result, ops=None, title=None):
             label = "open" if ev[i] == "none" else ev[i]
             if ch[i]:
                 label = f"NEW, {label}: {attach.get(tuple(ch[i]), ' -- '.join(ch[i]))}"
-                change_edges.append(n_edges)
-            lines.append(f'  {_id(a)} -->|"{label}"| {_id(b)}')
-            n_edges += 1
-    for v in sorted(starts):
-        lines.append(f"  style {_id(v)} fill:{COLORS['start']}")
-    for v in sorted(cdes):
-        lines.append(f"  style {_id(v)} fill:{COLORS['cde']},stroke:{COLORS['change']}")
+            edges.setdefault((a, b), (label, bool(ch[i])))
+    for v in ids:
+        tag = "<br/>CDE" if "cde" in roles[v] else "<br/>enters scope" if "start" in roles[v] else ""
+        lines.append(f'  {ids[v]}["{v}{tag}"]')
+    change_edges = []
+    for n, ((a, b), (label, is_change)) in enumerate(edges.items()):
+        lines.append(f'  {ids[a]} -->|"{label}"| {ids[b]}')
+        if is_change:
+            change_edges.append(n)
+    for v in ids:
+        if "cde" in roles[v]:
+            lines.append(f"  style {ids[v]} fill:{COLORS['cde']},stroke:{COLORS['change']}")
+        elif "start" in roles[v]:
+            lines.append(f"  style {ids[v]} fill:{COLORS['start']}")
     for i in change_edges:
         lines.append(f"  linkStyle {i} stroke:{COLORS['change']},stroke-width:3px")
     lines.append("```")
@@ -97,12 +106,4 @@ def mermaid(result, ops=None, title=None):
         lines.append(f"Opened by (not on the path): {n}")
     lines.append(f"Source: Relate Cypher rows for the candidate (revision {(rec.get('candidate') or {}).get('revision', 'n/a')}); "
                  "yellow = system that enters scope, red outline = CDE system, red edge = the link the change opened.")
-    # one node line per system even if it appears on several paths
-    seen, out = set(), []
-    for l in lines:
-        if re.match(r"  n\d+\[", l):
-            if l in seen:
-                continue
-            seen.add(l)
-        out.append(l)
-    return "\n".join(out) + "\n"
+    return "\n".join(lines) + "\n"

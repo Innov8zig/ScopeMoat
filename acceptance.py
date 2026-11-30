@@ -4,6 +4,7 @@ Exit code 0 only if every REQUIRED check passes. PENDING checks belong to later
 milestones and are listed but do not affect the exit code.
 """
 import json
+import re
 import os
 import subprocess
 import sys
@@ -1123,6 +1124,25 @@ try:
         _c8e.close()
     _m8e = _pic.mermaid(_r8e, _ops8e) or ""
     _m8d_ok = _m8d_ok and _r8e.verdict == BLOCK and _edge(_m8e, _long[0], _long[1], "NEW, open: added by the change")
+    # overlapping paths (a -> l -> b and z -> a -> l -> b): one declaration per node, one edge per hop
+    _g8o = {"description": "K8o", "graph": {"systems": [
+        {"name": n, "zone": "z-" + n, "stores_pan": n == "card", "processes_pan": n == "card"}
+        for n in ("z", "a", "l", "b", "card")],
+        "links": [{"a": "z", "b": "a", "segmentation": "none"},
+                  {"a": "a", "b": "l", "segmentation": "none", "relay": {"a": {"status": "usable"}}},
+                  {"a": "l", "b": "b", "segmentation": "restricted"}], "flows": [], "secures": []}}
+    _p8o = os.path.join(GATE_DIR, "k8o.json")
+    json.dump(_g8o, open(_p8o, "w", encoding="utf-8"))
+    _c8o, _ = _cli.load_baseline(_p8o)
+    try:
+        _r8o = evaluate(_c8o, [{"op": "add", "rel": "SENDS", "source": "card", "target": "b", "data": "PAN"}])
+    finally:
+        _c8o.close()
+    _m8o = _pic.mermaid(_r8o, []) or ""
+    _decl = [l for l in _m8o.splitlines() if re.match(r"  n\d+\[", l)]
+    _edges = [l for l in _m8o.splitlines() if "-->" in l]
+    _m8d_ok = (_m8d_ok and {"a", "z"} <= set(_r8o.entered_scope) and len(_decl) == len({l.split("[")[0] for l in _decl}) == 4
+               and len(_edges) == len(set(_edges)) == 3)
     check("K8 the path picture is drawn from Relate's rows: BI -> orders-api -> checkout-api with the new attachment "
           "marked; a changed row changes the picture; no new path says so; names differing only in punctuation or "
           "after a long shared prefix stay distinct nodes",
@@ -1159,6 +1179,35 @@ try:
     check("K13 CDE-promotion attribution follows the evidence (the PAN flow), with or without an unrelated added link "
           "touching the promoted system or a redundant re-add of a link on its route; neither is blamed",
           all(v == "BLOCK" and o == [_want13] for v, o in _o13.values()), f"{_o13}")
+    # K13b: R2 tests 'open in either direction'. Baseline b -> a open, a -> b missing: adding a--b widens a -> b but
+    # changes nothing R2 tests, so the PAN flow is credited. With no baseline a--b at all, both causes are named.
+    _g13b = json.loads(json.dumps(_g13))
+    _g13b["graph"]["links"][2] = {"a": "a", "b": "b", "segmentation": "missing", "from": {"b": "none"}}
+    _g13c = json.loads(json.dumps(_g13))
+    del _g13c["graph"]["links"][2]
+    _o13b = {}
+    for _lbl, _g, _extra in (("asymmetric, flow only", _g13b, []),
+                             ("asymmetric, flow + a--b", _g13b, [{"op": "add", "rel": "CONNECTS_TO", "source": "a",
+                                                                  "target": "b", "segmentation": "none"}]),
+                             ("no a--b, flow + a--b", _g13c, [{"op": "add", "rel": "CONNECTS_TO", "source": "a",
+                                                               "target": "b", "segmentation": "none"}])):
+        _ops = [{"op": "add", "rel": "SENDS", "source": "b", "target": "card", "data": "PAN"}] + _extra
+        _c, _ = _cli.load_baseline(_mini(_g, "k13b"))
+        try:
+            _r = evaluate(_c, _ops)
+        finally:
+            _c.close()
+        _l = []
+        _cli.report(_r, _l.append, ops=_ops)
+        _o13b[_lbl] = (_r.verdict, [l for l in _l if l.startswith("Opened by")])
+    _both = _o13b["no a--b, flow + a--b"][1]
+    check("K13b R2 attribution compares the condition R2 tests (open in either direction): a link that only widens an "
+          "already-open pair is not blamed; when both the link and the endpoint's promotion are needed, both are named",
+          _o13b["asymmetric, flow only"] == ("BLOCK", [_want13]) and _o13b["asymmetric, flow + a--b"] == ("BLOCK", [_want13])
+          and _o13b["no a--b, flow + a--b"][0] == "BLOCK"
+          and any("(new link a -- b), which puts a in the CDE (R2: a -> b)" in l for l in _both)
+          and any("new PAN flow b -> card, which puts b in the CDE and so a" in l for l in _both),
+          f"{_o13b}")
     # K14: --picture never overwrites a file, and refuses an input of the evaluation
     _d14 = tempfile.mkdtemp(prefix="scopeguard-pic-")
     _ch14 = os.path.join(_d14, "change.json")

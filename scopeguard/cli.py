@@ -106,41 +106,50 @@ def _link_text(op):
     return f"{what} (new link {op['source']} -- {op['target']})"
 
 
-def _promotion(v, promoted, ops, seen=None, changed=None):
-    """Follow the evidence that put v into the CDE back to an operation in the change: an added link on v's
-    finding route, or an added card-data flow between two systems on it. When that route ends at another promoted
-    system, follow that one. Never credit a link merely because it touches v."""
+def _link_mattered(rule, pair, changed, conds):
+    """Did adding this link change what the promotion rule tests? R1S and R2 test 'open in either direction', R2C
+    'open or restricted in either direction' (rules_v5.scope_of), so widening one direction when the other was
+    already open changes nothing for them. Other rules: the link must have created or widened a direction."""
+    key = tuple(sorted(pair))
+    c = (conds or {}).get(key)
+    if rule in ("R1S", "R2") and c is not None:
+        return c["open_after"] and not c["open_before"]
+    if rule == "R2C" and c is not None:
+        return c["possible_after"] and not c["possible_before"]
+    return changed is None or key in changed
+
+
+def _promotion(v, promoted, ops, seen=None, changed=None, conds=None):
+    """Follow the evidence that put v into the CDE back to what in the change caused it: an added link that changed
+    the condition v's rule tests, an added card-data flow on v's route or at v itself, and, when v's route ends at
+    another promoted system, that system's cause too. When both a link and an endpoint promotion were needed, both
+    are named. Never credit a link merely because it touches v or sits on v's route."""
     seen = (seen or set()) | {v}
     f = promoted[v]
-    hops = list(zip(f.path, f.path[1:]))
+    route = f"({f.rule}: {' -> '.join(f.path)})" if f.path else f"({f.rule})"
     texts = []
-    for a, b in hops:
+    for a, b in zip(f.path, f.path[1:]):
         op = _op_for((a, b), ops)
-        if op and changed is not None and tuple(sorted((a, b))) not in changed:
-            op = None  # the link was already there with the same evidence: re-adding it changed nothing
-        if op:
-            texts.append(f"{_link_text(op)}, which puts {v} in the CDE ({f.rule}: {' -> '.join(f.path)}); "
-                         f"this path reaches the CDE at {v}")
+        if op and _link_mattered(f.rule, (a, b), changed, conds):
+            texts.append(f"{_link_text(op)}, which puts {v} in the CDE {route}")
         for o in ops or []:
             if (o.get("op") == "add" and o.get("rel") == "SENDS" and o.get("data") in ("PAN", "SAD")
                     and (o["source"], o["target"]) in ((a, b), (b, a))):
-                texts.append(f"new {o['data']} flow {o['source']} -> {o['target']}, which puts {v} in the CDE "
-                             f"({f.rule}: {' -> '.join(f.path)}); this path reaches the CDE at {v}")
+                texts.append(f"new {o['data']} flow {o['source']} -> {o['target']}, which puts {v} in the CDE {route}")
     if not f.path and f.rule == "R1":  # handles card data itself: an added card-data flow at v is the cause
         for o in ops or []:
             if (o.get("op") == "add" and o.get("rel") == "SENDS" and o.get("data") in ("PAN", "SAD")
                     and v in (o["source"], o["target"])):
                 texts.append(f"new {o['data']} flow {o['source']} -> {o['target']}, which puts {v} in the CDE (R1)")
-    if texts:
-        return texts
     nxt = f.path[-1] if f.path else None
     if nxt and nxt != v and nxt in promoted and nxt not in seen:
-        inner = _promotion(nxt, promoted, ops, seen, changed)
+        inner = _promotion(nxt, promoted, ops, seen, changed, conds)
         if inner and not inner[0].startswith("cause not traced"):
-            return [f"{t.split(', which puts ')[0]}, which puts {nxt} in the CDE and so {v} "
-                    f"({f.rule}: {' -> '.join(f.path)}); this path reaches the CDE at {v}" for t in inner]
-    return [f"cause not traced: the change puts {v} in the CDE ({f.rule}: {' -> '.join(f.path)}), but no single "
-            "added link or card-data flow on that route was found; review the whole change"]
+            texts += [f"{t.split(', which puts ')[0]}, which puts {nxt} in the CDE and so {v} {route}" for t in inner]
+    if texts:
+        return texts
+    return [f"cause not traced: the change puts {v} in the CDE {route}, but no single added link or card-data flow "
+            "on that route was found; review the whole change"]
 
 
 def attribution(result, row, ops):
@@ -159,8 +168,11 @@ def attribution(result, row, ops):
     for v in reversed(row["path"]):
         if v in promoted:
             rec = getattr(result, "reach", None) or {}
-            changed = {tuple(p) for p in ((rec.get("candidate") or {}).get("evidence_changes") or [])}
-            texts.extend(_promotion(v, promoted, ops, changed=changed))
+            cand = rec.get("candidate") or {}
+            changed = {tuple(p) for p in (cand.get("evidence_changes") or [])}
+            conds = {tuple(c["pair"]): c for c in (cand.get("pair_conditions") or [])}
+            texts.extend(f"{t}; this path reaches the CDE at {v}" for t in _promotion(v, promoted, ops, changed=changed,
+                                                                                     conds=conds))
             break  # the path reaches the CDE at its first promoted system from the end
     if not texts:
         texts.append("not traced to a single attachment: the change altered evidence on or around this path "

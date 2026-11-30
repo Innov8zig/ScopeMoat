@@ -188,8 +188,24 @@ class Provider:
         self.record = {"state": self.state, "revision": tok, "graph_identity": actual_identity, "query": query.strip(),
                        "params": params, "rows": [dict(r) for r in result_rows],
                        # added links that created or widened a direction (a redundant re-add changes nothing)
-                       "evidence_changes": sorted({tuple(r["change"]) for r in rows if r["change"]})}
+                       "evidence_changes": sorted({tuple(r["change"]) for r in rows if r["change"]}),
+                       # per added link: was the pair open / reachable in either direction before and after
+                       "pair_conditions": self._pair_conditions(m, added)}
         return found
+
+    def _pair_conditions(self, m, added):
+        if self.before is None:
+            return []
+        d0, d1 = self.before.directions()[0], m.directions()[0]
+        out = []
+        for pair in sorted({change_id(a, b) for a, b in added}):
+            x, y = pair
+            segs0 = [d0.get(k, {}).get("seg") for k in ((x, y), (y, x))]
+            segs1 = [d1.get(k, {}).get("seg") for k in ((x, y), (y, x))]
+            out.append({"pair": list(pair), "open_before": "none" in segs0, "open_after": "none" in segs1,
+                        "possible_before": bool({"none", "restricted"} & set(segs0)),
+                        "possible_after": bool({"none", "restricted"} & set(segs1))})
+        return out
 
     def _witness_problem(self, path, ev, ch, written, cde):
         """Check the returned witness hop by hop against the evidence this evaluation wrote: each hop exists with

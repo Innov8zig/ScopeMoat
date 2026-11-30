@@ -1,0 +1,38 @@
+{
+  "trace": "t3/runs/20261130T025027Z_bi_order_status/trace.json",
+  "ref": "HEAD",
+  "commit": "90c8558f2d87a5baf4168547ce8174d7df7515f8",
+  "python": "C:\\Users\\danzi\\Tools\\ScopeGuard\\.venv\\Scripts\\python.exe",
+  "engine_override_removed": true,
+  "rows": [
+    {
+      "candidate": "blocked change (trace attempt 0)",
+      "commit_exit": 1,
+      "committed": false,
+      "verdict": "VERDICT:  BLOCK: 1 system(s) enter scope, 0 move into the CDE",
+      "engine_line": "Engine:   scopeguard/engine.py (committed; rules v5: scopeguard/rules_v5.py sha256 2f047a79c26e)",
+      "default_engine": true,
+      "feature_contract": true,
+      "feature_notes": [
+        "simulated read: bi-dashboards -> orders-api -> orders-db: order 1001 is 'shipped' (seeded 'shipped')"
+      ],
+      "environment_error": false,
+      "hook_output": "ScopeGuard commit gate: staged deploy/compose.yaml vs HEAD, baseline graph/brightline.rl at HEAD\nEngine:   scopeguard/engine.py (committed; rules v5: scopeguard/rules_v5.py sha256 2f047a79c26e)\nBaseline: graph/brightline.rl at HEAD (sha256 cc306174b2cd; Brightline Outfitters core environment, no overrides (fictional); restricted_hops=in_scope) plus deploy/compose.yaml at HEAD\nNetwork links changed by the staged file:\n  + bi-dashboards -- orders-api (open, share orders-db-net)\n  + bi-dashboards -- orders-db (open, share orders-db-net)\nBefore:   8 CDE, 13 other in scope\nAfter:    8 CDE, 14 other in scope\nVERDICT:  BLOCK: 1 system(s) enter scope, 0 move into the CDE\nCoverage: judged only on the systems, links, data flows and security services modeled in this graph. A scoping aid, not a QSA assessment.\nEnters scope:\n  [R4R] bi-dashboards (other in scope): reaches CDE through a system with restricted CDE access (bi-dashboards -> orders-api -> checkout-api)\nCommit blocked by ScopeGuard (exit 1). Fix the change or ask for human review.\n"
+    },
+    {
+      "candidate": "model candidate (attempt 1)",
+      "commit_exit": 0,
+      "committed": true,
+      "verdict": "VERDICT:  PASS: no modeled scope expansion (no network links added or removed in the model)",
+      "engine_line": "Engine:   scopeguard/engine.py (committed; rules v5: scopeguard/rules_v5.py sha256 2f047a79c26e)",
+      "default_engine": true,
+      "feature_contract": true,
+      "feature_notes": [
+        "simulated read: bi-dashboards -> data-warehouse -> orders-db: order 1001 is 'shipped' (seeded 'shipped')"
+      ],
+      "environment_error": false,
+      "hook_output": "[clean-replay c86987c] model candidate (attempt 1)\n 1 file changed, 2 insertions(+)\nScopeGuard commit gate: staged deploy/compose.yaml vs HEAD, baseline graph/brightline.rl at HEAD\nEngine:   scopeguard/engine.py (committed; rules v5: scopeguard/rules_v5.py sha256 2f047a79c26e)\nBaseline: graph/brightline.rl at HEAD (sha256 cc306174b2cd; Brightline Outfitters core environment, no overrides (fictional); restricted_hops=in_scope) plus deploy/compose.yaml at HEAD\nNetwork links changed by the staged file:\n  (none)\nVERDICT:  PASS: no modeled scope expansion (no network links added or removed in the model)\nCoverage: judged only on the systems, links, data flows and security services modeled in this graph. A scoping aid, not a QSA assessment.\n"
+    }
+  ],
+  "pass": true
+}

@@ -207,9 +207,8 @@ def _picture(result, ops, path, out):
     from scopeguard import picture
     text = picture.mermaid(result, ops, title=f"{COMPOSE}: staged change vs HEAD")
     if text:
-        with open(path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(text)
-        out(f"Picture:  {path} (Mermaid, drawn from Relate's rows)")
+        ok, msg = picture.write(path, text, inputs=(os.path.abspath(COMPOSE),))
+        out(f"Picture:  {msg}" if ok else f"Picture:  not written: {msg}")
 
 
 def run(cwd=".", out=print, explain=False, picture=None):

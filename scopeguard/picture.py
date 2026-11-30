@@ -6,13 +6,32 @@ writes a Mermaid flowchart (GitHub, VS Code and most Markdown viewers render it)
 a candidate row of the query: the path's systems, each hop's segmentation evidence, and the change id on the hop
 the change opened. Nothing is recomputed here; with no new path the file says so.
 """
+import hashlib
+import os
 import re
 
 COLORS = {"change": "#d62728", "cde": "#ffd7d7", "start": "#fff3c4"}
 
 
 def _id(name):
-    return "n_" + re.sub(r"[^A-Za-z0-9_]", "_", name)
+    """One Mermaid id per exact system name (a readable prefix plus a hash, so 'a-b' and 'a_b' differ)."""
+    return "n_" + re.sub(r"[^A-Za-z0-9]", "", name)[:24] + "_" + hashlib.sha256(name.encode()).hexdigest()[:8]
+
+
+def write(path, text, inputs=()):
+    """Write a picture without ever replacing an existing file (or an input of this evaluation).
+    Returns (ok, message)."""
+    full = os.path.abspath(path)
+    if any(os.path.abspath(i) == full for i in inputs if i):
+        return False, f"{path} is an input of this evaluation; choose another file"
+    try:
+        with open(full, "x", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+    except FileExistsError:
+        return False, f"{path} already exists; ScopeGuard never overwrites a file (choose a new name)"
+    except OSError as e:
+        return False, f"{path}: {e}"
+    return True, f"{path} (Mermaid, drawn from Relate's rows)"
 
 
 def mermaid(result, ops=None, title=None):

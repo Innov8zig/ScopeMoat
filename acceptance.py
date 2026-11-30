@@ -1087,24 +1087,144 @@ try:
             _row["path"] = ["bi-dashboards", "relate-said-this", "checkout-api"]
     _m8b = _pic.mermaid(_r8b, _ops8) or ""
     _m8c = _pic.mermaid(_no_cy, _ops8) or ""
+    # names that differ only in punctuation keep distinct nodes: a-b -> a_b -> b is drawn as two nodes, not a self-loop
+    _g8 = {"description": "K8", "graph": {"systems": [
+        {"name": n, "zone": z, "stores_pan": p, "processes_pan": p}
+        for n, z, p in (("a-b", "z1", False), ("a_b", "z2", False), ("b", "z3", True))],
+        "links": [{"a": "a_b", "b": "b", "segmentation": "restricted"}], "flows": [], "secures": []}}
+    _p8 = os.path.join(GATE_DIR, "k8.json")
+    json.dump(_g8, open(_p8, "w", encoding="utf-8"))
+    _c8, _ = _cli.load_baseline(_p8)
+    try:
+        _ops8d = [{"op": "add", "rel": "CONNECTS_TO", "source": "a-b", "target": "a_b", "segmentation": "none"}]
+        _r8d = evaluate(_c8, _ops8d)
+    finally:
+        _c8.close()
+    _m8d = _pic.mermaid(_r8d, _ops8d) or ""
+    _m8d_ok = (_r8d.verdict == BLOCK and _pic._id("a-b") != _pic._id("a_b")
+               and f'{_pic._id("a-b")} -->|"NEW, open: added by the change"| {_pic._id("a_b")}' in _m8d
+               and f'{_pic._id("a_b")} -->|"restricted"| {_pic._id("b")}' in _m8d)
     check("K8 the path picture is drawn from Relate's rows: BI -> orders-api -> checkout-api with the new attachment "
-          "marked; a changed row changes the picture; no new path says so",
-          "```mermaid" in _m8 and '-->|"NEW, open: bi-dashboards joins orders-db-net"| n_orders_api' in _m8
-          and '-->|"restricted"| n_checkout_api' in _m8 and "relate-said-this" in _m8b and "orders_api" not in _m8b
+          "marked; a changed row changes the picture; no new path says so; a-b and a_b stay distinct nodes",
+          "```mermaid" in _m8
+          and f'{_pic._id("bi-dashboards")} -->|"NEW, open: bi-dashboards joins orders-db-net"| {_pic._id("orders-api")}' in _m8
+          and f'{_pic._id("orders-api")} -->|"restricted"| {_pic._id("checkout-api")}' in _m8
+          and "relate-said-this" in _m8b and _pic._id("orders-api") not in _m8b
+          and _m8d_ok
           and "Relate: no new path to the CDE" in _m8c,
           "picture follows the rows" if "relate-said-this" in _m8b else "picture ignores the rows")
+
+    # K13-K16: ChatGPT review of 208bcf9 (Nov 30)
+    # K13: promotion attribution follows the evidence; an unrelated link touching the promoted system is never blamed
+    _g13 = {"description": "K13", "graph": {"systems": [_sys("s"), _sys("u"), _sys("a"), _sys("b"), _sys("x"), _sys("card", True)],
+            "links": [{"a": "s", "b": "u", "segmentation": "none"},
+                      {"a": "u", "b": "a", "segmentation": "none", "relay": {"u": {"status": "usable"}}},
+                      {"a": "a", "b": "b", "segmentation": "none"}], "flows": [], "secures": []}}
+    _o13 = {}
+    for _lbl, _extra in (("flow only", []), ("flow + a--x", [{"op": "add", "rel": "CONNECTS_TO", "source": "a",
+                                                              "target": "x", "segmentation": "none"}])):
+        _ops13 = [{"op": "add", "rel": "SENDS", "source": "b", "target": "card", "data": "PAN"}] + _extra
+        _c13, _ = _cli.load_baseline(_mini(_g13, "k13"))
+        try:
+            _r13 = evaluate(_c13, _ops13)
+        finally:
+            _c13.close()
+        _l13 = []
+        _cli.report(_r13, _l13.append, ops=_ops13)
+        _o13[_lbl] = (_r13.verdict, [l for l in _l13 if l.startswith("Opened by")])
+    _want13 = "Opened by:   new PAN flow b -> card, which puts b in the CDE and so a (R2: a -> b); this path reaches the CDE at a"
+    check("K13 CDE-promotion attribution follows the evidence (the PAN flow), with or without an unrelated added link "
+          "touching the promoted system; that link is never blamed",
+          all(v == "BLOCK" and o == [_want13] for v, o in _o13.values()), f"{_o13}")
+    # K14: --picture never overwrites a file, and refuses an input of the evaluation
+    _d14 = tempfile.mkdtemp(prefix="scopeguard-pic-")
+    _ch14 = os.path.join(_d14, "change.json")
+    shutil.copy(os.path.join(HERE, "changes", "bi_to_orders.json"), _ch14)
+    _before14 = open(_ch14, "rb").read()
+    _p14a = subprocess.run([sys.executable, "-m", "scopeguard", "check", STORE, _ch14, "--picture", _ch14], cwd=_d14,
+                           capture_output=True, text=True, encoding="utf-8", env=_env)
+    _other14 = os.path.join(_d14, "existing.md")
+    open(_other14, "w").write("keep me")
+    _p14b = subprocess.run([sys.executable, "-m", "scopeguard", "check", STORE, _ch14, "--picture", _other14], cwd=_d14,
+                           capture_output=True, text=True, encoding="utf-8", env=_env)
+    _new14 = os.path.join(_d14, "path.md")
+    _p14c = subprocess.run([sys.executable, "-m", "scopeguard", "check", STORE, _ch14, "--picture", _new14], cwd=_d14,
+                           capture_output=True, text=True, encoding="utf-8", env=_env)
+    check("K14 --picture never overwrites: refuses the change file it evaluated and any existing file; writes a new one",
+          _p14a.returncode == 1 and open(_ch14, "rb").read() == _before14 and "not written" in _p14a.stdout
+          and _p14b.returncode == 1 and open(_other14).read() == "keep me" and "not written" in _p14b.stdout
+          and _p14c.returncode == 1 and os.path.exists(_new14) and "```mermaid" in open(_new14).read(),
+          f"input kept {open(_ch14, 'rb').read() == _before14}; existing kept {open(_other14).read() == 'keep me'}; new written {os.path.exists(_new14)}")
+    shutil.rmtree(_d14, ignore_errors=True)
+    # K15: the model and its fingerprint come from one snapshot; a fingerprint failure is REVIEW, not ERROR
+    _orig_gi = _reach.graph_identity
+    _calls = {"n": 0}
+    def _gi_with_write(conn):
+        _calls["n"] += 1
+        if _calls["n"] == 2:  # after the model's reads, before the closing fingerprint
+            conn.execute("MATCH (:System {name:'s'})-[r:CONNECTS_TO]-(:System {name:'a'}) DELETE r")
+        return _orig_gi(conn)
+    _c15, _ = _cli.load_baseline(_mini(_g12a, "k15"))
+    try:
+        _reach.graph_identity = _gi_with_write
+        try:
+            _m15 = _v5.Model.from_conn(_c15)
+        finally:
+            _reach.graph_identity = _orig_gi
+        try:
+            _v5.scope_of(_m15, False, transit=_reach.Provider(_c15, "baseline"))
+            _stale = "accepted"
+        except _reach.Unavailable as _e:
+            _stale = str(_e)
+        _reach.graph_identity = lambda conn: 1 / 0
+        try:
+            _r15 = evaluate(_c15, [{"op": "add", "rel": "CONNECTS_TO", "source": "x", "target": "s", "segmentation": "none"}])
+            _fp = _r15.verdict
+        except Exception as _e:
+            _fp = f"exception {type(_e).__name__}"
+        finally:
+            _reach.graph_identity = _orig_gi
+    finally:
+        _c15.close()
+    check("K15 a graph that changes while the model is read is refused (REVIEW); a fingerprint that cannot be read is "
+          "REVIEW, not ERROR",
+          "changed while the model was being read" in _stale and _fp == REVIEW, f"stale: {_stale[:80]}; fingerprint failure: {_fp}")
+    # K16: a well-shaped Relate row asserting a hop that was never written is refused
+    _ov = _reach.Provider._validate
+    def _inject(self, rev, rows_, tok, rows, cde, skip):
+        if self.state == "candidate":
+            rows_ = list(rows_) + [{"system": "s", "path": ["s", "a", "b"], "rels": ["s->a", "a->b"],
+                                    "evidence": ["none", "none"], "changes": [None, None]}]
+        return _ov(self, rev, rows_, tok, rows, cde, skip)
+    _g16 = {"description": "K16", "graph": {"systems": [_sys("s"), _sys("a"), _sys("b"), _sys("card", True)],
+            "links": [{"a": "s", "b": "a", "segmentation": "none"}, {"a": "b", "b": "card", "segmentation": "none"}],
+            "flows": [], "secures": []}}
+    _c16, _ = _cli.load_baseline(_mini(_g16, "k16"))
+    try:
+        _clean16 = evaluate(_c16, [{"op": "add", "rel": "SENDS", "source": "s", "target": "a", "data": "TOKEN"}]).verdict
+        _reach.Provider._validate = _inject
+        try:
+            _r16 = evaluate(_c16, [{"op": "add", "rel": "SENDS", "source": "s", "target": "a", "data": "TOKEN"}])
+        finally:
+            _reach.Provider._validate = _ov
+    finally:
+        _c16.close()
+    check("K16 a Relate row that asserts a hop with no written evidence is refused (REVIEW), never a BLOCK on it",
+          _r16.verdict == REVIEW and not _r16.entered_scope and any("does not support" in p for p in _r16.problems),
+          f"clean {_clean16}; injected {_r16.verdict} {_r16.problems[:1]}")
 
     # K7: Relate's answer matches the v5 rule on every shipped fixture and case and on random graphs
     _xc = subprocess.run([sys.executable, os.path.join(HERE, "blind", "v5", "reach_crosscheck.py"), "60"], cwd=HERE,
                          capture_output=True, text=True, encoding="utf-8", timeout=600, env=_env)
-    _xl = [l for l in _xc.stdout.splitlines() if l.startswith(("shipped fixtures", "fixture x case", "membership"))]
+    _inv = json.load(open(os.path.join(HERE, "blind", "v5", "reach_inventory.json"), encoding="utf-8"))
+    _xl = [l for l in _xc.stdout.splitlines() if l.startswith(("inventory", "shipped fixtures", "fixture x case", "membership"))]
     check("K7 Relate's reachability matches the v5 transit rule (same systems in scope) on every shipped fixture and "
-          "case (all of them loaded and compared) and on 180 random graphs (blind/v5/reach_crosscheck.py)",
+          "case in the inventory (none missing, unlisted or unparsable; exact comparison count) and on 180 random graphs (blind/v5/reach_crosscheck.py)",
           _xc.returncode == 0 and any(l.startswith("membership mismatches") and l.endswith(": 0") for l in _xl)
-          and any(l == f"shipped fixtures loaded: {_n} of {_n}" and int(_n) >= 40
-                  for l in _xc.stdout.splitlines() if l.startswith("shipped fixtures loaded:")
-                  for _n in [l.split()[3]])
-          and any(l.startswith("fixture x case comparisons:") and int(l.split(":")[1].split(";")[0]) >= 500 for l in _xl),
+          and f"inventory: {len(_inv['fixtures'])} fixtures, {len(_inv['cases'])} cases; problems: 0" in _xc.stdout
+          and f"shipped fixtures loaded: {len(_inv['fixtures'])} of {len(_inv['fixtures'])}" in _xc.stdout
+          and f"fixture x case comparisons: {_inv['expected_comparisons']};" in _xc.stdout
+          and len(_inv["fixtures"]) >= 46 and len(_inv["cases"]) >= 30,
           "; ".join(_xl) or (_xc.stdout + _xc.stderr)[-300:])
 
     # J5: the ERROR paths that ChatGPT's re-review found unlabelled (malformed YAML, no HEAD, no store at HEAD).

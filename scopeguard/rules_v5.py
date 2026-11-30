@@ -36,7 +36,14 @@ class Model:
 
     @classmethod
     def from_conn(cls, conn):
+        """Read the model. The graph fingerprint is taken before and after the reads; if it cannot be taken, or
+        the graph changed while it was read, the model carries no identity and the Relate check returns REVIEW."""
         m = cls()
+        m.source_identity, m.identity_problem = None, None
+        try:
+            first = reach.graph_identity(conn)
+        except Exception as e:
+            first, m.identity_problem = None, f"the graph fingerprint could not be read: {type(e).__name__}: {e}"
         for r in conn.execute("MATCH (s:System) RETURN s.name AS n, s.zone AS z, s.stores_pan AS s, s.processes_pan AS p, "
                               "s.forwarding AS fw"):
             m.zone[r["n"]] = r["z"]
@@ -54,7 +61,15 @@ class Model:
         for r in conn.execute("MATCH (a:System)-[:SECURES]->(b:System) RETURN a.name AS a, b.name AS b"):
             m.secures.append((r["a"], r["b"]))
         m.policy = E.hop_policy(conn)
-        m.source_identity = reach.graph_identity(conn)
+        if first is not None:
+            try:
+                second = reach.graph_identity(conn)
+            except Exception as e:
+                second, m.identity_problem = None, f"the graph fingerprint could not be read: {type(e).__name__}: {e}"
+            if second is not None and second != first:
+                m.identity_problem = "the graph changed while the model was being read"
+            elif second is not None:
+                m.source_identity = first
         return m
 
     def conflicts_now(self):
@@ -65,6 +80,7 @@ class Model:
         c = Model()
         c.zone, c.pan, c.policy, c.common = dict(self.zone), set(self.pan), self.policy, set(self.common)
         c.source_identity = getattr(self, "source_identity", None)
+        c.identity_problem = getattr(self, "identity_problem", None)
         c.links = [json.loads(json.dumps(l)) for l in self.links]
         c.flows = [dict(f) for f in self.flows]
         c.secures = list(self.secures)

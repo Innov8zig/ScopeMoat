@@ -82,19 +82,27 @@ def main():
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 300
     stats = {"cases": 0, "mismatch": [], "paths_differ": 0, "label_only": 0, "label_example": None}
     from scopeguard import cli
-    fixtures = (glob.glob(os.path.join(ROOT, "fixtures", "t1_*.json")) + [os.path.join(ROOT, "graph", "brightline.rl")]
-                + glob.glob(os.path.join(ROOT, "blind", "v4", "fixtures", "*.json"))
-                + glob.glob(os.path.join(HERE, "fixtures", "*.json"))
-                + glob.glob(os.path.join(ROOT, "blind", "heldout", "fixtures", "*.json")))
-    cases = (sorted(glob.glob(os.path.join(ROOT, "blind", "cases", "*.json")))
-             + sorted(glob.glob(os.path.join(ROOT, "blind", "heldout", "cases", "*.json")))
-             + sorted(glob.glob(os.path.join(ROOT, "changes", "*.json"))))
+    inv = json.load(open(os.path.join(HERE, "reach_inventory.json"), encoding="utf-8"))
+    fixtures = [os.path.join(ROOT, f) for f in inv["fixtures"]]
+    cases = [os.path.join(ROOT, c) for c in inv["cases"]]
+    shipped = set(glob.glob(os.path.join(ROOT, "fixtures", "t1_*.json")) + [os.path.join(ROOT, "graph", "brightline.rl")]
+                  + glob.glob(os.path.join(ROOT, "blind", "v4", "fixtures", "*.json"))
+                  + glob.glob(os.path.join(HERE, "fixtures", "*.json"))
+                  + glob.glob(os.path.join(ROOT, "blind", "heldout", "fixtures", "*.json"))
+                  + glob.glob(os.path.join(ROOT, "blind", "cases", "*.json"))
+                  + glob.glob(os.path.join(ROOT, "blind", "heldout", "cases", "*.json"))
+                  + glob.glob(os.path.join(ROOT, "changes", "*.json")))
+    listed = set(fixtures) | set(cases) | {os.path.join(ROOT, e) for e in inv["excluded"]}
+    norm = lambda ps: {os.path.normpath(p) for p in ps}
+    inventory_problems = [f"missing: {os.path.relpath(p, ROOT)}" for p in sorted(norm(listed) - norm(shipped))]
+    inventory_problems += [f"shipped but not in reach_inventory.json: {os.path.relpath(p, ROOT)}"
+                           for p in sorted(norm(shipped) - norm(listed))]
     case_ops = []
     for c in cases:
         try:
             case_ops.append((os.path.basename(c), cli.load_json(c)["ops"]))
-        except Exception:
-            pass
+        except Exception as e:
+            inventory_problems.append(f"case does not parse: {os.path.relpath(c, ROOT)}: {type(e).__name__}: {e}")
     load_failed = []
     for fx in sorted(fixtures):
         for name, ops in [("(none)", [])] + case_ops:
@@ -127,6 +135,9 @@ def main():
                 conn.close()
                 os.unlink(t.name)
             done += 1
+    print(f"inventory: {len(inv['fixtures'])} fixtures, {len(inv['cases'])} cases; problems: {len(inventory_problems)}")
+    for p in inventory_problems:
+        print(f"  INVENTORY {p}")
     print(f"shipped fixtures loaded: {len(fixtures) - len(load_failed)} of {len(fixtures)}")
     for f in load_failed:
         print(f"  NOT LOADED {f}")
@@ -141,7 +152,10 @@ def main():
         only_py = {k: v for k, v in a.items() if b.get(k) != v}
         only_cy = {k: v for k, v in b.items() if a.get(k) != v}
         print(f"  {state}: python {only_py} cypher {only_cy}\n    {label[:1500]}")
-    if load_failed or not fixtures or fixed == 0:
+    if fixed != inv.get("expected_comparisons"):
+        print(f"FAIL: {fixed} fixture x case comparisons, the inventory expects {inv.get('expected_comparisons')}")
+        return 1
+    if inventory_problems or load_failed or not fixtures or fixed == 0:
         print("FAIL: shipped fixtures were not all compared; a cross-check without them proves nothing")
         return 1
     return 0 if not stats["mismatch"] else 1

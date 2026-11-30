@@ -143,6 +143,7 @@ class Provider:
         skip = sorted(skip)
         max_hops = self.max_hops or max(1, len(m.zone))
         params = {"eligible": ELIGIBLE, "policy": m.policy, "skip": skip}
+        self._policy = m.policy
         query = PATH_QUERY % {"max_hops": max_hops}
         conn = self.conn
         result_rows, rev = [], None
@@ -152,7 +153,10 @@ class Provider:
             actual_identity = graph_identity(conn)
         except Exception as e:
             raise Unavailable(f"Relate could not fingerprint the {self.state} graph: {type(e).__name__}: {e}") from e
-        if not expected_identity or actual_identity != expected_identity:
+        if not expected_identity:
+            raise Unavailable(f"the {self.state} model has no trustworthy graph identity: "
+                              f"{getattr(m, 'identity_problem', None) or 'not read from a Relate connection'}")
+        if actual_identity != expected_identity:
             raise Unavailable(f"the Relate connection holds a different graph than the one the {self.state} model was "
                               f"read from (model {expected_identity}, connection {actual_identity})")
         tok = token(self.state, rows, cde, skip, m.policy) + actual_identity
@@ -185,6 +189,36 @@ class Provider:
                        "params": params, "rows": [dict(r) for r in result_rows]}
         return found
 
+    def _witness_problem(self, path, ev, ch, written, cde):
+        """Check the returned witness hop by hop against the evidence this evaluation wrote: each hop exists with
+        the same segmentation and change pair; every hop after the first is forwarded; intermediates are outside
+        the CDE; operation labels survive the path. This checks Relate's answer; it does not search for paths."""
+        policy = self._policy
+        labels = None
+        for i, (a, b) in enumerate(zip(path, path[1:])):
+            w = written.get(f"{a}->{b}")
+            if w is None:
+                return f"no evidence {a} -> {b} was written"
+            if w["seg"] != ev[i] or (w["change"] or None) != (ch[i] or None) or w["seg"] not in ELIGIBLE:
+                return f"hop {a} -> {b} does not match its written evidence"
+            if i > 0:
+                if a in cde:
+                    return f"intermediate {a} is in the CDE"
+                if not (w["relay"] == "usable" or (w["relay"] == "unrecorded" and w["seg"] == "restricted"
+                                                    and policy == "in_scope")):
+                    return f"{a} does not forward toward {b}"
+                nxt = set()
+                for t in labels:
+                    for t2 in ([t] if ("any" in w["ops"] or t in w["ops"]) else (w["ops"] if t == "any" else [])):
+                        if w["op"] == "any" or t2 == "any" or t2 == w["op"]:
+                            nxt.add(t2 if w["op"] == "any" else w["op"])
+                labels = nxt
+                if not labels:
+                    return f"no operation survives {a} -> {b}"
+            else:
+                labels = {w["op"]}
+        return None
+
     def _validate(self, rev, result_rows, tok, rows, cde, skip):
         if len(rev) != 1 or not isinstance(rev[0], dict) or set(rev[0]) != {"token", "state", "edges", "cde"}:
             raise Unavailable(f"Relate returned a malformed revision answer for the {self.state}: {rev}")
@@ -195,6 +229,7 @@ class Provider:
             raise Unavailable(f"Relate holds {rev[0]['edges']} evidence edges and {rev[0]['cde']} CDE systems for the "
                               f"{self.state}; {len(rows)} and {len(cde)} were written")
         names = {r["x"] for r in rows} | {r["y"] for r in rows} | set(cde)
+        written = {r["rid"]: r for r in rows}
         found = {}
         for r in result_rows:
             if set(r) != {"system", "path", "rels", "evidence", "changes"}:
@@ -209,5 +244,9 @@ class Provider:
                           for c in ch))
             if not ok or r["system"] in skip or path[0] != r["system"] or path[-1] not in cde or r["system"] in found:
                 raise Unavailable(f"Relate returned a path row that does not answer the question: {r}")
+            problem = self._witness_problem(path, ev, ch, written, cde)
+            if problem:
+                raise Unavailable(f"Relate returned a path that the evidence written for the {self.state} does not "
+                                  f"support ({problem}): {' -> '.join(path)}")
             found[r["system"]] = (path, "R4R" if "restricted" in ev else "R4", r)
         return found

@@ -154,13 +154,30 @@ Each rule maps to the PCI SSC Information Supplement "Guidance for PCI DSS Scopi
 
 ### Relate finds the path (R4/R4R)
 
-Since Nov 30, 2026 the transit rule (R4/R4R on recorded facts) is answered by Relate, not by Python. For the baseline and for the candidate (the baseline with the change applied), `scopeguard/reach.py` writes the v5 per-direction evidence into the Relate working copy inside a transaction that is always rolled back, and runs one Cypher query: which systems outside the current scope reach a CDE system over eligible hops (segmentation `none` or `restricted`; every hop after the first forwarded by the system it leaves; operation labels narrowing as in v5), and by which path. Python applies the policy to Relate's answer: a system the candidate reaches and the baseline does not enters scope (BLOCK). If the query fails, or Relate answers for a different graph revision than the one written, the verdict is REVIEW REQUIRED and the commit is refused. The other v5 rules, and the worst-case and unknown-fact searches behind REVIEW, still run in Python.
+Since Nov 30, 2026 the transit rule (R4/R4R on recorded facts) is answered by Relate, not by Python. For the baseline and for the candidate (the baseline with the change applied), `scopeguard/reach.py` writes the v5 per-direction evidence into the Relate working copy inside a transaction that is always rolled back, and runs one Cypher query: which systems outside the current scope reach a CDE system over eligible hops (segmentation `none` or `restricted`; every hop after the first forwarded by the system it leaves; operation labels narrowing as in v5), and by which path. Python applies the policy to Relate's answer: a system the candidate reaches and the baseline does not enters scope (BLOCK). The answer is bound to the graph actually loaded: before anything is written, a Cypher fingerprint of the connection's systems, links, flows and baseline node must match the graph the model was read from. If that check fails, the query fails, Relate answers for a different revision than the one written, or any row is malformed, the verdict is REVIEW REQUIRED and the commit is refused. "Opened by" matches added links by their endpoint pair; when the change puts the path's end into the CDE it names that attachment, and when the cause cannot be traced to one attachment it says so. The other v5 rules, and the worst-case and unknown-fact searches behind REVIEW, still run in Python.
 
 The output names the path and the change that opened it; `--explain` adds the query, its parameters and the rows Relate returned:
 
 ```
 Relate path: bi-dashboards -> orders-api -> checkout-api  (Cypher on the Relate copy of the baseline with the change applied; no such path before the change)
-Opened by:   bi-dashboards joins orders-db-net (new link bi-dashboards -- orders-api, CONNECTS_TO:bi-dashboards--orders-api)
+Opened by:   bi-dashboards joins orders-db-net (new link bi-dashboards -- orders-api)
+```
+
+The same answer as a picture. `python -m scopeguard gate --picture path.md` (or `check ... --picture path.md`) writes it from Relate's rows; this one is the agent scenario's blocked change:
+
+```mermaid
+---
+title: "deploy/compose.yaml: staged change vs HEAD"
+---
+flowchart LR
+  n_bi_dashboards["bi-dashboards<br/>enters scope"]
+  n_orders_api["orders-api"]
+  n_checkout_api["checkout-api<br/>CDE"]
+  n_bi_dashboards -->|"NEW, open: bi-dashboards joins orders-db-net"| n_orders_api
+  n_orders_api -->|"restricted"| n_checkout_api
+  style n_bi_dashboards fill:#fff3c4
+  style n_checkout_api fill:#ffd7d7,stroke:#d62728
+  linkStyle 0 stroke:#d62728,stroke-width:3px
 ```
 
 `blind/v5/reach_crosscheck.py` compares Relate's answer with the v5 Python table on every shipped fixture and case and on random graphs: same systems in scope in all of them. Where several routes exist the path, and with it the R4/R4R label, can differ: Relate prefers a route with no restricted hop.

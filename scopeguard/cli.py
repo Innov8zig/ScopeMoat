@@ -1,9 +1,10 @@
 """ScopeGuard command line.
 
-  python -m scopeguard check BASELINE CHANGE [--explain]
+  python -m scopeguard check BASELINE CHANGE [--explain] [--picture FILE.md]
       BASELINE is a Relate store (.rl, opened read-only) or a JSON fixture
       (Brightline loaded in memory with segmentation overrides). --explain also
       prints the Relate (Cypher) reachability query, its parameters and rows.
+      --picture writes the new path as a Mermaid diagram drawn from those rows.
   python -m scopeguard build-store [PATH] [--force] [--policy in_scope|review]
       Write the Brightline baseline to a single-file Relate store
       (default graph/brightline.rl). --policy sets restricted_hops: whether a
@@ -72,7 +73,7 @@ def load_change(path):
     return spec, replaces
 
 
-def check(fixture_path, change_path, out=print, explain=False):
+def check(fixture_path, change_path, out=print, explain=False, picture=None):
     conn, baseline = load_baseline(fixture_path)
     try:
         change, replaces = load_change(change_path)
@@ -83,20 +84,58 @@ def check(fixture_path, change_path, out=print, explain=False):
     out(f"Baseline: {fixture_path}  ({baseline})")
     out(f"Change:   {change_path}  ({change.get('description', '')})")
     report(result, out, explain=explain, ops=change["ops"])
+    if picture:
+        from scopeguard import picture as _pic
+        text = _pic.mermaid(result, change["ops"], title=change.get("description"))
+        if text:
+            with open(picture, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+            out(f"Picture:  {picture} (Mermaid, drawn from Relate's rows)")
     return result
 
 
-def _opened_by(change_ids, ops):
+def _op_for(pair, ops):
     from scopeguard import reach
+    for op in ops or []:
+        if op.get("op") == "add" and op.get("rel") == "CONNECTS_TO" and reach.change_id(op["source"], op["target"]) == tuple(pair):
+            return op
+    return None
+
+
+def _link_text(op):
+    what = op.get("attachment") or "added by the change file"
+    return f"{what} (new link {op['source']} -- {op['target']})"
+
+
+def attribution(result, row, ops):
+    """What in the change opened Relate's path. (1) Added links on the path itself, matched by their structured
+    endpoint pair. (2) An added link that put a system on the path into the CDE (the path ends where the CDE now
+    starts, so that link is not on the path). (3) Otherwise: said explicitly that the cause is not traced."""
     texts = []
-    for cid in change_ids:
-        for op in ops or []:
-            if op.get("op") == "add" and op.get("rel") == "CONNECTS_TO" and reach.change_id(op["source"], op["target"]) == cid:
-                what = op.get("attachment") or "added by the change file"
-                texts.append(f"{what} (new link {op['source']} -- {op['target']}, {cid})")
-                break
-        else:
-            texts.append(cid)
+    for pair in dict.fromkeys(tuple(c) for c in row["changes"] if c):
+        op = _op_for(pair, ops)
+        texts.append(_link_text(op) if op else f"new link {pair[0]} -- {pair[1]} (not found in the change)")
+    promoted = {}
+    for d in (getattr(result, "entered_scope", {}) or {}, getattr(result, "moved_to_cde", {}) or {}):
+        for n, f in d.items():
+            if f.category == "CDE":
+                promoted[n] = f
+    for v in reversed(row["path"]):
+        f = promoted.get(v)
+        if not f:
+            continue
+        hops = list(zip(f.path, f.path[1:])) or []
+        ops_v = [o for o in (_op_for(h, ops) for h in hops) if o] or \
+                [o for o in ops or [] if o.get("op") == "add" and o.get("rel") == "CONNECTS_TO" and v in (o["source"], o["target"])]
+        for o in ops_v:
+            texts.append(f"{_link_text(o)}, which puts {v} in the CDE ({f.rule}: {' -> '.join(f.path)}); "
+                         f"this path reaches the CDE at {v}")
+        if not ops_v:
+            texts.append(f"the change puts {v} in the CDE ({f.rule}: {' -> '.join(f.path)}) without an added link "
+                         "on that route; review the whole change")
+    if not texts:
+        texts.append("not traced to a single attachment: the change altered evidence on or around this path "
+                     "(forwarding, segmentation or flows); review the whole change")
     return texts
 
 
@@ -116,8 +155,7 @@ def report_reach(result, out=print, explain=False, ops=None):
                 continue
             out(f"Relate path: {' -> '.join(row['path'])}  (Cypher on the Relate copy of the baseline with the "
                 "change applied; no such path before the change)")
-            cids = [c for c in row["changes"] if c]
-            for t in _opened_by(dict.fromkeys(cids), ops) or ["no added link on this path (the change widened evidence elsewhere)"]:
+            for t in attribution(result, row, ops):
                 out(f"Opened by:   {t}")
         if not rec["new"]:
             out("Relate:   no new path to the CDE (Cypher on the Relate copy of the baseline, before and after the change)")
@@ -210,11 +248,19 @@ def main(argv=None):
         return 0
     explain = "--explain" in argv
     argv = [a for a in argv if a != "--explain"]
+    picture = None
+    if "--picture" in argv:
+        i = argv.index("--picture")
+        if i + 1 >= len(argv):
+            print(__doc__)
+            return 3
+        picture = argv[i + 1]
+        argv = argv[:i] + argv[i + 2:]
     if len(argv) != 3 or argv[0] != "check":
         print(__doc__)
         return 3
     try:
-        result = check(argv[1], argv[2], explain=explain)
+        result = check(argv[1], argv[2], explain=explain, picture=picture)
     except Exception as e:  # fail closed: never report a pass on error
         print(f"VERDICT:  ERROR: {type(e).__name__}: {e}")
         print("No pass is reported. Fix the input and rerun.")

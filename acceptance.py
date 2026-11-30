@@ -823,8 +823,7 @@ try:
           _ok and _b.returncode != 0 and _h1 == _h0 and "VERDICT:  BLOCK" in _bout
           and "Commit blocked by ScopeGuard (exit 1)" in _bout
           and "Relate path: bi-dashboards -> orders-api -> checkout-api" in _bout
-          and "Opened by:   bi-dashboards joins orders-db-net (new link bi-dashboards -- orders-api, "
-              "CONNECTS_TO:bi-dashboards--orders-api)" in _bout,
+          and "Opened by:   bi-dashboards joins orders-db-net (new link bi-dashboards -- orders-api)" in _bout,
           f"hook exit {_b.returncode}; " + "; ".join(l for l in _bout.splitlines() if l.startswith(("VERDICT", "Relate", "Opened"))))
     kh.stage(REPAIR)
     _a = kh.git(*GIT_ID, "commit", "-q", "-m", "BI reads order status from the warehouse replica")
@@ -942,13 +941,170 @@ try:
           and "bi-dashboards" not in _no_cy.entered_scope and (getattr(_no_cy, "reach", None) or {}).get("error", "x") is None,
           f"python off: {_no_py.verdict} {list(_no_py.entered_scope)}; relate empty: {_no_cy.verdict} {list(_no_cy.entered_scope)}")
 
+    # K9-K12: ChatGPT review of b63611d (Nov 30)
+    def _mini(g, name):
+        _p = os.path.join(GATE_DIR, name + ".json")
+        with open(_p, "w", encoding="utf-8") as _f:
+            json.dump(g, _f)
+        return _p
+    def _sys(n, pan=False):
+        return {"name": n, "zone": "z-" + n.replace("-", "_"), "stores_pan": pan, "processes_pan": pan}
+    def _judge_store(spec_path, head, staged):
+        _rl = _v5.build_store_from_spec(spec_path, spec_path.replace(".json", ".rl"))
+        _c = store.open_baseline(_rl)[0]
+        _l = []
+        try:
+            _code, _v, _res = _gate.judge(_c, head, staged, out=_l.append)
+        finally:
+            _c.close()
+        return _code, _res, "\n".join(_l)
+    # K9: names containing '--' must not collide ('a' + 'b--c' vs 'a--b' + 'c')
+    _g9 = {"description": "K9", "graph": {"systems": [_sys("a"), _sys("b--c"), _sys("a--b"), _sys("c"), _sys("d"),
+                                                      _sys("card", True)],
+           "links": [{"a": "d", "b": "card", "segmentation": "none"},
+                     {"a": "c", "b": "d", "segmentation": "none", "relay": {"c": {"status": "usable"}}}],
+           "flows": [], "secures": []}}
+    _h9 = ("services:\n  a: {image: x, networks: [n1]}\n  b--c: {image: x, networks: [n2]}\n"
+           "  a--b: {image: x, networks: [n3]}\n  c: {image: x, networks: [n4]}\n  d: {image: x, networks: [n5]}\n"
+           "  card: {image: x, networks: [n6]}\nnetworks: {n1: {}, n2: {}, n3: {}, n4: {}, n5: {}, n6: {}}\n")
+    _s9 = _h9.replace("a: {image: x, networks: [n1]}", "a: {image: x, networks: [n1, n2]}").replace(
+        "a--b: {image: x, networks: [n3]}", "a--b: {image: x, networks: [n3, n4]}")
+    _c9, _r9, _o9 = _judge_store(_mini(_g9, "k9"), _h9, _s9)
+    _ob9 = [l for l in _o9.splitlines() if l.startswith("Opened by:")]
+    check("K9 Opened by names the right attachment when service names contain '--' (structured endpoint pairs)",
+          _c9 == 1 and "Relate path: a--b -> c -> d" in _o9
+          and _ob9 == ["Opened by:   a--b joins n4 (new link a--b -- c)"],
+          f"exit {_c9}; {_ob9}")
+    # K10: the attachment that promotes the path's end into the CDE is named
+    _g10 = {"description": "K10", "graph": {"systems": [_sys("s"), _sys("a"), _sys("b"), _sys("card", True)],
+            "links": [{"a": "s", "b": "a", "segmentation": "none"},
+                      {"a": "a", "b": "b", "segmentation": "none", "relay": {"a": {"status": "usable"}}}],
+            "flows": [], "secures": []}}
+    _h10 = ("services:\n  s: {image: x, networks: [sa]}\n  a: {image: x, networks: [sa, ab]}\n"
+            "  b: {image: x, networks: [ab]}\n  card: {image: x, networks: [pay]}\nnetworks: {sa: {}, ab: {}, pay: {}}\n")
+    _s10 = _h10.replace("b: {image: x, networks: [ab]}", "b: {image: x, networks: [ab, pay]}")
+    _c10, _r10, _o10 = _judge_store(_mini(_g10, "k10"), _h10, _s10)
+    check("K10 when the change puts the path's end into the CDE, Opened by names that attachment, not 'elsewhere'",
+          _c10 == 1 and "Relate path: s -> a -> b" in _o10
+          and "Opened by:   b joins pay (new link b -- card), which puts b in the CDE (R2: b -> card); this path "
+              "reaches the CDE at b" in _o10 and "elsewhere" not in _o10,
+          f"exit {_c10}; " + "; ".join(l for l in _o10.splitlines() if l.startswith("Opened by")))
+    # K11: malformed Relate answers are REVIEW, never ERROR: revision schema, path-row schema, wrong graph
+    _ops11 = [{"op": "add", "rel": "CONNECTS_TO", "source": "bi-dashboards", "target": "orders-api",
+               "segmentation": "none"}]
+    _res11 = {}
+    for _lbl, _attr, _new in (("revision", "REVISION_QUERY", "RETURN null AS wrong"),
+                              ("path row", "PATH_QUERY", _reach.PATH_QUERY.replace(
+                                  "[r IN relationships(p) | r.seg] AS evidence", "null AS evidence"))):
+        _old = getattr(_reach, _attr)
+        setattr(_reach, _attr, _new)
+        try:
+            _c11 = store.open_baseline(STORE)[0]
+            try:
+                _res11[_lbl] = evaluate(_c11, _ops11)
+                _g11 = _gate.judge(_c11, BASE_COMPOSE, BLOCKED, out=lambda *_: None)
+            finally:
+                _c11.close()
+            _res11[_lbl + " gate"] = _g11[0]
+        finally:
+            setattr(_reach, _attr, _old)
+    _bad2 = os.path.join(GATE_DIR, "pkg-bad-revision")
+    shutil.copytree(os.path.join(HERE, "scopeguard"), os.path.join(_bad2, "scopeguard"),
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    _rp2 = os.path.join(_bad2, "scopeguard", "reach.py")
+    _t2 = open(_rp2, encoding="utf-8").read()
+    _i2 = _t2.index("REVISION_QUERY = ")
+    _j2 = _t2.index('"""', _t2.index('"""', _i2) + 3) + 3
+    open(_rp2, "w", encoding="utf-8").write(_t2[:_i2] + 'REVISION_QUERY = "RETURN null AS wrong"' + _t2[_j2:])
+    _cli11 = subprocess.run([sys.executable, "-m", "scopeguard", "check", STORE,
+                             os.path.join(HERE, "changes", "bi_to_orders.json")], cwd=GATE_DIR, capture_output=True,
+                            text=True, encoding="utf-8", env=dict(os.environ, PYTHONPATH=_bad2))
+    kb, _okb = _hook_repo(pkg_parent=_bad2)
+    _b0 = kb.head()
+    kb.stage(BLOCKED)
+    _bc = kb.git(*GIT_ID, "commit", "-q", "-m", "BI joins orders-db-net")
+    _bo = _bc.stdout + _bc.stderr
+    check("K11 malformed Relate answers (revision schema, path-row schema) are REVIEW REQUIRED in evaluate, the gate, "
+          "the CLI and the default hook; never ERROR",
+          all(_res11[k].verdict == REVIEW and any("malformed" in p or "does not answer" in p for p in _res11[k].problems)
+              for k in ("revision", "path row"))
+          and _res11["revision gate"] == 2 and _res11["path row gate"] == 2
+          and _cli11.returncode == 2 and "malformed revision answer" in _cli11.stdout
+          and _okb and _bc.returncode != 0 and kb.head() == _b0 and "Commit blocked by ScopeGuard (exit 2)" in _bo,
+          f"evaluate {[(k, getattr(v, 'verdict', v)) for k, v in _res11.items()]}; cli exit {_cli11.returncode}; "
+          f"hook {'exit 2' if 'ScopeGuard (exit 2)' in _bo else _bc.returncode}")
+    # K12: the answer is bound to the graph the model was read from (two graphs, same systems)
+    _g12a = {"description": "K12a", "graph": {"systems": [_sys("s"), _sys("a"), _sys("b", True), _sys("x")],
+             "links": [{"a": "s", "b": "a", "segmentation": "none"}, {"a": "a", "b": "b", "segmentation": "restricted"}],
+             "flows": [], "secures": []}}
+    _g12b = json.loads(json.dumps(_g12a))
+    _g12b["graph"]["links"] = _g12b["graph"]["links"][1:]
+    _ca, _ = _cli.load_baseline(_mini(_g12a, "k12a"))
+    _cb, _ = _cli.load_baseline(_mini(_g12b, "k12b"))
+    try:
+        _ma = _v5.Model.from_conn(_ca)
+        _own = _v5.scope_of(_ma, False, transit=_reach.Provider(_ca, "baseline"))
+        try:
+            _v5.scope_of(_ma, False, transit=_reach.Provider(_cb, "baseline"))
+            _wrong = "accepted"
+        except _reach.Unavailable as _e:
+            _wrong = str(_e)
+    finally:
+        _ca.close()
+        _cb.close()
+    check("K12 Relate's answer is bound to the graph the model was read from: graph A's model on graph B's connection "
+          "is refused (REVIEW), on its own connection it is answered",
+          "s" in _own and _own["s"].rule == "R4R" and "different graph" in _wrong,
+          f"own graph: s {_own['s'].rule if 's' in _own else 'absent'}; wrong graph: {_wrong[:90]}")
+    # K5b: a successful query that returns zero rows clears R4/R4R and the rest of v5 decides
+    _g5 = {"description": "K5b", "graph": {"systems": [_sys("card", True), _sys("p"), _sys("x"), _sys("y")],
+           "links": [{"a": "p", "b": "card", "segmentation": "none"}], "flows": [], "secures": []}}
+    _c5, _ = _cli.load_baseline(_mini(_g5, "k5b"))
+    try:
+        _r5 = evaluate(_c5, [{"op": "add", "rel": "CONNECTS_TO", "source": "x", "target": "y", "segmentation": "none"}])
+    finally:
+        _c5.close()
+    check("K5b successful zero-row answer: Relate returns no rows for baseline and candidate, R4/R4R clears, v5 decides "
+          "(PASS here), no Relate error",
+          _r5.verdict == "PASS" and _r5.reach["error"] is None and _r5.reach["new"] == {}
+          and _r5.reach["baseline"]["rows"] == [] and _r5.reach["candidate"]["rows"] == [],
+          f"verdict {_r5.verdict}; rows {len(_r5.reach['baseline']['rows'])}/{len(_r5.reach['candidate']['rows'])}")
+    # K8: the path picture is drawn from Relate's rows only
+    from scopeguard import picture as _pic  # noqa: E402
+    _pc8 = store.open_baseline(STORE)[0]
+    try:
+        _r8 = _gate.judge(_pc8, BASE_COMPOSE, BLOCKED, out=lambda *_: None)[2]
+    finally:
+        _pc8.close()
+    _ops8 = [{"op": "add", "rel": "CONNECTS_TO", "source": "bi-dashboards", "target": "orders-api",
+              "attachment": "bi-dashboards joins orders-db-net"}]
+    _m8 = _pic.mermaid(_r8, _ops8) or ""
+    import copy as _copy  # noqa: E402
+    _r8b = _copy.copy(_r8)
+    _r8b.reach = _copy.deepcopy(_r8.reach)
+    for _row in _r8b.reach["candidate"]["rows"]:
+        if _row["system"] == "bi-dashboards":
+            _row["path"] = ["bi-dashboards", "relate-said-this", "checkout-api"]
+    _m8b = _pic.mermaid(_r8b, _ops8) or ""
+    _m8c = _pic.mermaid(_no_cy, _ops8) or ""
+    check("K8 the path picture is drawn from Relate's rows: BI -> orders-api -> checkout-api with the new attachment "
+          "marked; a changed row changes the picture; no new path says so",
+          "```mermaid" in _m8 and '-->|"NEW, open: bi-dashboards joins orders-db-net"| n_orders_api' in _m8
+          and '-->|"restricted"| n_checkout_api' in _m8 and "relate-said-this" in _m8b and "orders_api" not in _m8b
+          and "Relate: no new path to the CDE" in _m8c,
+          "picture follows the rows" if "relate-said-this" in _m8b else "picture ignores the rows")
+
     # K7: Relate's answer matches the v5 rule on every shipped fixture and case and on random graphs
     _xc = subprocess.run([sys.executable, os.path.join(HERE, "blind", "v5", "reach_crosscheck.py"), "60"], cwd=HERE,
                          capture_output=True, text=True, encoding="utf-8", timeout=600, env=_env)
-    _xl = [l for l in _xc.stdout.splitlines() if l.startswith(("fixture x case", "membership"))]
+    _xl = [l for l in _xc.stdout.splitlines() if l.startswith(("shipped fixtures", "fixture x case", "membership"))]
     check("K7 Relate's reachability matches the v5 transit rule (same systems in scope) on every shipped fixture and "
-          "case and on 180 random graphs (blind/v5/reach_crosscheck.py)",
-          _xc.returncode == 0 and any(l.startswith("membership mismatches") and l.endswith(": 0") for l in _xl),
+          "case (all of them loaded and compared) and on 180 random graphs (blind/v5/reach_crosscheck.py)",
+          _xc.returncode == 0 and any(l.startswith("membership mismatches") and l.endswith(": 0") for l in _xl)
+          and any(l == f"shipped fixtures loaded: {_n} of {_n}" and int(_n) >= 40
+                  for l in _xc.stdout.splitlines() if l.startswith("shipped fixtures loaded:")
+                  for _n in [l.split()[3]])
+          and any(l.startswith("fixture x case comparisons:") and int(l.split(":")[1].split(";")[0]) >= 500 for l in _xl),
           "; ".join(_xl) or (_xc.stdout + _xc.stderr)[-300:])
 
     # J5: the ERROR paths that ChatGPT's re-review found unlabelled (malformed YAML, no HEAD, no store at HEAD).

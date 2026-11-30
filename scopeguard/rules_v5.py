@@ -54,6 +54,7 @@ class Model:
         for r in conn.execute("MATCH (a:System)-[:SECURES]->(b:System) RETURN a.name AS a, b.name AS b"):
             m.secures.append((r["a"], r["b"]))
         m.policy = E.hop_policy(conn)
+        m.source_identity = reach.graph_identity(conn)
         return m
 
     def conflicts_now(self):
@@ -63,6 +64,7 @@ class Model:
     def copy(self):
         c = Model()
         c.zone, c.pan, c.policy, c.common = dict(self.zone), set(self.pan), self.policy, set(self.common)
+        c.source_identity = getattr(self, "source_identity", None)
         c.links = [json.loads(json.dumps(l)) for l in self.links]
         c.flows = [dict(f) for f in self.flows]
         c.secures = list(self.secures)

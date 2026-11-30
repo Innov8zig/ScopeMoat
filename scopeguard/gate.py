@@ -2,6 +2,7 @@
 
   python -m scopeguard gate          run inside the repository (the hook does this)
   python -m scopeguard gate --explain  the same, plus the Relate (Cypher) query, parameters and rows
+  python -m scopeguard gate --picture FILE.md  also write the new path as a Mermaid diagram from Relate's rows
   python -m scopeguard install-hook  write .git/hooks/pre-commit for this repository
 
 What is checked:
@@ -147,7 +148,7 @@ def _attachment(head_text, staged_text, a, b, nets):
     return "; ".join(parts) or f"{a} and {b} now share a network"
 
 
-def judge(conn, head_text, staged_text, out=print, explain=False):
+def judge(conn, head_text, staged_text, out=print, explain=False, picture=None):
     """Judge a proposed compose.yaml (staged_text) against the one at HEAD on an open baseline connection.
     Returns (exit code, verdict, engine result or None). The commit gate and the T3 repair harness both call
     this, so they cannot disagree."""
@@ -192,13 +193,26 @@ def judge(conn, head_text, staged_text, out=print, explain=False):
         out(f"VERDICT:  PASS: {engine.PASS_TEXT} (no network links added or removed in the model)")
         out(engine.COVERAGE)
         report_reach(result, out, explain, ops)
+        _picture(result, ops, picture, out)
         return 0, engine.PASS, result
     result = engine.evaluate(conn, ops)
     report(result, out, explain=explain, ops=ops)
+    _picture(result, ops, picture, out)
     return EXIT[result.verdict], result.verdict, result
 
 
-def run(cwd=".", out=print, explain=False):
+def _picture(result, ops, path, out):
+    if not path:
+        return
+    from scopeguard import picture
+    text = picture.mermaid(result, ops, title=f"{COMPOSE}: staged change vs HEAD")
+    if text:
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        out(f"Picture:  {path} (Mermaid, drawn from Relate's rows)")
+
+
+def run(cwd=".", out=print, explain=False, picture=None):
     _LABELLED["done"] = False
     root = _git(["rev-parse", "--show-toplevel"], cwd).strip()
     staged = set(filter(None, _git(["diff", "--cached", "--name-only", "--no-renames", "-z"], root).split("\0")))
@@ -237,7 +251,7 @@ def run(cwd=".", out=print, explain=False):
         try:
             out(f"Baseline: {STORE} at HEAD (sha256 {info['sha256'][:12]}; {info['description']}; "
                 f"restricted_hops={info['policy']}) plus {COMPOSE} at HEAD")
-            return judge(conn, head_text, staged_text, out, explain=explain)[0]
+            return judge(conn, head_text, staged_text, out, explain=explain, picture=picture)[0]
         finally:
             conn.close()
     finally:
@@ -281,7 +295,10 @@ def main(argv):
         if argv and argv[0] == "install-hook":
             print(f"Installed {install_hook()}")
             return 0
-        return run(explain="--explain" in argv)
+        pic = argv[argv.index("--picture") + 1] if "--picture" in argv and argv.index("--picture") + 1 < len(argv) else None
+        if pic and not os.path.isabs(pic):
+            pic = os.path.abspath(pic)
+        return run(explain="--explain" in argv, picture=pic)
     except Exception as e:  # fail closed: never report a pass on error
         if not _LABELLED["done"]:  # the error came before any engine was chosen (bad YAML, no HEAD, no store)
             print(PREFLIGHT)

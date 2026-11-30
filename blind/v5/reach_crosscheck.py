@@ -10,7 +10,7 @@ rule. This script compares them on:
 Paths may differ where several routes exist, and with them the R4/R4R label; membership must not.
 
 Run: python blind/v5/reach_crosscheck.py [N per shape, default 300]
-Exit 0 only if there is no membership mismatch.
+Exit 0 only if every shipped fixture loaded and was compared, and there is no membership mismatch.
 """
 import glob
 import json
@@ -95,11 +95,13 @@ def main():
             case_ops.append((os.path.basename(c), cli.load_json(c)["ops"]))
         except Exception:
             pass
+    load_failed = []
     for fx in sorted(fixtures):
         for name, ops in [("(none)", [])] + case_ops:
             try:
                 conn, _ = cli.load_baseline(fx)
-            except Exception:
+            except Exception as e:
+                load_failed.append(f"{os.path.relpath(fx, ROOT)}: {type(e).__name__}: {e}")
                 break
             try:
                 check_case(conn, ops, f"{os.path.relpath(fx, ROOT)} + {name}", stats)
@@ -125,6 +127,9 @@ def main():
                 conn.close()
                 os.unlink(t.name)
             done += 1
+    print(f"shipped fixtures loaded: {len(fixtures) - len(load_failed)} of {len(fixtures)}")
+    for f in load_failed:
+        print(f"  NOT LOADED {f}")
     print(f"fixture x case comparisons: {fixed}; random graphs: {stats['cases'] - fixed}")
     print(f"membership mismatches (a system in scope by one and not the other): {len(stats['mismatch'])}")
     print(f"same membership, R4 vs R4R label differs (Cypher prefers an all-open route): {stats['label_only']}")
@@ -136,6 +141,9 @@ def main():
         only_py = {k: v for k, v in a.items() if b.get(k) != v}
         only_cy = {k: v for k, v in b.items() if a.get(k) != v}
         print(f"  {state}: python {only_py} cypher {only_cy}\n    {label[:1500]}")
+    if load_failed or not fixtures or fixed == 0:
+        print("FAIL: shipped fixtures were not all compared; a cross-check without them proves nothing")
+        return 1
     return 0 if not stats["mismatch"] else 1
 
 

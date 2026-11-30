@@ -16,8 +16,8 @@ Evidence written per direction x -> y (one REACH relationship, rid "x->y"), take
   op      operation label the hop carries (any, unknown, or a named operation)
   relay   usable | none | unrecorded                  whether x forwards traffic onward to y
   ops     operations a recorded relay forwards (['any'] when no relay is recorded)
-  change  the stable id of the link the change adds ("CONNECTS_TO:a--b"), on the directions that link creates
-          or widens; null elsewhere
+  change  the link the change adds, as a sorted endpoint pair [a, b], on the directions that link creates or
+          widens; null elsewhere
 
 v5 semantics kept in the query: a hop is eligible when seg is none or restricted (known facts only); every hop
 after the first must be forwarded by the system it leaves: a usable relay record, or no relay record on a
@@ -29,8 +29,10 @@ shortest; then by name. (The Python table reports the first route its search fin
 when an all-open one also exists; membership is the same, only the label differs. See
 blind/v5/reach_crosscheck.py.)
 
-Fails closed: any query error, a revision token that does not match the graph the caller built, or evidence
-counts that differ from what was written raise Unavailable, and the caller returns REVIEW REQUIRED.
+Fails closed (Unavailable, and the caller returns REVIEW REQUIRED) when: the connection holds a different graph
+than the one the model was read from (a Cypher fingerprint of systems, links, flows, security relations and the
+baseline node, taken before anything is written); any query error; a revision token or evidence count that does
+not match what was written; or a malformed answer (every revision and path row is schema-checked).
 """
 import hashlib
 import json
@@ -73,8 +75,9 @@ class Unavailable(RuntimeError):
 
 
 def change_id(a, b):
-    x, y = sorted((a, b))
-    return f"CONNECTS_TO:{x}--{y}"
+    """The added link as a structured endpoint pair (sorted), never a delimiter-joined string: service names may
+    themselves contain '--', so 'a' + 'b--c' and 'a--b' + 'c' must stay different."""
+    return tuple(sorted((a, b)))
 
 
 def evidence(m, added=(), before=None):
@@ -83,7 +86,7 @@ def evidence(m, added=(), before=None):
     d, relay = m.directions()
     d0 = before.directions()[0] if before is not None else {}
     perm = {"validated": 0, "missing": 1, "restricted": 2, "none": 3}
-    added_ids = {frozenset(p): change_id(*p) for p in added}
+    added_ids = {frozenset(p): list(change_id(*p)) for p in added}
     rows = []
     for (x, y), v in sorted(d.items()):
         rec = relay.get((x, y))
@@ -94,6 +97,26 @@ def evidence(m, added=(), before=None):
         rows.append({"x": x, "y": y, "rid": f"{x}->{y}", "seg": v["seg"], "op": v["op"], "relay": status,
                      "ops": list(rec["ops"]) if rec else ["any"], "change": cid})
     return rows
+
+
+IDENTITY_QUERIES = (
+    "MATCH (s:System) RETURN s.name AS a, '' AS t, '' AS b, properties(s) AS p",
+    "MATCH (a:System)-[r]->(b:System) WHERE type(r) IN ['CONNECTS_TO', 'SENDS', 'SECURES'] "
+    "RETURN a.name AS a, type(r) AS t, b.name AS b, properties(r) AS p",
+    "MATCH (b:Baseline) RETURN '' AS a, 'Baseline' AS t, '' AS b, properties(b) AS p",
+)
+
+
+def graph_identity(conn):
+    """Fingerprint of the graph a connection actually holds (systems, links, flows, security relations, baseline
+    node), read with Cypher. Independent of the temporary REACH evidence: computed before anything is written."""
+    rows = []
+    for q in IDENTITY_QUERIES:
+        for r in conn.execute(q):
+            p = {k: v for k, v in (r["p"] or {}).items() if not k.startswith("reach_")}
+            rows.append([r["a"], r["t"], r["b"], sorted(p.items())])
+    blob = json.dumps(sorted(rows, key=lambda x: json.dumps(x, sort_keys=True, default=str)), sort_keys=True, default=str)
+    return hashlib.sha256(blob.encode()).hexdigest()[:16]
 
 
 def token(state, rows, cde, skip, policy):
@@ -118,12 +141,21 @@ class Provider:
         added = [(o["source"], o["target"]) for o in self.ops if o["op"] == "add" and o["rel"] == "CONNECTS_TO"]
         rows = evidence(m, added, self.before)
         skip = sorted(skip)
-        tok = token(self.state, rows, cde, skip, m.policy)
         max_hops = self.max_hops or max(1, len(m.zone))
         params = {"eligible": ELIGIBLE, "policy": m.policy, "skip": skip}
         query = PATH_QUERY % {"max_hops": max_hops}
         conn = self.conn
         result_rows, rev = [], None
+        expected_identity = getattr(m, "source_identity", None)
+        try:
+            # bind the answer to the graph the model was read from, before anything is written
+            actual_identity = graph_identity(conn)
+        except Exception as e:
+            raise Unavailable(f"Relate could not fingerprint the {self.state} graph: {type(e).__name__}: {e}") from e
+        if not expected_identity or actual_identity != expected_identity:
+            raise Unavailable(f"the Relate connection holds a different graph than the one the {self.state} model was "
+                              f"read from (model {expected_identity}, connection {actual_identity})")
+        tok = token(self.state, rows, cde, skip, m.policy) + actual_identity
         try:
             conn.autocommit = False
             try:
@@ -143,18 +175,39 @@ class Provider:
             raise
         except Exception as e:  # any Relate failure: fail closed
             raise Unavailable(f"Relate query failed for the {self.state}: {type(e).__name__}: {e}") from e
-        if len(rev) != 1 or rev[0]["token"] != tok or rev[0]["state"] != self.state:
+        try:
+            found = self._validate(rev, result_rows, tok, rows, cde, skip)
+        except Unavailable:
+            raise
+        except Exception as e:  # a malformed answer is never trusted
+            raise Unavailable(f"Relate returned a malformed answer for the {self.state}: {type(e).__name__}: {e}") from e
+        self.record = {"state": self.state, "revision": tok, "graph_identity": actual_identity, "query": query.strip(),
+                       "params": params, "rows": [dict(r) for r in result_rows]}
+        return found
+
+    def _validate(self, rev, result_rows, tok, rows, cde, skip):
+        if len(rev) != 1 or not isinstance(rev[0], dict) or set(rev[0]) != {"token", "state", "edges", "cde"}:
+            raise Unavailable(f"Relate returned a malformed revision answer for the {self.state}: {rev}")
+        if rev[0]["token"] != tok or rev[0]["state"] != self.state:
             raise Unavailable(f"Relate answered for a different graph revision than the {self.state} "
-                              f"(expected {tok}, got {[r.get('token') for r in rev]})")
+                              f"(expected {tok}, got {[r.get('token') if isinstance(r, dict) else r for r in rev]})")
         if rev[0]["edges"] != len(rows) or rev[0]["cde"] != len(cde):
             raise Unavailable(f"Relate holds {rev[0]['edges']} evidence edges and {rev[0]['cde']} CDE systems for the "
                               f"{self.state}; {len(rows)} and {len(cde)} were written")
+        names = {r["x"] for r in rows} | {r["y"] for r in rows} | set(cde)
         found = {}
         for r in result_rows:
-            path, ev = r["path"], r["evidence"]
-            if r["system"] in skip or not path or path[0] != r["system"] or path[-1] not in cde:
-                raise Unavailable(f"Relate returned a path that does not answer the question: {r}")
+            if set(r) != {"system", "path", "rels", "evidence", "changes"}:
+                raise Unavailable(f"Relate path row has fields {sorted(r)}")
+            path, ev, ch, rels = r["path"], r["evidence"], r["changes"], r["rels"]
+            ok = (isinstance(r["system"], str) and isinstance(path, list) and len(path) >= 3
+                  and all(isinstance(v, str) and v in names for v in path)
+                  and isinstance(ev, list) and len(ev) == len(path) - 1 and all(e in ELIGIBLE for e in ev)
+                  and isinstance(rels, list) and rels == [f"{a}->{b}" for a, b in zip(path, path[1:])]
+                  and isinstance(ch, list) and len(ch) == len(path) - 1
+                  and all(c is None or (isinstance(c, list) and len(c) == 2 and all(isinstance(x, str) for x in c))
+                          for c in ch))
+            if not ok or r["system"] in skip or path[0] != r["system"] or path[-1] not in cde or r["system"] in found:
+                raise Unavailable(f"Relate returned a path row that does not answer the question: {r}")
             found[r["system"]] = (path, "R4R" if "restricted" in ev else "R4", r)
-        self.record = {"state": self.state, "revision": tok, "query": query.strip(),
-                       "params": params, "rows": [dict(r) for r in result_rows]}
         return found

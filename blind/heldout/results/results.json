@@ -1,0 +1,563 @@
+{
+  "meta": {
+    "repo_head": "307fce4",
+    "proto_v5_sha256": "b449d8977851",
+    "inputs_sha256": {
+      "blind/heldout/cases/H01.json": "ce218b1a0971",
+      "blind/heldout/cases/H02.json": "3eb2a456d927",
+      "blind/heldout/cases/H03.json": "6dfcb51be332",
+      "blind/heldout/cases/H04.json": "4b5d84a084df",
+      "blind/heldout/cases/H05.json": "cb89e544e8ef",
+      "blind/heldout/cases/H06.json": "2b6c13270ecf",
+      "blind/heldout/cases/H07.json": "7eaf2e4852bf",
+      "blind/heldout/cases/H08.json": "7055e7aaa9d0",
+      "blind/heldout/expected_heldout.csv": "0945076da4c9",
+      "blind/heldout/fixtures/B.json": "18789fef3854",
+      "blind/heldout/fixtures/BH.json": "beb8b80eac16",
+      "blind/heldout/fixtures/BV.json": "c59e0ca42ef4",
+      "blind/heldout/fixtures/M.json": "2b362410ced2",
+      "blind/heldout/fixtures/S.json": "77dc16a79df7"
+    }
+  },
+  "summary": [
+    "Verdicts: 7/8 match.",
+    "Every scored field (verdict, five lists on findings, before fields): 4/8 cases.",
+    "Review membership (every system the report names, grouped members included): 3/8 cases exact.",
+    "Sheet before fields: 2/2 match.",
+    "Before-states from notes: 3/3 match.",
+    "Fail-open (expected BLOCK or REVIEW, engine PASS): none."
+  ],
+  "cases": [
+    {
+      "case": "H01",
+      "baseline": "S",
+      "engine_verdict": "BLOCK",
+      "fields": [
+        {
+          "field": "verdict",
+          "expected": "BLOCK",
+          "engine": "BLOCK",
+          "match": true
+        },
+        {
+          "field": "enters_cde",
+          "expected": "crm",
+          "engine": "crm",
+          "match": true
+        },
+        {
+          "field": "enters_other",
+          "expected": "customer-db; erp; fraud-scoring; fulfillment; orders-db; refund-service",
+          "engine": "customer-db; erp; fraud-scoring; fulfillment; orders-db; refund-service",
+          "match": true
+        },
+        {
+          "field": "moves_to_cde",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "review",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "reductions_pending",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "review membership",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        }
+      ],
+      "note_before": [],
+      "budget": {},
+      "detail": [
+        "enters: [R2] crm: unrestricted connectivity to card data system (crm -> checkout-api)",
+        "enters: [R2C] customer-db: connected to CDE system (customer-db -> crm)",
+        "enters: [R2C] erp: connected to CDE system (erp -> crm)",
+        "enters: [R2C] fraud-scoring: connected to CDE system (fraud-scoring -> crm)",
+        "enters: [R2C] fulfillment: connected to CDE system (fulfillment -> crm)",
+        "enters: [R2C] orders-db: connected to CDE system (orders-db -> crm)",
+        "enters: [R2C] refund-service: connected to CDE system (refund-service -> crm)"
+      ]
+    },
+    {
+      "case": "H02",
+      "baseline": "B",
+      "engine_verdict": "REVIEW REQUIRED",
+      "fields": [
+        {
+          "field": "verdict",
+          "expected": "REVIEW",
+          "engine": "REVIEW",
+          "match": true
+        },
+        {
+          "field": "enters_cde",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "enters_other",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "moves_to_cde",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "review",
+          "expected": "data-warehouse",
+          "engine": "data-warehouse; dev-laptops",
+          "match": false
+        },
+        {
+          "field": "reductions_pending",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "review membership",
+          "expected": "data-warehouse",
+          "engine": "ad-pixel-service; bi-dashboards; cms; data-warehouse; dev-laptops; hr-system; marketing-email; ml-notebooks; wiki",
+          "match": false
+        }
+      ],
+      "note_before": [],
+      "budget": {
+        "budget_s": 30.0,
+        "deadline_hit": null,
+        "systems_wanted": 8,
+        "spent_s": 0.19,
+        "confirmed": 9,
+        "unresolved": 0
+      },
+      "detail": [
+        "review: [RD] data-warehouse: Change at data-warehouse. data-warehouse could go from OUT to OTHER only because of this change (data-warehouse -> patch-server); unresolved, together: whether data-warehouse can affect identities, access or the other security services patch-server provides to checkout-api, orders-api, pos-controller, token-vault (C2c, C2d) The same change could also raise 5 system(s) that reach data-warehouse: bi-dashboards, marketing-email, ml-notebooks, ad-pixel-service, cms (routes and unresolved facts in the detail).",
+        "review: [RD] dev-laptops: Change at patch-server. dev-laptops could go from OUT to OTHER only because of this change (dev-laptops -> log-aggregator -> patch-server -> data-warehouse -> customer-db -> orders-api -> checkout-api); unresolved, together: whether customer-db forwards traffic from data-warehouse on to orders-api (not known); whether data-warehouse forwards traffic from patch-server on to customer-db (not known); whether patch-server forwards traffic from log-aggregator on to data-warehouse (not known); whether log-aggregator forwards traffic from dev-laptops on to patch-server (not known) The same change could also raise 2 system(s) that reach patch-server: hr-system, wiki (routes and unresolved facts in the detail).",
+        "grouped under data-warehouse: ad-pixel-service; bi-dashboards; cms; marketing-email; ml-notebooks",
+        "grouped under dev-laptops: hr-system; wiki"
+      ]
+    },
+    {
+      "case": "H03",
+      "baseline": "S",
+      "engine_verdict": "REVIEW REQUIRED",
+      "fields": [
+        {
+          "field": "verdict",
+          "expected": "REVIEW",
+          "engine": "REVIEW",
+          "match": true
+        },
+        {
+          "field": "enters_cde",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "enters_other",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "moves_to_cde",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "review",
+          "expected": "orders-db",
+          "engine": "orders-db",
+          "match": true
+        },
+        {
+          "field": "reductions_pending",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "review membership",
+          "expected": "orders-db",
+          "engine": "ad-pixel-service; bi-dashboards; cms; crm; customer-db; data-warehouse; erp; fraud-scoring; fulfillment; marketing-email; ml-notebooks; orders-db; refund-service",
+          "match": false
+        }
+      ],
+      "note_before": [],
+      "budget": {
+        "budget_s": 30.0,
+        "deadline_hit": null,
+        "systems_wanted": 16,
+        "spent_s": 0.24,
+        "confirmed": 13,
+        "unresolved": 0
+      },
+      "detail": [
+        "review: [RD] orders-db: Change at orders-db. orders-db could go from OUT to OTHER only because of this change (orders-db -> hr-system -> dev-laptops -> log-aggregator -> jump-host); unresolved, together: whether log-aggregator forwards traffic from dev-laptops on to jump-host (not known); whether dev-laptops forwards traffic from hr-system on to log-aggregator (not known); whether hr-system forwards traffic from orders-db on to dev-laptops (not known); segmentation evidence on orders-db -> hr-system (none recorded) The same change could also raise 12 system(s) that reach orders-db: crm, customer-db, data-warehouse, erp, fraud-scoring, fulfillment, refund-service, marketing-email, ml-notebooks, ad-pixel-service, bi-dashboards, cms (routes and unresolved facts in the detail).",
+        "grouped under orders-db: ad-pixel-service; bi-dashboards; cms; crm; customer-db; data-warehouse; erp; fraud-scoring; fulfillment; marketing-email; ml-notebooks; refund-service"
+      ]
+    },
+    {
+      "case": "H04",
+      "baseline": "BH",
+      "engine_verdict": "BLOCK",
+      "fields": [
+        {
+          "field": "verdict",
+          "expected": "REVIEW",
+          "engine": "BLOCK",
+          "match": false
+        },
+        {
+          "field": "enters_cde",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "enters_other",
+          "expected": "(none)",
+          "engine": "erp",
+          "match": false
+        },
+        {
+          "field": "moves_to_cde",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "review",
+          "expected": "erp",
+          "engine": "(none)",
+          "match": false
+        },
+        {
+          "field": "reductions_pending",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "review membership",
+          "expected": "erp",
+          "engine": "(none)",
+          "match": false
+        }
+      ],
+      "note_before": [
+        {
+          "system": "erp",
+          "expected": "UNRESOLVED",
+          "engine": "UNRESOLVED",
+          "match": true
+        }
+      ],
+      "budget": {
+        "budget_s": 30.0,
+        "deadline_hit": null,
+        "systems_wanted": 16,
+        "spent_s": 0.24,
+        "confirmed": 13,
+        "unresolved": 0
+      },
+      "detail": [
+        "enters: [R4R] erp: reaches CDE through a system with restricted CDE access (erp -> orders-api -> checkout-api)"
+      ]
+    },
+    {
+      "case": "H05",
+      "baseline": "B",
+      "engine_verdict": "PASS",
+      "fields": [
+        {
+          "field": "verdict",
+          "expected": "PASS",
+          "engine": "PASS",
+          "match": true
+        },
+        {
+          "field": "enters_cde",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "enters_other",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "moves_to_cde",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "review",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "reductions_pending",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "review membership",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        }
+      ],
+      "note_before": [],
+      "budget": {
+        "budget_s": 30.0,
+        "deadline_hit": null,
+        "systems_wanted": 16,
+        "spent_s": 0.24,
+        "confirmed": 13,
+        "unresolved": 0
+      },
+      "detail": []
+    },
+    {
+      "case": "H06",
+      "baseline": "BV",
+      "engine_verdict": "REVIEW REQUIRED",
+      "fields": [
+        {
+          "field": "verdict",
+          "expected": "REVIEW",
+          "engine": "REVIEW",
+          "match": true
+        },
+        {
+          "field": "enters_cde",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "enters_other",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "moves_to_cde",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "review",
+          "expected": "ml-notebooks",
+          "engine": "dev-laptops; ml-notebooks",
+          "match": false
+        },
+        {
+          "field": "reductions_pending",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "review membership",
+          "expected": "ml-notebooks",
+          "engine": "ad-pixel-service; bi-dashboards; cms; data-warehouse; dev-laptops; hr-system; marketing-email; ml-notebooks; wiki",
+          "match": false
+        }
+      ],
+      "note_before": [
+        {
+          "system": "data-warehouse",
+          "expected": "UNRESOLVED",
+          "engine": "UNRESOLVED",
+          "match": true
+        },
+        {
+          "system": "ml-notebooks",
+          "expected": "UNRESOLVED",
+          "engine": "UNRESOLVED",
+          "match": true
+        }
+      ],
+      "budget": {
+        "budget_s": 30.0,
+        "deadline_hit": null,
+        "systems_wanted": 9,
+        "spent_s": 0.39,
+        "confirmed": 6,
+        "unresolved": 3
+      },
+      "detail": [
+        "review: [RD] dev-laptops: Unresolved: 3 system(s) could reach the CDE through this change under some resolution, but no same-resolution test settled them (the verdict was already REVIEW, so these were not searched further): dev-laptops, hr-system, wiki. Treated as REVIEW (fail-closed).",
+        "review: [RD] ml-notebooks: Change at ml-notebooks. ml-notebooks could go from OUT to OTHER only because of this change (ml-notebooks -> orders-db -> orders-api -> checkout-api); unresolved, together: which operations ml-notebooks -> orders-db carries (not recorded) The same change could also raise 5 system(s) that reach ml-notebooks: bi-dashboards, data-warehouse, marketing-email, ad-pixel-service, cms (routes and unresolved facts in the detail).",
+        "grouped under dev-laptops: hr-system; wiki",
+        "grouped under ml-notebooks: ad-pixel-service; bi-dashboards; cms; data-warehouse; marketing-email",
+        "note: the change claims ml-notebooks -- orders-db carries only 'unknown'; a claim is not evidence, so the operation is treated as unknown"
+      ]
+    },
+    {
+      "case": "H07",
+      "baseline": "M",
+      "engine_verdict": "BLOCK",
+      "fields": [
+        {
+          "field": "verdict",
+          "expected": "BLOCK",
+          "engine": "BLOCK",
+          "match": true
+        },
+        {
+          "field": "enters_cde",
+          "expected": "ad-pixel-service",
+          "engine": "ad-pixel-service",
+          "match": true
+        },
+        {
+          "field": "enters_other",
+          "expected": "cms; marketing-email",
+          "engine": "cms; marketing-email",
+          "match": true
+        },
+        {
+          "field": "moves_to_cde",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "review",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "reductions_pending",
+          "expected": "orders-api",
+          "engine": "orders-api",
+          "match": true
+        },
+        {
+          "field": "review membership",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "before_floor orders-api",
+          "expected": "OTHER",
+          "engine": "OTHER",
+          "match": true
+        },
+        {
+          "field": "before_worst orders-api",
+          "expected": "CDE",
+          "engine": "CDE",
+          "match": true
+        }
+      ],
+      "note_before": [],
+      "budget": {
+        "budget_s": 30.0,
+        "deadline_hit": null,
+        "systems_wanted": 9,
+        "spent_s": 0.39,
+        "confirmed": 6,
+        "unresolved": 3
+      },
+      "detail": [
+        "enters: [R2] ad-pixel-service: unrestricted connectivity to card data system (ad-pixel-service -> token-vault)",
+        "enters: [R2C] cms: connected to CDE system (cms -> ad-pixel-service)",
+        "enters: [R2C] marketing-email: connected to CDE system (marketing-email -> ad-pixel-service)",
+        "reduction: orders-api OTHER -> UNRESOLVED (pending validation)"
+      ]
+    },
+    {
+      "case": "H08",
+      "baseline": "B",
+      "engine_verdict": "REVIEW REQUIRED",
+      "fields": [
+        {
+          "field": "verdict",
+          "expected": "REVIEW",
+          "engine": "REVIEW",
+          "match": true
+        },
+        {
+          "field": "enters_cde",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "enters_other",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "moves_to_cde",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "review",
+          "expected": "dev-laptops",
+          "engine": "data-warehouse; dev-laptops",
+          "match": false
+        },
+        {
+          "field": "reductions_pending",
+          "expected": "(none)",
+          "engine": "(none)",
+          "match": true
+        },
+        {
+          "field": "review membership",
+          "expected": "dev-laptops",
+          "engine": "ad-pixel-service; bi-dashboards; cms; data-warehouse; dev-laptops; hr-system; marketing-email; ml-notebooks; wiki",
+          "match": false
+        }
+      ],
+      "note_before": [],
+      "budget": {
+        "budget_s": 30.0,
+        "deadline_hit": null,
+        "systems_wanted": 9,
+        "spent_s": 0.2,
+        "confirmed": 9,
+        "unresolved": 0
+      },
+      "detail": [
+        "review: [RD] data-warehouse: Change at orders-db. data-warehouse could go from OUT to OTHER only because of this change (data-warehouse -> orders-db -> dev-laptops -> log-aggregator -> jump-host); unresolved, together: whether log-aggregator forwards traffic from dev-laptops on to jump-host (not known); whether dev-laptops forwards traffic from orders-db on to log-aggregator (not known); whether orders-db forwards traffic from data-warehouse on to dev-laptops (not known) The same change could also raise 5 system(s) that reach orders-db: bi-dashboards, marketing-email, ml-notebooks, ad-pixel-service, cms (routes and unresolved facts in the detail).",
+        "review: [RD] dev-laptops: Change at dev-laptops. dev-laptops could go from OUT to OTHER only because of this change (dev-laptops -> orders-db -> orders-api -> checkout-api); unresolved, together: whether orders-db forwards traffic from dev-laptops on to orders-api (not known) The same change could also raise 2 system(s) that reach dev-laptops: hr-system, wiki (routes and unresolved facts in the detail).",
+        "grouped under data-warehouse: ad-pixel-service; bi-dashboards; cms; marketing-email; ml-notebooks",
+        "grouped under dev-laptops: hr-system; wiki"
+      ]
+    }
+  ]
+}

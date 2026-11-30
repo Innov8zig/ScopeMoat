@@ -1,0 +1,62 @@
+case,baseline,field,expected,engine,result
+H01,S,verdict,BLOCK,BLOCK,match
+H01,S,enters_cde,crm,crm,match
+H01,S,enters_other,customer-db; erp; fraud-scoring; fulfillment; orders-db; refund-service,customer-db; erp; fraud-scoring; fulfillment; orders-db; refund-service,match
+H01,S,moves_to_cde,(none),(none),match
+H01,S,review,(none),(none),match
+H01,S,reductions_pending,(none),(none),match
+H01,S,review membership,(none),(none),match
+H02,B,verdict,REVIEW,REVIEW,match
+H02,B,enters_cde,(none),(none),match
+H02,B,enters_other,(none),(none),match
+H02,B,moves_to_cde,(none),(none),match
+H02,B,review,data-warehouse,data-warehouse; dev-laptops,DIFF
+H02,B,reductions_pending,(none),(none),match
+H02,B,review membership,data-warehouse,ad-pixel-service; bi-dashboards; cms; data-warehouse; dev-laptops; hr-system; marketing-email; ml-notebooks; wiki,DIFF
+H03,S,verdict,REVIEW,REVIEW,match
+H03,S,enters_cde,(none),(none),match
+H03,S,enters_other,(none),(none),match
+H03,S,moves_to_cde,(none),(none),match
+H03,S,review,orders-db,orders-db,match
+H03,S,reductions_pending,(none),(none),match
+H03,S,review membership,orders-db,ad-pixel-service; bi-dashboards; cms; crm; customer-db; data-warehouse; erp; fraud-scoring; fulfillment; marketing-email; ml-notebooks; orders-db; refund-service,DIFF
+H04,BH,verdict,REVIEW,BLOCK,DIFF
+H04,BH,enters_cde,(none),(none),match
+H04,BH,enters_other,(none),erp,DIFF
+H04,BH,moves_to_cde,(none),(none),match
+H04,BH,review,erp,(none),DIFF
+H04,BH,reductions_pending,(none),(none),match
+H04,BH,review membership,erp,(none),DIFF
+H04,BH,note before erp,UNRESOLVED,UNRESOLVED,match
+H05,B,verdict,PASS,PASS,match
+H05,B,enters_cde,(none),(none),match
+H05,B,enters_other,(none),(none),match
+H05,B,moves_to_cde,(none),(none),match
+H05,B,review,(none),(none),match
+H05,B,reductions_pending,(none),(none),match
+H05,B,review membership,(none),(none),match
+H06,BV,verdict,REVIEW,REVIEW,match
+H06,BV,enters_cde,(none),(none),match
+H06,BV,enters_other,(none),(none),match
+H06,BV,moves_to_cde,(none),(none),match
+H06,BV,review,ml-notebooks,dev-laptops; ml-notebooks,DIFF
+H06,BV,reductions_pending,(none),(none),match
+H06,BV,review membership,ml-notebooks,ad-pixel-service; bi-dashboards; cms; data-warehouse; dev-laptops; hr-system; marketing-email; ml-notebooks; wiki,DIFF
+H06,BV,note before data-warehouse,UNRESOLVED,UNRESOLVED,match
+H06,BV,note before ml-notebooks,UNRESOLVED,UNRESOLVED,match
+H07,M,verdict,BLOCK,BLOCK,match
+H07,M,enters_cde,ad-pixel-service,ad-pixel-service,match
+H07,M,enters_other,cms; marketing-email,cms; marketing-email,match
+H07,M,moves_to_cde,(none),(none),match
+H07,M,review,(none),(none),match
+H07,M,reductions_pending,orders-api,orders-api,match
+H07,M,review membership,(none),(none),match
+H07,M,before_floor orders-api,OTHER,OTHER,match
+H07,M,before_worst orders-api,CDE,CDE,match
+H08,B,verdict,REVIEW,REVIEW,match
+H08,B,enters_cde,(none),(none),match
+H08,B,enters_other,(none),(none),match
+H08,B,moves_to_cde,(none),(none),match
+H08,B,review,dev-laptops,data-warehouse; dev-laptops,DIFF
+H08,B,reductions_pending,(none),(none),match
+H08,B,review membership,dev-laptops,ad-pixel-service; bi-dashboards; cms; data-warehouse; dev-laptops; hr-system; marketing-email; ml-notebooks; wiki,DIFF

@@ -797,6 +797,160 @@ try:
               for _, c, o in _e10) and _e10[0][2] == _e10[1][2],
           f"{[(m, c, [l for l in o.splitlines() if l.startswith(('Before', 'VERDICT'))]) for m, c, o in _e10]}")
 
+    # K: transit reachability (v5 R4/R4R on known facts) decided by Relate's Cypher (scopeguard/reach.py, Nov 30).
+    from scopeguard import reach as _reach  # noqa: E402
+    from t3 import feature as _feature  # noqa: E402
+    _sc = json.load(open(os.path.join(HERE, "t3", "scenarios", "bi_order_status.json"), encoding="utf-8"))
+    _tr = json.load(open(os.path.join(HERE, "t3", "runs", "20261130T025027Z_bi_order_status", "trace.json"),
+                         encoding="utf-8"))
+    BLOCKED, REPAIR = _sc["blocked_compose"], _tr["steps"][-1]["compose"]
+    _env = dict(os.environ, PYTHONPATH=HERE)
+
+    def _hook_repo(store_path=STORE, pkg_parent=HERE):
+        r = Repo(store_path=store_path); repos.append(r)
+        ins = subprocess.run([sys.executable, "-c", "from scopeguard import gate; print(gate.install_hook())"],
+                             cwd=r.dir, env=dict(os.environ, PYTHONPATH=pkg_parent), capture_output=True, text=True)
+        return r, ins.returncode == 0
+
+    kh, _ok = _hook_repo()
+    _h0 = kh.head()
+    kh.stage(BLOCKED)
+    _b = kh.git(*GIT_ID, "commit", "-q", "-m", "BI joins orders-db-net for order status")
+    _bout = _b.stdout + _b.stderr
+    _h1 = kh.head()
+    check("K1 proposed change through the default hook: Relate finds bi-dashboards -> orders-api -> checkout-api and "
+          "names the orders-network attachment; the commit is refused",
+          _ok and _b.returncode != 0 and _h1 == _h0 and "VERDICT:  BLOCK" in _bout
+          and "Commit blocked by ScopeGuard (exit 1)" in _bout
+          and "Relate path: bi-dashboards -> orders-api -> checkout-api" in _bout
+          and "Opened by:   bi-dashboards joins orders-db-net (new link bi-dashboards -- orders-api, "
+              "CONNECTS_TO:bi-dashboards--orders-api)" in _bout,
+          f"hook exit {_b.returncode}; " + "; ".join(l for l in _bout.splitlines() if l.startswith(("VERDICT", "Relate", "Opened"))))
+    kh.stage(REPAIR)
+    _a = kh.git(*GIT_ID, "commit", "-q", "-m", "BI reads order status from the warehouse replica")
+    _aout = _a.stdout + _a.stderr
+    _fs, _fn = _feature.score(REPAIR, _sc["feature"], "PASS" if _a.returncode == 0 else "BLOCK", BASE_COMPOSE)
+    check("K2 recorded repair through the same hook: the Relate query reruns with no new path, the commit is accepted, "
+          "and the simulated BI check still reads order 1001 through the warehouse",
+          _a.returncode == 0 and kh.head() != _h1 and "VERDICT:  PASS" in _aout
+          and "Relate:   no new path to the CDE" in _aout and "ORDER_STATUS_SOURCE: data-warehouse" in REPAIR
+          and "orders-db-net" not in REPAIR.split("bi-dashboards:")[1].split("ml-notebooks:")[0]
+          and _fs == 1 and any("order 1001 is 'shipped'" in n for n in _fn),
+          f"hook exit {_a.returncode}; feature score {_fs}; {_fn[:1]}")
+
+    # K3: a baseline where BI already reaches checkout (warehouse and orders-db forward, recorded as usable)
+    _pre_spec = os.path.join(GATE_DIR, "bi_already_reaches.json")
+    with open(_pre_spec, "w", encoding="utf-8") as _f:
+        json.dump({"description": "Brightline variant: warehouse and orders-db relay onward (BI already reaches checkout)",
+                   "overrides": [
+                       {"a": "data-warehouse", "b": "orders-db", "segmentation": "none",
+                        "relay": {"data-warehouse": {"status": "usable"}}},
+                       {"a": "orders-db", "b": "orders-api", "segmentation": "none",
+                        "relay": {"orders-db": {"status": "usable"}}}],
+                   "restricted_hops": "in_scope"}, _f)
+    _pre_store = _v5.build_store_from_spec(_pre_spec, os.path.join(GATE_DIR, "bi_already_reaches.rl"))
+    kp = Repo(store_path=_pre_store); repos.append(kp)
+    kp.stage(BLOCKED)
+    _pc, _pout = kp.gate()
+    _pconn, _ = store.open_baseline(_pre_store)
+    try:
+        _pr = _gate.judge(_pconn, BASE_COMPOSE, BLOCKED, out=lambda *_: None)[2]
+    finally:
+        _pconn.close()
+    def _rows(res, state):
+        return ((getattr(res, "reach", None) or {}).get(state) or {}).get("rows", [])
+    _base_bi = [r for r in _rows(_pr, "baseline") if r["system"] == "bi-dashboards"]
+    check("K3 pre-existing reachability: when BI already reaches checkout in the baseline, the rule attributes no new "
+          "path to the attachment",
+          _base_bi and _base_bi[0]["path"][-1] == "checkout-api" and "bi-dashboards" not in _pr.entered_scope
+          and "bi-dashboards" not in (getattr(_pr, "reach", None) or {}).get("new", {"bi-dashboards": 1})
+          and "Relate path: bi-dashboards" not in _pout
+          and "already reaching the CDE before this change (no new path attributed to it): bi-dashboards" in _pout,
+          f"gate exit {_pc}; baseline path {_base_bi[0]['path'] if _base_bi else None}; new {sorted((getattr(_pr, 'reach', None) or {}).get('new', {}))}")
+
+    # K4: Relate refuses the query. A copy of the package whose Cypher Relate cannot parse, hook installed from it.
+    _bad_parent = os.path.join(GATE_DIR, "pkg-bad-query")
+    shutil.copytree(os.path.join(HERE, "scopeguard"), os.path.join(_bad_parent, "scopeguard"),
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    _rp = os.path.join(_bad_parent, "scopeguard", "reach.py")
+    _src = open(_rp, encoding="utf-8").read()
+    open(_rp, "w", encoding="utf-8").write(_src.replace("MATCH p = (u:System)", "MATCH p = = (u:System)", 1))
+    kf, _okf = _hook_repo(pkg_parent=_bad_parent)
+    _f0 = kf.head()
+    kf.stage(BLOCKED)
+    _fc = kf.git(*GIT_ID, "commit", "-q", "-m", "BI joins orders-db-net")
+    _fout = _fc.stdout + _fc.stderr
+    _cli_fail = subprocess.run([sys.executable, "-m", "scopeguard", "check", STORE,
+                                os.path.join(HERE, "changes", "bi_to_orders.json")], cwd=GATE_DIR, capture_output=True,
+                               text=True, encoding="utf-8", env=dict(os.environ, PYTHONPATH=_bad_parent))
+    # revision mismatch: Relate answers for a graph other than the one this evaluation wrote
+    _orig_rev = _reach.REVISION_QUERY
+    _reach.REVISION_QUERY = "RETURN 'not-this-graph' AS token, 'baseline' AS state, 0 AS edges, 0 AS cde"
+    try:
+        _rc, _ = load_fixture(os.path.join(HERE, "fixtures", "t1_open.json"))
+        _rr = evaluate(_rc, [{"op": "add", "rel": "CONNECTS_TO", "source": "bi-dashboards", "target": "orders-api",
+                              "segmentation": "none"}])
+        _rc.close()
+    finally:
+        _reach.REVISION_QUERY = _orig_rev
+    check("K4 Relate unavailable (query refused, or an answer for another graph revision): REVIEW REQUIRED in the CLI "
+          "and the hook refuses the commit",
+          _okf and _fc.returncode != 0 and kf.head() == _f0 and "VERDICT:  REVIEW REQUIRED" in _fout
+          and "Commit blocked by ScopeGuard (exit 2)" in _fout
+          and "Relate query failed for the baseline" in _fout and "Relate:   the reachability query could not be trusted" in _fout
+          and _cli_fail.returncode == 2 and "Relate query failed" in _cli_fail.stdout
+          and _rr.verdict == REVIEW and any("different graph revision" in p for p in _rr.problems),
+          f"commit exit {_fc.returncode} ({'exit 2' if 'ScopeGuard (exit 2)' in _fout else 'hook code?'}); check exit {_cli_fail.returncode}; revision case {_rr.verdict} {_rr.problems[:1]}")
+
+    # K5: a successful query with no new reachability is its own branch, distinct from a failure
+    _ec = store.open_baseline(STORE)[0]
+    try:
+        _er = _gate.judge(_ec, BASE_COMPOSE, compose_with(ml_notebooks=["ml-net", "bi-net"]), out=lambda *_: None)[2]
+    finally:
+        _ec.close()
+    check("K5 successful query, no new reachability: the rule clears (no Relate error, rows returned for both states, "
+          "nothing attributed) and the rest of v5 decides",
+          _er is not None and getattr(_er, "reach", None) and _er.reach["error"] is None and _er.reach["new"] == {}
+          and _rows(_er, "baseline") and _rows(_er, "candidate")
+          and not any("Relate" in p for p in _er.problems),
+          f"verdict {_er.verdict if _er else None} (from the other v5 rules); error {(getattr(_er, 'reach', None) or {}).get('error', '?')}")
+
+    # K6: data dependency at the gate boundary. (a) Python transit disabled: the BLOCK and its path still come
+    # from Relate. (b) Relate's answer replaced by an empty one: BI no longer enters scope through R4/R4R.
+    def _judge_blocked():
+        c = store.open_baseline(STORE)[0]
+        try:
+            return _gate.judge(c, BASE_COMPOSE, BLOCKED, out=lambda *_: None)[2]
+        finally:
+            c.close()
+    _orig_py = _v5._python_transit
+    _v5._python_transit = lambda *a, **k: {}
+    try:
+        _no_py = _judge_blocked()
+    finally:
+        _v5._python_transit = _orig_py
+    _orig_q = _reach.PATH_QUERY
+    _reach.PATH_QUERY = _orig_q.replace("WHERE NOT u.name IN $skip", "WHERE false AND NOT u.name IN $skip", 1)
+    try:
+        _no_cy = _judge_blocked()
+    finally:
+        _reach.PATH_QUERY = _orig_q
+    check("K6 the verdict depends on Relate's answer: with Python's transit table disabled the BLOCK and path stand; "
+          "with Relate's answer emptied, BI does not enter scope",
+          _no_py.verdict == BLOCK and _no_py.entered_scope.get("bi-dashboards") is not None
+          and _no_py.entered_scope["bi-dashboards"].path == ["bi-dashboards", "orders-api", "checkout-api"]
+          and "bi-dashboards" not in _no_cy.entered_scope and (getattr(_no_cy, "reach", None) or {}).get("error", "x") is None,
+          f"python off: {_no_py.verdict} {list(_no_py.entered_scope)}; relate empty: {_no_cy.verdict} {list(_no_cy.entered_scope)}")
+
+    # K7: Relate's answer matches the v5 rule on every shipped fixture and case and on random graphs
+    _xc = subprocess.run([sys.executable, os.path.join(HERE, "blind", "v5", "reach_crosscheck.py"), "60"], cwd=HERE,
+                         capture_output=True, text=True, encoding="utf-8", timeout=600, env=_env)
+    _xl = [l for l in _xc.stdout.splitlines() if l.startswith(("fixture x case", "membership"))]
+    check("K7 Relate's reachability matches the v5 transit rule (same systems in scope) on every shipped fixture and "
+          "case and on 180 random graphs (blind/v5/reach_crosscheck.py)",
+          _xc.returncode == 0 and any(l.startswith("membership mismatches") and l.endswith(": 0") for l in _xl),
+          "; ".join(_xl) or (_xc.stdout + _xc.stderr)[-300:])
+
     # J5: the ERROR paths that ChatGPT's re-review found unlabelled (malformed YAML, no HEAD, no store at HEAD).
     y = Repo(); repos.append(y)
     y.stage("services: [unclosed\n")

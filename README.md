@@ -152,6 +152,19 @@ Each rule maps to the PCI SSC Information Supplement "Guidance for PCI DSS Scopi
 | R4 | reaches the CDE through a chain of open links, of any length | other in scope (connected-to) | Section 3, p. 11 (jump server); flat networks, p. 6 |
 | R4R | reaches, over open links, a system whose own CDE access is restricted | other in scope, or REVIEW under the `review` policy | Section 3, p. 11 (access via other systems) |
 
+### Relate finds the path (R4/R4R)
+
+Since Nov 30, 2026 the transit rule (R4/R4R on recorded facts) is answered by Relate, not by Python. For the baseline and for the candidate (the baseline with the change applied), `scopeguard/reach.py` writes the v5 per-direction evidence into the Relate working copy inside a transaction that is always rolled back, and runs one Cypher query: which systems outside the current scope reach a CDE system over eligible hops (segmentation `none` or `restricted`; every hop after the first forwarded by the system it leaves; operation labels narrowing as in v5), and by which path. Python applies the policy to Relate's answer: a system the candidate reaches and the baseline does not enters scope (BLOCK). If the query fails, or Relate answers for a different graph revision than the one written, the verdict is REVIEW REQUIRED and the commit is refused. The other v5 rules, and the worst-case and unknown-fact searches behind REVIEW, still run in Python.
+
+The output names the path and the change that opened it; `--explain` adds the query, its parameters and the rows Relate returned:
+
+```
+Relate path: bi-dashboards -> orders-api -> checkout-api  (Cypher on the Relate copy of the baseline with the change applied; no such path before the change)
+Opened by:   bi-dashboards joins orders-db-net (new link bi-dashboards -- orders-api, CONNECTS_TO:bi-dashboards--orders-api)
+```
+
+`blind/v5/reach_crosscheck.py` compares Relate's answer with the v5 Python table on every shipped fixture and case and on random graphs: same systems in scope in all of them. Where several routes exist the path, and with it the R4/R4R label, can differ: Relate prefers a route with no restricted hop.
+
 Segmentation evidence on each link is `validated` (a tested control blocks access), `restricted` (a tested control limits access), `none` (open) or `missing`. Scope is computed with missing evidence treated both ways; a system in scope only in the worst case is REVIEW REQUIRED.
 
 Rules the engine enforces on its inputs:

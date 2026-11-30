@@ -1,8 +1,9 @@
 """ScopeGuard command line.
 
-  python -m scopeguard check BASELINE CHANGE
+  python -m scopeguard check BASELINE CHANGE [--explain]
       BASELINE is a Relate store (.rl, opened read-only) or a JSON fixture
-      (Brightline loaded in memory with segmentation overrides).
+      (Brightline loaded in memory with segmentation overrides). --explain also
+      prints the Relate (Cypher) reachability query, its parameters and rows.
   python -m scopeguard build-store [PATH] [--force] [--policy in_scope|review]
       Write the Brightline baseline to a single-file Relate store
       (default graph/brightline.rl). --policy sets restricted_hops: whether a
@@ -10,7 +11,7 @@
       access is in scope (in_scope, the default and PCI's starting point) or
       REVIEW REQUIRED (review). The policy is stored in the baseline, so
       changing it is a reviewed store change.
-  python -m scopeguard gate
+  python -m scopeguard gate [--explain]
       Judge the staged deploy/compose.yaml against HEAD (see scopeguard/gate.py).
   python -m scopeguard install-hook
       Install the gate as this repository's git pre-commit hook (a local check).
@@ -71,7 +72,7 @@ def load_change(path):
     return spec, replaces
 
 
-def check(fixture_path, change_path, out=print):
+def check(fixture_path, change_path, out=print, explain=False):
     conn, baseline = load_baseline(fixture_path)
     try:
         change, replaces = load_change(change_path)
@@ -81,11 +82,63 @@ def check(fixture_path, change_path, out=print):
 
     out(f"Baseline: {fixture_path}  ({baseline})")
     out(f"Change:   {change_path}  ({change.get('description', '')})")
-    report(result, out)
+    report(result, out, explain=explain, ops=change["ops"])
     return result
 
 
-def report(result, out=print):
+def _opened_by(change_ids, ops):
+    from scopeguard import reach
+    texts = []
+    for cid in change_ids:
+        for op in ops or []:
+            if op.get("op") == "add" and op.get("rel") == "CONNECTS_TO" and reach.change_id(op["source"], op["target"]) == cid:
+                what = op.get("attachment") or "added by the change file"
+                texts.append(f"{what} (new link {op['source']} -- {op['target']}, {cid})")
+                break
+        else:
+            texts.append(cid)
+    return texts
+
+
+def report_reach(result, out=print, explain=False, ops=None):
+    """The Relate (Cypher) reachability answer behind R4/R4R: the path and the change that opened it."""
+    rec = getattr(result, "reach", None)
+    if not rec:
+        return
+    if rec.get("error"):
+        out("Relate:   the reachability query could not be trusted; REVIEW REQUIRED (see Problem)")
+    else:
+        cand = {r["system"]: r for r in (rec["candidate"] or {}).get("rows", [])}
+        base = {r["system"] for r in (rec["baseline"] or {}).get("rows", [])}
+        for name in sorted(rec["new"]):
+            row = cand.get(name)
+            if not row:
+                continue
+            out(f"Relate path: {' -> '.join(row['path'])}  (Cypher on the Relate copy of the baseline with the "
+                "change applied; no such path before the change)")
+            cids = [c for c in row["changes"] if c]
+            for t in _opened_by(dict.fromkeys(cids), ops) or ["no added link on this path (the change widened evidence elsewhere)"]:
+                out(f"Opened by:   {t}")
+        if not rec["new"]:
+            out("Relate:   no new path to the CDE (Cypher on the Relate copy of the baseline, before and after the change)")
+        kept = sorted(set(cand) & base & {op.get(e) for op in ops or [] for e in ("source", "target")})
+        if kept:
+            out(f"Relate:   already reaching the CDE before this change (no new path attributed to it): {', '.join(kept)}")
+    if explain:
+        for state in ("baseline", "candidate"):
+            r = rec.get(state)
+            out(f"--explain: Relate query for the {state}" + (f" (revision {r['revision']})" if r else ": not run"))
+            if not r:
+                continue
+            for line in r["query"].splitlines():
+                out(f"    {line}")
+            out(f"    params: {json.dumps(r['params'], sort_keys=True)}")
+            out(f"    rows ({len(r['rows'])}):")
+            for row in r["rows"]:
+                out(f"      {json.dumps(row, sort_keys=True)}")
+
+
+def report(result, out=print, explain=False, ops=None):
     """Print a verdict with its findings. Shared by check and the commit gate."""
     if result.before:
         cde = sum(1 for f in result.before.values() if f.category == "CDE")
@@ -105,6 +158,7 @@ def report(result, out=print):
             for name in sorted(items, key=lambda n: (items[n].rule, n)):
                 f = items[name]
                 out(f"  [{f.rule}] {name} ({f.category}): {f.reason()}")
+    report_reach(result, out, explain, ops)
     for link in result.missing_evidence:
         out(f"Missing segmentation evidence: {link}")
     for p in result.problems:
@@ -154,11 +208,13 @@ def main(argv=None):
             return 3
         print(f"Wrote {path} (sha256 {store.sha256(path)[:12]}, restricted_hops={policy})")
         return 0
+    explain = "--explain" in argv
+    argv = [a for a in argv if a != "--explain"]
     if len(argv) != 3 or argv[0] != "check":
         print(__doc__)
         return 3
     try:
-        result = check(argv[1], argv[2])
+        result = check(argv[1], argv[2], explain=explain)
     except Exception as e:  # fail closed: never report a pass on error
         print(f"VERDICT:  ERROR: {type(e).__name__}: {e}")
         print("No pass is reported. Fix the input and rerun.")

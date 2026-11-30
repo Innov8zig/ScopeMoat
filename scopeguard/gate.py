@@ -1,6 +1,7 @@
 """Pre-commit gate: judge the staged deploy/compose.yaml against the committed baseline.
 
   python -m scopeguard gate          run inside the repository (the hook does this)
+  python -m scopeguard gate --explain  the same, plus the Relate (Cypher) query, parameters and rows
   python -m scopeguard install-hook  write .git/hooks/pre-commit for this repository
 
 What is checked:
@@ -27,7 +28,7 @@ import sys
 import tempfile
 
 from scopeguard import compose, engine, store
-from scopeguard.cli import EXIT, report
+from scopeguard.cli import EXIT, report, report_reach
 
 COMPOSE = "deploy/compose.yaml"
 STORE = "graph/brightline.rl"
@@ -130,7 +131,23 @@ def engine_label():
     return _ENGINE["label"]
 
 
-def judge(conn, head_text, staged_text, out=print):
+def _attachment(head_text, staged_text, a, b, nets):
+    """The compose edit behind a new link, in words: which service joined which network."""
+    try:
+        before, after = compose.memberships(head_text), compose.memberships(staged_text)
+    except Exception:
+        before, after = {}, {}
+    parts = []
+    for net in sorted(nets):
+        joined = sorted((after.get(net, set()) - before.get(net, set())) & {a, b})
+        if joined:
+            parts.append(f"{' and '.join(joined)} {'joins' if len(joined) == 1 else 'join'} {net}")
+        else:
+            parts.append(f"{a} and {b} share {net}")
+    return "; ".join(parts) or f"{a} and {b} now share a network"
+
+
+def judge(conn, head_text, staged_text, out=print, explain=False):
     """Judge a proposed compose.yaml (staged_text) against the one at HEAD on an open baseline connection.
     Returns (exit code, verdict, engine result or None). The commit gate and the T3 repair harness both call
     this, so they cannot disagree."""
@@ -159,21 +176,29 @@ def judge(conn, head_text, staged_text, out=print):
             lines.append(f"- {a} -- {b} (no longer share {', '.join(head_links[(a, b)])})")
     for a, b in sorted(set(staged_links) - set(head_links)):
         ops.append({"op": "add", "rel": "CONNECTS_TO", "source": a, "target": b,
-                    "segmentation": "none", "origin": "compose"})
+                    "segmentation": "none", "origin": "compose",
+                    "attachment": _attachment(head_text, staged_text, a, b, staged_links[(a, b)])})
         lines.append(f"+ {a} -- {b} (open, share {', '.join(staged_links[(a, b)])})")
     out("Network links changed by the staged file:")
     for n in lines or ["(none)"]:
         out(f"  {n}")
     if not ops:
+        # No link changes: the Relate reachability check still runs (baseline and candidate are the same graph),
+        # so a Relate failure is REVIEW here too and the repair is judged by the same query as the blocked change.
+        result = engine.evaluate(conn, ops)
+        if result.verdict != engine.PASS:
+            report(result, out, explain=explain, ops=ops)
+            return EXIT[result.verdict], result.verdict, result
         out(f"VERDICT:  PASS: {engine.PASS_TEXT} (no network links added or removed in the model)")
         out(engine.COVERAGE)
-        return 0, engine.PASS, None
+        report_reach(result, out, explain, ops)
+        return 0, engine.PASS, result
     result = engine.evaluate(conn, ops)
-    report(result, out)
+    report(result, out, explain=explain, ops=ops)
     return EXIT[result.verdict], result.verdict, result
 
 
-def run(cwd=".", out=print):
+def run(cwd=".", out=print, explain=False):
     _LABELLED["done"] = False
     root = _git(["rev-parse", "--show-toplevel"], cwd).strip()
     staged = set(filter(None, _git(["diff", "--cached", "--name-only", "--no-renames", "-z"], root).split("\0")))
@@ -212,7 +237,7 @@ def run(cwd=".", out=print):
         try:
             out(f"Baseline: {STORE} at HEAD (sha256 {info['sha256'][:12]}; {info['description']}; "
                 f"restricted_hops={info['policy']}) plus {COMPOSE} at HEAD")
-            return judge(conn, head_text, staged_text, out)[0]
+            return judge(conn, head_text, staged_text, out, explain=explain)[0]
         finally:
             conn.close()
     finally:
@@ -256,7 +281,7 @@ def main(argv):
         if argv and argv[0] == "install-hook":
             print(f"Installed {install_hook()}")
             return 0
-        return run()
+        return run(explain="--explain" in argv)
     except Exception as e:  # fail closed: never report a pass on error
         if not _LABELLED["done"]:  # the error came before any engine was chosen (bad YAML, no HEAD, no store)
             print(PREFLIGHT)

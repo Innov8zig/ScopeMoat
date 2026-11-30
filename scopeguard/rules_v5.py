@@ -16,7 +16,7 @@ import os
 
 import relate
 
-from scopeguard import environment
+from scopeguard import environment, reach
 from scopeguard import engine as E
 from scopeguard.engine import Finding, Result
 
@@ -148,8 +148,10 @@ class _Scope(dict):
     nxt, cde = None, None
 
 
-def scope_of(m, worst, extra=None):
+def scope_of(m, worst, extra=None, transit=None):
     """Best (worst=False) or worst (worst=True) case scope as {system: Finding}.
+    transit: a scopeguard.reach.Provider. When given for the known-facts case (worst=False, no resolved facts),
+    R4/R4R membership and paths come from Relate's Cypher answer and the Python transit table is not built.
     extra: resolved facts, each ("dir", x, y) | ("relay", n, u, y) or ("relay", n, "*", "*") | ("op", x, y) |
     ("sec", x, p)."""
     d, relay = m.directions()
@@ -228,6 +230,37 @@ def scope_of(m, worst, extra=None):
     for p, c in sorted(m.secures):
         if c in cde and p not in scope:
             scope[p] = Finding(p, "R3", [p, c])
+    if transit is not None and not worst and not facts:
+        found = transit(m, set(scope), set(cde))
+        for u in sorted(found):
+            if u not in scope:
+                path, rule, _row = found[u]
+                scope[u] = Finding(u, rule, list(path))
+        nxt = None
+    else:
+        nxt = _python_transit(m, scope, cde, d, nbrs, possible, label, leaving)
+    # security impact (C2c/C2d): access to a provider of security services for the CDE
+    providers = {}
+    for p, c in m.secures:
+        if c in cde:
+            providers.setdefault(p, []).append(c)
+    for u in sorted(nbrs):
+        if u in scope:
+            continue
+        for p in sorted(providers):
+            if possible(u, p) and (worst or (u, p) in sec_facts):
+                scope[u] = Finding(u, "R3U", [u, p], ", ".join(sorted(providers[p])))
+                break
+    out = _Scope(scope)
+    out.nxt, out.cde = nxt, cde
+    return out
+
+
+
+def _python_transit(m, scope, cde, d, nbrs, possible, label, leaving):
+    """v5 transit (R4/R4R) computed in Python: used for the worst case and for resolved-fact searches (REVIEW).
+    The known-facts case in evaluate() asks Relate instead (scopeguard/reach.py)."""
+    relay = m.directions()[1]
     # C2b: nxt[(n, u, t)] set if n forwards traffic that entered from u labelled t onward to the CDE; fixed point
     labels = {"any", "unknown"} | {v["op"] for v in d.values()} | {o for r in relay.values() for o in r["ops"]}
     nxt = {}
@@ -277,21 +310,7 @@ def scope_of(m, worst, extra=None):
                 rel = any(d.get((a, b), {}).get("seg") == "restricted" for a, b in zip(p, p[1:]))
                 scope[u] = Finding(u, "R4R" if rel else "R4", p)
                 break
-    # security impact (C2c/C2d): access to a provider of security services for the CDE
-    providers = {}
-    for p, c in m.secures:
-        if c in cde:
-            providers.setdefault(p, []).append(c)
-    for u in sorted(nbrs):
-        if u in scope:
-            continue
-        for p in sorted(providers):
-            if possible(u, p) and (worst or (u, p) in sec_facts):
-                scope[u] = Finding(u, "R3U", [u, p], ", ".join(sorted(providers[p])))
-                break
-    out = _Scope(scope)
-    out.nxt, out.cde = nxt, cde
-    return out
+    return nxt
 
 
 def classes(m):
@@ -1155,7 +1174,18 @@ def evaluate(conn, ops, replaces=None):
             _apply_model(after, op)
     except (LookupError, ValueError) as e:
         return Result(E.REVIEW, "change could not be applied to the model", problems=[str(e)], notes=notes)
-    bb, bw, ab, aw = scope_of(before, False), scope_of(before, True), scope_of(after, False), scope_of(after, True)
+    # R4/R4R on known facts: Relate answers (scopeguard/reach.py); Python applies the policy to its answer
+    rb = reach.Provider(conn, "baseline")
+    ra = reach.Provider(conn, "candidate", ops, E._apply, before)
+    try:
+        bb, ab = scope_of(before, False, transit=rb), scope_of(after, False, transit=ra)
+    except reach.Unavailable as e:
+        r = Result(E.REVIEW, "the Relate reachability check could not decide this change",
+                   problems=[str(e)], notes=notes)
+        r.reductions, r.review_groups, r.review_detail, r.basis_removed = [], {}, {}, {}
+        r.reach = {"baseline": rb.record, "candidate": ra.record, "new": {}, "error": str(e)}
+        return r
+    bw, aw = scope_of(before, True), scope_of(after, True)
     cb = {n: (("CDE" if bb[n].category == "CDE" else "OTHER") if n in bb else ("UNRESOLVED" if n in bw else "OUT")) for n in before.zone}
     ca = {n: (("CDE" if ab[n].category == "CDE" else "OTHER") if n in ab else ("UNRESOLVED" if n in aw else "OUT")) for n in after.zone}
     entered = {k: v for k, v in ab.items() if k not in bb}
@@ -1234,6 +1264,8 @@ def evaluate(conn, ops, replaces=None):
     r.basis_removed = _basis_removed(ops, bb, ab)
     r.reductions = reductions
     r.reduction_detail = {n: f"{cb[n]} -> {ca[n]} (pending validation)" for n in reductions}
+    r.reach = {"baseline": rb.record, "candidate": ra.record, "error": None,
+               "new": {n: f for n, f in entered.items() if f.rule in ("R4", "R4R")}}
     return r
 
 

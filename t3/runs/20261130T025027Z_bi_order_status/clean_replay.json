@@ -1,8 +1,8 @@
 {
   "trace": "t3/runs/20261130T025027Z_bi_order_status/trace.json",
   "ref": "HEAD",
-  "commit": "b63611d38d3e6b27c7c5207690225356cdc0ddc0",
-  "clone_head": "b63611d38d3e6b27c7c5207690225356cdc0ddc0",
+  "commit": "208bcf9374d02ae43f4cf8a11269f341d8cc00f4",
+  "clone_head": "208bcf9374d02ae43f4cf8a11269f341d8cc00f4",
   "python": "C:\\Users\\danzi\\Tools\\ScopeGuard\\.venv\\Scripts\\python.exe",
   "engine_override_removed": true,
   "rows": [
@@ -11,28 +11,28 @@
       "commit_exit": 1,
       "committed": false,
       "verdict": "VERDICT:  BLOCK: 1 system(s) enter scope, 0 move into the CDE",
-      "engine_line": "Engine:   scopeguard/engine.py (committed; rules v5: scopeguard/rules_v5.py sha256 6e45453801ed)",
+      "engine_line": "Engine:   scopeguard/engine.py (committed; rules v5: scopeguard/rules_v5.py sha256 82acd9931c7f)",
       "default_engine": true,
       "feature_contract": true,
       "feature_notes": [
         "simulated read: bi-dashboards -> orders-api -> orders-db: order 1001 is 'shipped' (seeded 'shipped')"
       ],
       "environment_error": false,
-      "hook_output": "ScopeGuard commit gate: staged deploy/compose.yaml vs HEAD, baseline graph/brightline.rl at HEAD\nEngine:   scopeguard/engine.py (committed; rules v5: scopeguard/rules_v5.py sha256 6e45453801ed)\nBaseline: graph/brightline.rl at HEAD (sha256 cc306174b2cd; Brightline Outfitters core environment, no overrides (fictional); restricted_hops=in_scope) plus deploy/compose.yaml at HEAD\nNetwork links changed by the staged file:\n  + bi-dashboards -- orders-api (open, share orders-db-net)\n  + bi-dashboards -- orders-db (open, share orders-db-net)\nBefore:   8 CDE, 13 other in scope\nAfter:    8 CDE, 14 other in scope\nVERDICT:  BLOCK: 1 system(s) enter scope, 0 move into the CDE\nCoverage: judged only on the systems, links, data flows and security services modeled in this graph. A scoping aid, not a QSA assessment.\nEnters scope:\n  [R4R] bi-dashboards (other in scope): reaches CDE through a system with restricted CDE access (bi-dashboards -> orders-api -> checkout-api)\nRelate path: bi-dashboards -> orders-api -> checkout-api  (Cypher on the Relate copy of the baseline with the change applied; no such path before the change)\nOpened by:   bi-dashboards joins orders-db-net (new link bi-dashboards -- orders-api, CONNECTS_TO:bi-dashboards--orders-api)\nRelate:   already reaching the CDE before this change (no new path attributed to it): orders-db\nCommit blocked by ScopeGuard (exit 1). Fix the change or ask for human review.\n"
+      "hook_output": "ScopeGuard commit gate: staged deploy/compose.yaml vs HEAD, baseline graph/brightline.rl at HEAD\nEngine:   scopeguard/engine.py (committed; rules v5: scopeguard/rules_v5.py sha256 82acd9931c7f)\nBaseline: graph/brightline.rl at HEAD (sha256 cc306174b2cd; Brightline Outfitters core environment, no overrides (fictional); restricted_hops=in_scope) plus deploy/compose.yaml at HEAD\nNetwork links changed by the staged file:\n  + bi-dashboards -- orders-api (open, share orders-db-net)\n  + bi-dashboards -- orders-db (open, share orders-db-net)\nBefore:   8 CDE, 13 other in scope\nAfter:    8 CDE, 14 other in scope\nVERDICT:  BLOCK: 1 system(s) enter scope, 0 move into the CDE\nCoverage: judged only on the systems, links, data flows and security services modeled in this graph. A scoping aid, not a QSA assessment.\nEnters scope:\n  [R4R] bi-dashboards (other in scope): reaches CDE through a system with restricted CDE access (bi-dashboards -> orders-api -> checkout-api)\nRelate path: bi-dashboards -> orders-api -> checkout-api  (Cypher on the Relate copy of the baseline with the change applied; no such path before the change)\nOpened by:   bi-dashboards joins orders-db-net (new link bi-dashboards -- orders-api)\nRelate:   already reaching the CDE before this change (no new path attributed to it): orders-db\nCommit blocked by ScopeGuard (exit 1). Fix the change or ask for human review.\n"
     },
     {
       "candidate": "model candidate (attempt 1)",
       "commit_exit": 0,
       "committed": true,
       "verdict": "VERDICT:  PASS: no modeled scope expansion (no network links added or removed in the model)",
-      "engine_line": "Engine:   scopeguard/engine.py (committed; rules v5: scopeguard/rules_v5.py sha256 6e45453801ed)",
+      "engine_line": "Engine:   scopeguard/engine.py (committed; rules v5: scopeguard/rules_v5.py sha256 82acd9931c7f)",
       "default_engine": true,
       "feature_contract": true,
       "feature_notes": [
         "simulated read: bi-dashboards -> data-warehouse -> orders-db: order 1001 is 'shipped' (seeded 'shipped')"
       ],
       "environment_error": false,
-      "hook_output": "[clean-replay de9c8f2] model candidate (attempt 1)\n 1 file changed, 2 insertions(+)\nScopeGuard commit gate: staged deploy/compose.yaml vs HEAD, baseline graph/brightline.rl at HEAD\nEngine:   scopeguard/engine.py (committed; rules v5: scopeguard/rules_v5.py sha256 6e45453801ed)\nBaseline: graph/brightline.rl at HEAD (sha256 cc306174b2cd; Brightline Outfitters core environment, no overrides (fictional); restricted_hops=in_scope) plus deploy/compose.yaml at HEAD\nNetwork links changed by the staged file:\n  (none)\nVERDICT:  PASS: no modeled scope expansion (no network links added or removed in the model)\nCoverage: judged only on the systems, links, data flows and security services modeled in this graph. A scoping aid, not a QSA assessment.\nRelate:   no new path to the CDE (Cypher on the Relate copy of the baseline, before and after the change)\n"
+      "hook_output": "[clean-replay edd1e68] model candidate (attempt 1)\n 1 file changed, 2 insertions(+)\nScopeGuard commit gate: staged deploy/compose.yaml vs HEAD, baseline graph/brightline.rl at HEAD\nEngine:   scopeguard/engine.py (committed; rules v5: scopeguard/rules_v5.py sha256 82acd9931c7f)\nBaseline: graph/brightline.rl at HEAD (sha256 cc306174b2cd; Brightline Outfitters core environment, no overrides (fictional); restricted_hops=in_scope) plus deploy/compose.yaml at HEAD\nNetwork links changed by the staged file:\n  (none)\nVERDICT:  PASS: no modeled scope expansion (no network links added or removed in the model)\nCoverage: judged only on the systems, links, data flows and security services modeled in this graph. A scoping aid, not a QSA assessment.\nRelate:   no new path to the CDE (Cypher on the Relate copy of the baseline, before and after the change)\n"
     }
   ],
   "pass": true

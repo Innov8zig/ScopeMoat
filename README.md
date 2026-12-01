@@ -14,6 +14,22 @@ Prerequisites, as tested (Windows 11 with PowerShell 5.1, and Linux):
 
 On Windows, run every command with the venv's interpreter (`.\.venv\Scripts\python.exe`); a bare `python` may open the Microsoft Store alias.
 
+### See the decisive path (one command after cloning and installing)
+
+```
+.venv/bin/python -m scopeguard check graph/brightline.rl changes/bi_to_orders.json     # Windows: .\.venv\Scripts\python.exe -m scopeguard check graph\brightline.rl changes\bi_to_orders.json
+```
+
+Expected (exit 1):
+
+```
+VERDICT:  BLOCK: 1 system(s) enter scope, 0 move into the CDE
+Relate path: bi-dashboards -> orders-api -> checkout-api  (Cypher on the Relate copy of the baseline with the change applied; no such path before the change)
+Opened by:   added by the change file (new link bi-dashboards -- orders-api)
+```
+
+Add `--explain` to see the Cypher query, its parameters and the rows Relate returned; add `--picture path.md` to write the path as a Mermaid diagram.
+
 ### From a clone (full experience, including the commit gate)
 
 ```

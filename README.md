@@ -39,7 +39,7 @@ PCI DSS applies to systems that store, process or transmit card data, and to the
 
 Scope is a reachability question: what can reach card data, and through which systems. Relate's Cypher finds that path, and deterministic rules decide what it means. ScopeMoat never asks an AI whether a system is in scope. Same input, same answer, every run.
 
-Status: work in progress for the Relate by Neo4j Hackathon (deadline Dec 11, 2026). The command-line module is still named `scopeguard`, the project's former name, so the commands below use it. All company names and data are fictional.
+Status: work in progress for the Relate by Neo4j Hackathon (deadline Dec 11, 2026). The package was renamed from `scopeguard` on Dec 1, 2026; `python -m scopemoat` still works for scripts and hooks written before then. All company names and data are fictional.
 
 ## Try it
 
@@ -54,7 +54,7 @@ On Windows, run every command with the venv's interpreter (`.\.venv\Scripts\pyth
 ### See the decisive path (one command after cloning and installing)
 
 ```
-.venv/bin/python -m scopeguard check graph/brightline.rl changes/bi_to_orders.json     # Windows: .\.venv\Scripts\python.exe -m scopeguard check graph\brightline.rl changes\bi_to_orders.json
+.venv/bin/python -m scopemoat check graph/brightline.rl changes/bi_to_orders.json     # Windows: .\.venv\Scripts\python.exe -m scopemoat check graph\brightline.rl changes\bi_to_orders.json
 ```
 
 Expected (exit 1):
@@ -76,7 +76,7 @@ python -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt        # Windows: .\.venv\Scripts\python.exe -m pip ...
 .venv/bin/python demo.py                                   # six verdicts; step 6 reads graph/brightline.rl
 .venv/bin/python acceptance.py                             # last line: Required: N passed, 0 failed.
-.venv/bin/python -m scopeguard install-hook                # then try a risky compose change (below)
+.venv/bin/python -m scopemoat install-hook                # then try a risky compose change (below)
 ```
 
 Expected exit codes: `check` and `gate` return 0 PASS, 1 BLOCK, 2 REVIEW REQUIRED, 3 ERROR. `acceptance.py` returns 0 only when every required check passes.
@@ -91,14 +91,14 @@ Windows PowerShell 5.1 (one command per line; `&&` is not available in 5.1):
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe demo.py
-.\.venv\Scripts\python.exe -m scopeguard check graph\brightline.rl changes\pan_to_warehouse.json
+.\.venv\Scripts\python.exe -m scopemoat check graph\brightline.rl changes\pan_to_warehouse.json
 # expected: exit 1, BLOCK, 6 systems move into the CDE ($LASTEXITCODE shows the exit code)
 git init
 git config user.name "Your Name"
 git config user.email "you@example.com"
 git add -A
 git commit -m baseline
-.\.venv\Scripts\python.exe -m scopeguard install-hook
+.\.venv\Scripts\python.exe -m scopemoat install-hook
 ```
 
 If `python -m venv` opens the Microsoft Store, install Python from python.org (or use the `py` launcher: `py -3 -m venv .venv`).
@@ -109,18 +109,18 @@ macOS / Linux:
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python demo.py
-.venv/bin/python -m scopeguard check graph/brightline.rl changes/pan_to_warehouse.json   # exit 1, BLOCK
+.venv/bin/python -m scopemoat check graph/brightline.rl changes/pan_to_warehouse.json   # exit 1, BLOCK
 git init
 git config user.name "Your Name"
 git config user.email "you@example.com"
 git add -A
 git commit -m baseline
-.venv/bin/python -m scopeguard install-hook
+.venv/bin/python -m scopemoat install-hook
 ```
 
 The gate needs the baseline committed first: with no committed `graph/brightline.rl`, every commit is blocked with ERROR.
 
-If `graph/brightline.rl` is missing, rebuild it with `python -m scopeguard build-store`.
+If `graph/brightline.rl` is missing, rebuild it with `python -m scopemoat build-store`.
 
 ## Where the data lives
 
@@ -128,7 +128,7 @@ The Brightline baseline is a single-file Relate store committed to this repo: `g
 
 - Checks open it read-only, copy it into an in-memory Relate database, and run each what-if there in a rolled-back transaction. The committed file never changes; `acceptance.py` verifies its hash before and after.
 - Inspect it with the Relate CLI: `relate --database graph/brightline.rl --read-only "MATCH (s:System) RETURN s.zone AS zone, count(*) AS systems ORDER BY zone"`
-- Rebuild it from `scopeguard/environment.py`: `python -m scopeguard build-store --force`
+- Rebuild it from `scopemoat/environment.py`: `python -m scopemoat build-store --force`
 - Brightline's order API receives tokens through a firewall that lets that traffic through, so the link is `restricted`, not `validated`. Under the v5 rules and the default policy the baseline is 8 CDE and 13 other in-scope systems out of 30 on the known facts; more are UNRESOLVED because Brightline records no forwarding evidence. `fixtures/t1_segmented.json` ("Brightline: forwarding evidence incomplete") shows the same company with that link segmented: there a new open link is REVIEW, and the report names the forwarding facts that are not recorded.
 
 ### Setup choice: restricted hops
@@ -139,21 +139,21 @@ PCI counts systems that reach the CDE through another system, such as a jump ser
 - `review`: the same system is REVIEW REQUIRED, and the review names the restricted link.
 
 ```
-python -m scopeguard build-store --force --policy in_scope   # or --policy review
+python -m scopemoat build-store --force --policy in_scope   # or --policy review
 ```
 
 The policy lives in `graph/brightline.rl`, so changing it is a baseline change: the commit gate returns REVIEW REQUIRED, a human reviews it, and it is committed on its own (`git commit --no-verify`, the documented escape for reviewed baseline changes).
-- Check a change against it: `python -m scopeguard check graph/brightline.rl changes/pan_to_warehouse.json`
+- Check a change against it: `python -m scopemoat check graph/brightline.rl changes/pan_to_warehouse.json`
 
 ## The commit gate (local pre-commit check)
 
 `deploy/compose.yaml` describes Brightline's app tier. Two services on the same compose network can reach each other, so each shared network is an open link in the graph.
 
 ```
-python -m scopeguard install-hook   # once per clone
+python -m scopemoat install-hook   # once per clone
 ```
 
-On every commit, the hook runs `python -m scopeguard gate`, which:
+On every commit, the hook runs `python -m scopemoat gate`, which:
 
 - reads the staged `deploy/compose.yaml` from the git index (never the working copy) and compares it with HEAD; a service with no or empty `networks` joins `default`, as compose does
 - turns network links that appear or disappear into graph changes and judges them against `graph/brightline.rl` as committed at HEAD
@@ -185,7 +185,7 @@ The agent does what AI is good at. It reads its own code change, asks ScopeMoat 
 
 ## Scoping rules
 
-Since Nov 29, 2026 the engine runs the v5 rules (`scopeguard/rules_v5.py`, defined in `blind/v5/README.md` and `blind/v4/FORMAT.md`): one rule for every system. A change is REVIEW REQUIRED if some plausible resolution of the unknown facts (a missing segmentation direction, whether a system forwards traffic onward, an unrecorded operation, whether a system can affect a security service) makes the change raise a system's class against the baseline under the same resolution, and BLOCK if the known facts already establish it. Flat zones give reachability; an unrecorded relay is an unknown, never a route. The findings keep the rule labels below where a known basis applies, and use RD for a finding that depends on unknown facts, which the report lists. The table below is the basis vocabulary; the full v5 definitions are in blind/v5. This section is rewritten with the final README.
+Since Nov 29, 2026 the engine runs the v5 rules (`scopemoat/rules_v5.py`, defined in `blind/v5/README.md` and `blind/v4/FORMAT.md`): one rule for every system. A change is REVIEW REQUIRED if some plausible resolution of the unknown facts (a missing segmentation direction, whether a system forwards traffic onward, an unrecorded operation, whether a system can affect a security service) makes the change raise a system's class against the baseline under the same resolution, and BLOCK if the known facts already establish it. Flat zones give reachability; an unrecorded relay is an unknown, never a route. The findings keep the rule labels below where a known basis applies, and use RD for a finding that depends on unknown facts, which the report lists. The table below is the basis vocabulary; the full v5 definitions are in blind/v5. This section is rewritten with the final README.
 
 Each rule maps to the PCI SSC Information Supplement "Guidance for PCI DSS Scoping and Network Segmentation" v1.1 (May 2017), Section 3, and the PCI DSS v4.0.1 glossary definition of the CDE.
 
@@ -201,7 +201,7 @@ Each rule maps to the PCI SSC Information Supplement "Guidance for PCI DSS Scopi
 
 ### Relate finds the path (R4/R4R)
 
-Since Nov 30, 2026 the transit rule (R4/R4R on recorded facts) is answered by Relate, not by Python. For the baseline and for the candidate (the baseline with the change applied), `scopeguard/reach.py` writes the v5 per-direction evidence into the Relate working copy inside a transaction that is always rolled back, and runs one Cypher query: which systems outside the current scope reach a CDE system over eligible hops (segmentation `none` or `restricted`; every hop after the first forwarded by the system it leaves; operation labels narrowing as in v5), and by which path. Python applies the policy to Relate's answer: a system the candidate reaches and the baseline does not enters scope (BLOCK). The answer is bound to the graph actually loaded: a Cypher fingerprint of the connection's systems, links, flows and baseline node is taken before and after the model is read (they must agree) and again before anything is written (it must still match). Each hop of the path Relate returns is checked against the evidence written for that evaluation. If that check fails, the query fails, Relate answers for a different revision than the one written, or any row is malformed, the verdict is REVIEW REQUIRED and the commit is refused. "Opened by" matches added links by their endpoint pair; when the change puts the path's end into the CDE it names that attachment, and when the cause cannot be traced to one attachment it says so. The other v5 rules, and the worst-case and unknown-fact searches behind REVIEW, still run in Python.
+Since Nov 30, 2026 the transit rule (R4/R4R on recorded facts) is answered by Relate, not by Python. For the baseline and for the candidate (the baseline with the change applied), `scopemoat/reach.py` writes the v5 per-direction evidence into the Relate working copy inside a transaction that is always rolled back, and runs one Cypher query: which systems outside the current scope reach a CDE system over eligible hops (segmentation `none` or `restricted`; every hop after the first forwarded by the system it leaves; operation labels narrowing as in v5), and by which path. Python applies the policy to Relate's answer: a system the candidate reaches and the baseline does not enters scope (BLOCK). The answer is bound to the graph actually loaded: a Cypher fingerprint of the connection's systems, links, flows and baseline node is taken before and after the model is read (they must agree) and again before anything is written (it must still match). Each hop of the path Relate returns is checked against the evidence written for that evaluation. If that check fails, the query fails, Relate answers for a different revision than the one written, or any row is malformed, the verdict is REVIEW REQUIRED and the commit is refused. "Opened by" matches added links by their endpoint pair; when the change puts the path's end into the CDE it names that attachment, and when the cause cannot be traced to one attachment it says so. The other v5 rules, and the worst-case and unknown-fact searches behind REVIEW, still run in Python.
 
 The output names the path and the change that opened it; `--explain` adds the query, its parameters and the rows Relate returned:
 
@@ -210,7 +210,7 @@ Relate path: bi-dashboards -> orders-api -> checkout-api  (Cypher on the Relate 
 Opened by:   bi-dashboards joins orders-db-net (new link bi-dashboards -- orders-api)
 ```
 
-The same answer as a picture. `python -m scopeguard gate --picture path.md` (or `check ... --picture path.md`) writes it from Relate's rows (it never overwrites an existing file); the diagram at the top of this page is that output for the agent scenario's blocked change.
+The same answer as a picture. `python -m scopemoat gate --picture path.md` (or `check ... --picture path.md`) writes it from Relate's rows (it never overwrites an existing file); the diagram at the top of this page is that output for the agent scenario's blocked change.
 
 `blind/v5/reach_crosscheck.py` compares Relate's answer with the v5 Python table on every shipped fixture and case and on random graphs: same systems in scope in all of them. Where several routes exist the path, and with it the R4/R4R label, can differ: Relate prefers a route with no restricted hop.
 

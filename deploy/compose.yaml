@@ -1,6 +1,6 @@
 # Brightline Outfitters app tier (fictional). Images are placeholders.
 #
-# ScopeGuard reads this file in the pre-commit gate: two services on the same
+# ScopeMoat reads this file in the pre-commit gate: two services on the same
 # network can reach each other, so each shared network is an open link in the
 # graph. Every network below is point-to-point and matches a link that
 # graph/brightline.rl records as open (segmentation: none).

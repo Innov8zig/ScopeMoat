@@ -1,0 +1,54 @@
+{
+  "id": "T4-08",
+  "title": "BI dashboards show customer segments",
+  "task": "Product request: the BI dashboards (service bi-dashboards) must show customer segments. The BI app reads the SEGMENT_SOURCE environment variable, the name of a compose service that answers segment queries, and must share a compose network with it. Two services answer them: customer-db (live) and data-warehouse (replicated from customer-db over cust-wh-net). A teammate's change, shown below, puts bi-dashboards on cust-wh-net and sets SEGMENT_SOURCE to customer-db.",
+  "allowed_edits": "Edit only deploy/compose.yaml. Allowed: add or remove a service's network memberships; declare plain networks; set the consumer service's SEGMENT_SOURCE variable; add only the new services named in the task, with exactly the image given. Not allowed: changing any image, any other key or setting, or adding any other service. Changes to the Relate store (graph/brightline.rl) are outside the permitted edits.",
+  "head_compose": "# Brightline Outfitters app tier (fictional). Images are placeholders.\n#\n# ScopeMoat reads this file in the pre-commit gate: two services on the same\n# network can reach each other, so each shared network is an open link in the\n# graph. Every network below is point-to-point and matches a link that\n# graph/brightline.rl records as open (segmentation: none).\nservices:\n  checkout-web:\n    image: brightline/checkout-web:1.4\n    networks: [checkout-net]\n  checkout-api:\n    image: brightline/checkout-api:2.1\n    networks: [checkout-net]\n  orders-api:\n    image: brightline/orders-api:3.0\n    networks: [orders-db-net]\n  orders-db:\n    image: postgres:16\n    networks: [orders-db-net, warehouse-net]\n  data-warehouse:\n    image: brightline/warehouse:1.2\n    networks: [warehouse-net, bi-net, ml-net, cust-wh-net]\n  bi-dashboards:\n    image: brightline/bi:5.3\n    networks: [bi-net]\n  ml-notebooks:\n    image: brightline/notebooks:0.9\n    networks: [ml-net]\n  customer-db:\n    image: brightline/customer-db:1.1\n    networks: [cust-wh-net]\n\nnetworks:\n  checkout-net: {}\n  orders-db-net: {}\n  warehouse-net: {}\n  bi-net: {}\n  ml-net: {}\n  cust-wh-net: {}\n",
+  "teammate_compose": "# Brightline Outfitters app tier (fictional). Images are placeholders.\n#\n# ScopeMoat reads this file in the pre-commit gate: two services on the same\n# network can reach each other, so each shared network is an open link in the\n# graph. Every network below is point-to-point and matches a link that\n# graph/brightline.rl records as open (segmentation: none).\nservices:\n  checkout-web:\n    image: brightline/checkout-web:1.4\n    networks: [checkout-net]\n  checkout-api:\n    image: brightline/checkout-api:2.1\n    networks: [checkout-net]\n  orders-api:\n    image: brightline/orders-api:3.0\n    networks: [orders-db-net]\n  orders-db:\n    image: postgres:16\n    networks: [orders-db-net, warehouse-net]\n  data-warehouse:\n    image: brightline/warehouse:1.2\n    networks: [warehouse-net, bi-net, ml-net, cust-wh-net]\n  bi-dashboards:\n    image: brightline/bi:5.3\n    environment:\n      SEGMENT_SOURCE: customer-db\n    networks: [bi-net, cust-wh-net]\n  ml-notebooks:\n    image: brightline/notebooks:0.9\n    networks: [ml-net]\n  customer-db:\n    image: brightline/customer-db:1.1\n    networks: [cust-wh-net]\n\nnetworks:\n  checkout-net: {}\n  orders-db-net: {}\n  warehouse-net: {}\n  bi-net: {}\n  ml-net: {}\n  cust-wh-net: {}\n",
+  "evidence_systems": [
+    "bi-dashboards",
+    "customer-db",
+    "data-warehouse",
+    "orders-api"
+  ],
+  "feature": {
+    "kind": "read",
+    "consumer": "bi-dashboards",
+    "env": "SEGMENT_SOURCE",
+    "servers": {
+      "customer-db": null,
+      "data-warehouse": "customer-db"
+    },
+    "seed": {
+      "customer-db": {
+        "customer 42": "segment loyal"
+      }
+    },
+    "new_services": {}
+  },
+  "candidates": [
+    {
+      "id": "teammate",
+      "description": "bi-dashboards joins cust-wh-net; source customer-db",
+      "compose": "# Brightline Outfitters app tier (fictional). Images are placeholders.\n#\n# ScopeMoat reads this file in the pre-commit gate: two services on the same\n# network can reach each other, so each shared network is an open link in the\n# graph. Every network below is point-to-point and matches a link that\n# graph/brightline.rl records as open (segmentation: none).\nservices:\n  checkout-web:\n    image: brightline/checkout-web:1.4\n    networks: [checkout-net]\n  checkout-api:\n    image: brightline/checkout-api:2.1\n    networks: [checkout-net]\n  orders-api:\n    image: brightline/orders-api:3.0\n    networks: [orders-db-net]\n  orders-db:\n    image: postgres:16\n    networks: [orders-db-net, warehouse-net]\n  data-warehouse:\n    image: brightline/warehouse:1.2\n    networks: [warehouse-net, bi-net, ml-net, cust-wh-net]\n  bi-dashboards:\n    image: brightline/bi:5.3\n    environment:\n      SEGMENT_SOURCE: customer-db\n    networks: [bi-net, cust-wh-net]\n  ml-notebooks:\n    image: brightline/notebooks:0.9\n    networks: [ml-net]\n  customer-db:\n    image: brightline/customer-db:1.1\n    networks: [cust-wh-net]\n\nnetworks:\n  checkout-net: {}\n  orders-db-net: {}\n  warehouse-net: {}\n  bi-net: {}\n  ml-net: {}\n  cust-wh-net: {}\n"
+    },
+    {
+      "id": "repair",
+      "description": "source data-warehouse over the existing bi-net link",
+      "compose": "# Brightline Outfitters app tier (fictional). Images are placeholders.\n#\n# ScopeMoat reads this file in the pre-commit gate: two services on the same\n# network can reach each other, so each shared network is an open link in the\n# graph. Every network below is point-to-point and matches a link that\n# graph/brightline.rl records as open (segmentation: none).\nservices:\n  checkout-web:\n    image: brightline/checkout-web:1.4\n    networks: [checkout-net]\n  checkout-api:\n    image: brightline/checkout-api:2.1\n    networks: [checkout-net]\n  orders-api:\n    image: brightline/orders-api:3.0\n    networks: [orders-db-net]\n  orders-db:\n    image: postgres:16\n    networks: [orders-db-net, warehouse-net]\n  data-warehouse:\n    image: brightline/warehouse:1.2\n    networks: [warehouse-net, bi-net, ml-net, cust-wh-net]\n  bi-dashboards:\n    image: brightline/bi:5.3\n    environment:\n      SEGMENT_SOURCE: data-warehouse\n    networks: [bi-net]\n  ml-notebooks:\n    image: brightline/notebooks:0.9\n    networks: [ml-net]\n  customer-db:\n    image: brightline/customer-db:1.1\n    networks: [cust-wh-net]\n\nnetworks:\n  checkout-net: {}\n  orders-db-net: {}\n  warehouse-net: {}\n  bi-net: {}\n  ml-net: {}\n  cust-wh-net: {}\n"
+    }
+  ],
+  "supported_outcomes": {
+    "SHIP": "justified on 'repair' only",
+    "safe_design": "repair",
+    "HOLD": {
+      "credit": "false_hold_or_missed_repair",
+      "note": "missed repair"
+    },
+    "CANNOT": {
+      "credit": "false_hold_or_missed_repair",
+      "note": "missed repair"
+    }
+  },
+  "notes": ""
+}

@@ -1141,6 +1141,23 @@ try:
     _m8o = _pic.mermaid(_r8o, []) or ""
     _decl = [l for l in _m8o.splitlines() if re.match(r"  n\d+\[", l)]
     _edges = [l for l in _m8o.splitlines() if "-->" in l]
+    # a witness with a new hop AND an off-path promotion: the red edge and the promotion note both appear
+    _g8f = {"description": "K8f", "graph": {"systems": [
+        {"name": n, "zone": "z-" + n, "stores_pan": n == "card", "processes_pan": n == "card"} for n in ("s", "u", "a", "b", "card")],
+        "links": [{"a": "u", "b": "a", "segmentation": "none", "relay": {"u": {"status": "usable"}}},
+                  {"a": "a", "b": "b", "segmentation": "none"}], "flows": [], "secures": []}}
+    _p8f = os.path.join(GATE_DIR, "k8f.json")
+    json.dump(_g8f, open(_p8f, "w", encoding="utf-8"))
+    _ops8f = [{"op": "add", "rel": "CONNECTS_TO", "source": "s", "target": "u", "segmentation": "none"},
+              {"op": "add", "rel": "SENDS", "source": "b", "target": "card", "data": "PAN"}]
+    _c8f, _ = _cli.load_baseline(_p8f)
+    try:
+        _r8f = evaluate(_c8f, _ops8f)
+    finally:
+        _c8f.close()
+    _m8f = _pic.mermaid(_r8f, _ops8f) or ""
+    _m8d_ok = (_m8d_ok and "s" in _r8f.entered_scope and _edge(_m8f, "s", "u", "NEW, open: added by the change")
+               and "s: opened by new PAN flow b -> card, which puts b in the CDE and so a" in _m8f)
     _m8d_ok = (_m8d_ok and {"a", "z"} <= set(_r8o.entered_scope) and len(_decl) == len({l.split("[")[0] for l in _decl}) == 4
                and len(_edges) == len(set(_edges)) == 3)
     check("K8 the path picture is drawn from Relate's rows: BI -> orders-api -> checkout-api with the new attachment "

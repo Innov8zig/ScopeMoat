@@ -77,8 +77,11 @@ def mermaid(result, ops=None, title=None):
                 r.add("start")
             if i == len(path) - 1:
                 r.add("cde")
-        if not any(ch):  # the change is not on the path (for example it put the path's end into the CDE)
-            for t in attribution(result, row, ops):
+        for t in attribution(result, row, ops):
+            # a new hop on the path is drawn as a red edge; every other cause (the change put a system on the path
+            # into the CDE, or the cause is not traced) is written under the diagram, even when the path also has
+            # a new hop
+            if not any(ch) or "which puts" in t or t.startswith("cause not traced"):
                 notes.append(f"{name}: opened by {t}")
         for i, (a, b) in enumerate(zip(path, path[1:])):
             label = "open" if ev[i] == "none" else ev[i]

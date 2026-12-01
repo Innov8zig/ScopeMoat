@@ -4,12 +4,12 @@ Every result ScopeMoat publishes, where its record lives, and the command that r
 
 | Result | Record (commit or tag) | Files | Reproduce |
 |---|---|---|---|
-| Recorded agent repair: blocked change refused, repair accepted, feature read simulated | live run at 97cf2a6; clean replay tag `t3-clean-replay` (22ae156) | `t3/runs/20261130T025027Z_bi_order_status/` (trace.json, trace.md, clean_replay.json) | `python -m t3.clean_replay t3/runs/20261130T025027Z_bi_order_status/trace.json` (no API key, no spend; writes to `replay_out/`) |
+| Recorded agent repair: blocked change refused, repair accepted, feature read simulated | live run at 97cf2a6; clean replay tag `t3-clean-replay` (22ae156) | `t3/runs/20261130T025027Z_bi_order_status/` (trace.json, trace.md, clean_replay.json) | `python -m t3.clean_replay t3/runs/20261130T025027Z_bi_order_status/trace.json` (no API key, no spend; writes to `replay_out/`; fails unless the output matches `t3/claims/20261130T025027Z_bi_order_status.json` exactly) |
 | Blind review before the fix: Part A 32/60, Part B verdicts 14/17, after-state 289/510; two fail-open verdicts (C02, C09) and one false BLOCK (C14) | tag `blind-before-fix` (56b3669, scored at its parent) | `blind/results.md`, `blind/results.csv`, `blind/CRITERIA.md`, `blind/expected_*.csv` | `git checkout blind-before-fix^` then `python blind/score.py` |
 | Blind review after the v5 port: Part A 59/60, Part B verdicts 17/17 (9/17 every field), after-state 502/510 | tag `blind-after-port` (113caa3, scored at its parent) | `blind/results_after_port/` | `git checkout blind-after-port^` then `python blind/score.py` |
 | Held-out set, scored once: verdicts 7/8, no fail-open (the miss, H04, is stricter than the expected answer) | tag `heldout-first-score` (78e9dda; expectations frozen at e8e9c8e) | `blind/heldout/results/` | `git checkout heldout-first-score^` then `python blind/heldout/score_heldout.py` |
 | Relate path query agrees with the Python reference: 0 membership mismatches over 539 fixture-by-case comparisons | main | `blind/v5/reach_crosscheck.py`, `blind/v5/reach_inventory.json` | `python acceptance.py` (check K7) |
-| Engine and gate behaviour | main | `acceptance.py` (108 required checks), `blind/v5/checks_v5.py` (67), `t3/test_t3.py` (34) | `python acceptance.py`; `python blind/v5/checks_v5.py`; `python t3/test_t3.py` |
+| Engine and gate behaviour | main | `acceptance.py` (112 required checks), `blind/v5/checks_v5.py` (67), `t3/test_t3.py` (36) | `python acceptance.py`; `python blind/v5/checks_v5.py`; `python t3/test_t3.py` |
 
 ## How to read these
 

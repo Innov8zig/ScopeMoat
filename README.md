@@ -75,7 +75,7 @@ In a recorded live run (Nov 30, 2026), a teammate's change attached the BI dashb
 .venv/bin/python -m t3.clean_replay t3/runs/20261130T025027Z_bi_order_status/trace.json     # Windows: .\.venv\Scripts\python.exe -m t3.clean_replay t3\runs\20261130T025027Z_bi_order_status\trace.json
 ```
 
-Expected (exit 0): the proposal is refused with `BLOCK`, `Relate path: bi-dashboards -> orders-api -> checkout-api` and the staged attachment that opened it; the repair commits with `PASS`; the repair diff switches `ORDER_STATUS_SOURCE` to `data-warehouse` and drops the orders network; the simulated feature read returns order 1001 as `shipped`; five checks print `[PASS]`, including that your checkout's tracked files are unchanged. The full record goes to `replay_out/` (git-ignored). The feature read is simulated from the compose topology, not a running service.
+Expected (exit 0): the proposal is refused with `BLOCK`, `Relate path: bi-dashboards -> orders-api -> checkout-api` and the staged attachment that opened it; the repair commits with `PASS`; the repair diff switches `ORDER_STATUS_SOURCE` to `data-warehouse` and drops the orders network; the simulated feature read returns order 1001 as `shipped`; nine checks print `[PASS]`: five on the replay itself (including that your checkout's tracked files are unchanged) and four that the output matches the exact claim in `t3/claims/20261130T025027Z_bi_order_status.json` (path, attachment, BLOCK then PASS, warehouse source). A different path or attachment fails the replay even if Git still refuses the change. The full record goes to `replay_out/` (git-ignored). The feature read is simulated from the compose topology, not a running service.
 
 Every published result, its frozen record and the command that reproduces it are listed in [EVIDENCE.md](EVIDENCE.md).
 
@@ -89,9 +89,9 @@ The same change against `fixtures/t1_segmented.json`, a Brightline variant that 
 
 Expected (exit 2): `REVIEW REQUIRED: 2 system(s) gain access whose effect on the CDE depends on one unresolved fact`. For bi-dashboards the report names the route `bi-dashboards -> orders-api -> log-aggregator -> jump-host` and the two facts an operator has to establish: whether orders-api forwards traffic from bi-dashboards on to log-aggregator, and whether log-aggregator forwards traffic from orders-api on to jump-host. Record what you find in the baseline (a reviewed baseline change) and rerun the check: it decides on recorded facts, never on a guess.
 
-### Ask ScopeMoat from an agent (MCP, read-only)
+### Ask ScopeMoat before editing (MCP, read-only, advisory)
 
-`python -m scopemoat.mcp` is a stdio MCP server, so Claude Code or any MCP client can ask ScopeMoat before it edits. From the repository root:
+`python -m scopemoat.mcp` is a stdio MCP server for advisory preflight: an agent can ask ScopeMoat before it edits. It enforces nothing; the pre-commit hook is the enforcement point, and it judges the commit whatever the agent was told. From the repository root:
 
 ```
 claude mcp add scopemoat -- .venv/bin/python -m scopemoat.mcp      # Windows: claude mcp add scopemoat -- .\.venv\Scripts\python.exe -m scopemoat.mcp

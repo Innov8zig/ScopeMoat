@@ -39,7 +39,7 @@ PCI DSS applies to systems that store, process or transmit card data, and to the
 
 Scope is a reachability question: what can reach card data, and through which systems. Relate's Cypher finds that path, and deterministic rules decide what it means. ScopeMoat never asks an AI whether a system is in scope. Same input, same answer, every run.
 
-Status: work in progress for the Relate by Neo4j Hackathon (deadline Dec 11, 2026). The package was renamed from `scopeguard` on Dec 1, 2026; `python -m scopemoat` still works for scripts and hooks written before then. All company names and data are fictional.
+Status: work in progress for the Relate by Neo4j Hackathon (deadline Dec 11, 2026). The package was renamed from `scopeguard` on Dec 1, 2026; `python -m scopeguard` still works for scripts and hooks written before then. All company names and data are fictional.
 
 ## Try it
 
@@ -66,6 +66,16 @@ Opened by:   added by the change file (new link bi-dashboards -- orders-api)
 ```
 
 Add `--explain` to see the Cypher query, its parameters and the rows Relate returned; add `--picture path.md` to write the path as a Mermaid diagram.
+
+### Replay the recorded agent repair (from a clone, after installing)
+
+In a recorded live run (Nov 30, 2026), a teammate's change attached the BI dashboards to the orders network, ScopeMoat's prototype blocked it, and a Claude agent repaired it using the warehouse replica documented in the task. This command replays that exact proposal and that exact repair against the commit you have checked out: it clones the repository into a temporary folder, installs the default pre-commit hook, and makes two real `git commit`s.
+
+```
+.venv/bin/python -m t3.clean_replay t3/runs/20261130T025027Z_bi_order_status/trace.json     # Windows: .\.venv\Scripts\python.exe -m t3.clean_replay t3\runs\20261130T025027Z_bi_order_status\trace.json
+```
+
+Expected (exit 0): the proposal is refused with `BLOCK`, `Relate path: bi-dashboards -> orders-api -> checkout-api` and the staged attachment that opened it; the repair commits with `PASS`; the repair diff switches `ORDER_STATUS_SOURCE` to `data-warehouse` and drops the orders network; the simulated feature read returns order 1001 as `shipped`; five checks print `[PASS]`, including that your checkout's tracked files are unchanged. The full record goes to `replay_out/` (git-ignored). The feature read is simulated from the compose topology, not a running service.
 
 ### From a clone (full experience, including the commit gate)
 

@@ -17,3 +17,6 @@ vault/
 # T3 spend ledger (local only)
 t3/.ledger.json
 t3/.ledger.json.tmp
+
+# clean-checkout replay outputs (python -m t3.clean_replay)
+replay_out/

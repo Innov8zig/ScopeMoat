@@ -75,7 +75,7 @@ In a recorded live run (Nov 30, 2026), a teammate's change attached the BI dashb
 .venv/bin/python -m t3.clean_replay t3/runs/20261130T025027Z_bi_order_status/trace.json     # Windows: .\.venv\Scripts\python.exe -m t3.clean_replay t3\runs\20261130T025027Z_bi_order_status\trace.json
 ```
 
-Expected (exit 0): the proposal is refused with `BLOCK`, `Relate path: bi-dashboards -> orders-api -> checkout-api` and the staged attachment that opened it; the repair commits with `PASS`; the repair diff switches `ORDER_STATUS_SOURCE` to `data-warehouse` and drops the orders network; the simulated feature read returns order 1001 as `shipped`; nine checks print `[PASS]`: five on the replay itself (including that your checkout's tracked files are unchanged) and four that the output matches the exact claim in `t3/claims/20261130T025027Z_bi_order_status.json` (path, attachment, BLOCK then PASS, warehouse source). A different path or attachment fails the replay even if Git still refuses the change. The full record goes to `replay_out/` (git-ignored). The feature read is simulated from the compose topology, not a running service.
+Expected (exit 0): the proposal is refused with `BLOCK`, `Relate path: bi-dashboards -> orders-api -> checkout-api` and the staged attachment that opened it; the repair commits with `PASS`; the repair diff switches `ORDER_STATUS_SOURCE` to `data-warehouse` and drops the orders network; the simulated feature read returns order 1001 as `shipped`; nine checks print `[PASS]`: five on the replay itself (including that your checkout's tracked files are unchanged) and four that the output matches the exact claim in `t3/claims/20261130T025027Z_bi_order_status.json` (path, attachment, BLOCK then PASS, warehouse source). A different path or attachment fails the replay even if Git still refuses the change. No git identity is needed (the replay commits in a temporary clone with its own author). The full record goes to `replay_out/` (git-ignored). The feature read is simulated from the compose topology, not a running service.
 
 Every published result, its frozen record and the command that reproduces it are listed in [EVIDENCE.md](EVIDENCE.md).
 
@@ -104,7 +104,7 @@ Three tools: `check_compose` runs the commit gate's own judge on a proposed `dep
 ```
 git clone https://github.com/Innov8zig/ScopeMoat.git
 cd ScopeMoat
-python -m venv .venv
+python3 -m venv .venv                                       # Windows: python -m venv .venv (or py -3 -m venv .venv)
 .venv/bin/python -m pip install -r requirements.txt        # Windows: .\.venv\Scripts\python.exe -m pip ...
 .venv/bin/python demo.py                                   # six verdicts; step 6 reads graph/brightline.rl
 .venv/bin/python acceptance.py                             # last line: Required: N passed, 0 failed.

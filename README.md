@@ -77,6 +77,16 @@ In a recorded live run (Nov 30, 2026), a teammate's change attached the BI dashb
 
 Expected (exit 0): the proposal is refused with `BLOCK`, `Relate path: bi-dashboards -> orders-api -> checkout-api` and the staged attachment that opened it; the repair commits with `PASS`; the repair diff switches `ORDER_STATUS_SOURCE` to `data-warehouse` and drops the orders network; the simulated feature read returns order 1001 as `shipped`; five checks print `[PASS]`, including that your checkout's tracked files are unchanged. The full record goes to `replay_out/` (git-ignored). The feature read is simulated from the compose topology, not a running service.
 
+### When evidence is missing: REVIEW REQUIRED
+
+The same change against `fixtures/t1_segmented.json`, a Brightline variant that records no forwarding facts, cannot be decided on the known facts:
+
+```
+.venv/bin/python -m scopemoat check fixtures/t1_segmented.json changes/bi_to_orders.json
+```
+
+Expected (exit 2): `REVIEW REQUIRED: 2 system(s) gain access whose effect on the CDE depends on one unresolved fact`. For bi-dashboards the report names the route `bi-dashboards -> orders-api -> log-aggregator -> jump-host` and the two facts an operator has to establish: whether orders-api forwards traffic from bi-dashboards on to log-aggregator, and whether log-aggregator forwards traffic from orders-api on to jump-host. Record what you find in the baseline (a reviewed baseline change) and rerun the check: it decides on recorded facts, never on a guess.
+
 ### From a clone (full experience, including the commit gate)
 
 ```

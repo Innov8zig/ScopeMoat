@@ -89,6 +89,16 @@ The same change against `fixtures/t1_segmented.json`, a Brightline variant that 
 
 Expected (exit 2): `REVIEW REQUIRED: 2 system(s) gain access whose effect on the CDE depends on one unresolved fact`. For bi-dashboards the report names the route `bi-dashboards -> orders-api -> log-aggregator -> jump-host` and the two facts an operator has to establish: whether orders-api forwards traffic from bi-dashboards on to log-aggregator, and whether log-aggregator forwards traffic from orders-api on to jump-host. Record what you find in the baseline (a reviewed baseline change) and rerun the check: it decides on recorded facts, never on a guess.
 
+### Ask ScopeMoat from an agent (MCP, read-only)
+
+`python -m scopemoat.mcp` is a stdio MCP server, so Claude Code or any MCP client can ask ScopeMoat before it edits. From the repository root:
+
+```
+claude mcp add scopemoat -- .venv/bin/python -m scopemoat.mcp      # Windows: claude mcp add scopemoat -- .\.venv\Scripts\python.exe -m scopemoat.mcp
+```
+
+Three tools: `check_compose` runs the commit gate's own judge on a proposed `deploy/compose.yaml` (verdict, exit code, Relate's path and the attachment that opened it); `describe_system` returns what the store records about one system (zone, card-data role, links with segmentation, data flows); `query_graph` runs Cypher on the store opened by Relate in read-only mode, so writes are rejected (at most 200 rows). Nothing the server is sent can change `graph/brightline.rl`; acceptance checks M1 to M4 verify this, including a rejected write and an unchanged store hash.
+
 ### From a clone (full experience, including the commit gate)
 
 ```
@@ -267,8 +277,7 @@ These are deliberate simplifications. Each one is a reason a real scoping exerci
 
 ## Coming next
 
-- MCP server so Claude Code and other agents can ask ScopeMoat before making a change
-- 30-change benchmark: agent with and without the graph
+- Benchmark: the same agent with and without ScopeMoat's gate output (tasks and ground truth frozen in `blind/t4/`; results not yet published)
 - Year-over-year scope drift diff between two graph files
 - Browser demo (no install)
 

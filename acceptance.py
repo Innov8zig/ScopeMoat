@@ -1402,7 +1402,7 @@ check("B1 150-system environment: worst-case scope computed in under 5 seconds",
 # ---- L: the rename to ScopeMoat (Dec 1, 2026). The pre-rename name 'scopeguard' stays usable: frozen prototypes,
 # replay scripts and hooks installed before the rename import or run it. There is one implementation (scopemoat/).
 import importlib  # noqa: E402
-_LMODS = ("cli", "compose", "engine", "environment", "gate", "generator", "picture", "reach", "rules_v5", "store")
+_LMODS = ("cli", "compose", "engine", "environment", "gate", "generator", "mcp", "picture", "reach", "rules_v5", "store")
 _same = [(m, importlib.import_module("scopeguard." + m) is importlib.import_module("scopemoat." + m)) for m in _LMODS]
 check("L1 every scopeguard module is the scopemoat module itself (one implementation; a patch through the old name "
       "patches the engine ScopeMoat runs)",
@@ -1507,6 +1507,62 @@ exit $code
           f"new hook names scopemoat: {'-m scopemoat gate' in _new}; foreign hook refused: {_refused}")
 finally:
     shutil.rmtree(_lrepo, ignore_errors=True)
+
+# ---- M: the read-only MCP server (Dec 1, 2026). An agent asks ScopeMoat over MCP stdio; the answers are the commit
+# gate's own, and nothing it is sent can change the store.
+import json as _mj  # noqa: E402
+_MROOT = os.path.dirname(os.path.abspath(__file__))
+_mtrace = _mj.load(open(os.path.join(_MROOT, "t3", "runs", "20261130T025027Z_bi_order_status", "trace.json"), encoding="utf-8"))
+_mblocked = _mtrace["steps"][0]["compose"]
+_mrepair = [s for s in _mtrace["steps"] if s.get("by") == "model" and s.get("compose")][-1]["compose"]
+_mstore = os.path.join(_MROOT, "graph", "brightline.rl")
+_msha = store.sha256(_mstore)
+_mmsgs = [
+    {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                                                                    "clientInfo": {"name": "acceptance", "version": "0"}}},
+    {"jsonrpc": "2.0", "method": "notifications/initialized"},
+    {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+    {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "check_compose", "arguments": {"proposed_compose": _mblocked}}},
+    {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "check_compose", "arguments": {"proposed_compose": _mrepair}}},
+    {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "query_graph", "arguments": {
+        "cypher": "MATCH (s:System {name:'bi-dashboards'}) SET s.zone = 'cde' RETURN s.zone AS z"}}},
+    {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "query_graph", "arguments": {
+        "cypher": "MATCH (s:System) RETURN count(*) AS n"}}},
+    {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "describe_system", "arguments": {"name": "no-such-system"}}},
+]
+_menv = {k: v for k, v in os.environ.items() if k not in ("SCOPEMOAT_ENGINE_PATCH", "SCOPEGUARD_ENGINE_PATCH")}
+_mp = subprocess.run([sys.executable, "-m", "scopemoat.mcp"], input="\n".join(_mj.dumps(m) for m in _mmsgs) + "\n",
+                     capture_output=True, text=True, encoding="utf-8", cwd=_MROOT, env=_menv, timeout=200)
+_mres = {}
+for _ml in _mp.stdout.splitlines():
+    try:
+        _mr = _mj.loads(_ml)
+        _mres[_mr.get("id")] = _mr
+    except ValueError:
+        pass
+def _mtext(i):
+    r = (_mres.get(i) or {}).get("result") or {}
+    return (r.get("content") or [{}])[0].get("text", ""), r.get("isError")
+_t3, _ = _mtext(3)
+_t4, _ = _mtext(4)
+check("M1 MCP server initializes over stdio and lists exactly check_compose, describe_system, query_graph",
+      (_mres.get(1) or {}).get("result", {}).get("serverInfo", {}).get("name") == "scopemoat"
+      and [t["name"] for t in (_mres.get(2) or {}).get("result", {}).get("tools", [])] == ["check_compose", "describe_system", "query_graph"]
+      and None not in _mres,
+      f"responses for ids {sorted(k for k in _mres if k is not None)}; stderr {_mp.stderr[-200:]!r}")
+check("M2 MCP check_compose gives the gate's verdicts on the recorded agent scenario: the proposal BLOCKs with "
+      "Relate's path and the opening attachment, the repair PASSes",
+      "Verdict: BLOCK (hook exit code 1)" in _t3 and "Relate path: bi-dashboards -> orders-api -> checkout-api" in _t3
+      and "Opened by:" in _t3 and "Verdict: PASS (hook exit code 0)" in _t4,
+      f"{[l for l in (_t3 + chr(10) + _t4).splitlines() if l.startswith(('Verdict', 'Relate path', 'Opened by'))]}")
+_t5, _e5 = _mtext(5)
+_t6, _e6 = _mtext(6)
+check("M3 MCP query_graph is read-only: Relate rejects a write, reads work, and the store file is byte-identical",
+      _e5 and "read-only" in _t5 and not _e6 and '"n": 30' in _t6 and store.sha256(_mstore) == _msha,
+      f"write rejected {bool(_e5)}; read ok {not _e6}; store sha {store.sha256(_mstore)[:12]} (was {_msha[:12]})")
+_t7, _e7 = _mtext(7)
+check("M4 MCP describe_system on an unknown system is an error, never an empty success",
+      _e7 and "No system named" in _t7, _t7[:120])
 
 pending("T3 agent repair", "after T2")
 pending("T4 benchmark", "after T3; expectations reviewed by Daniel first")

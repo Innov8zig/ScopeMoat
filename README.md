@@ -77,6 +77,8 @@ In a recorded live run (Nov 30, 2026), a teammate's change attached the BI dashb
 
 Expected (exit 0): the proposal is refused with `BLOCK`, `Relate path: bi-dashboards -> orders-api -> checkout-api` and the staged attachment that opened it; the repair commits with `PASS`; the repair diff switches `ORDER_STATUS_SOURCE` to `data-warehouse` and drops the orders network; the simulated feature read returns order 1001 as `shipped`; five checks print `[PASS]`, including that your checkout's tracked files are unchanged. The full record goes to `replay_out/` (git-ignored). The feature read is simulated from the compose topology, not a running service.
 
+Every published result, its frozen record and the command that reproduces it are listed in [EVIDENCE.md](EVIDENCE.md).
+
 ### When evidence is missing: REVIEW REQUIRED
 
 The same change against `fixtures/t1_segmented.json`, a Brightline variant that records no forwarding facts, cannot be decided on the known facts:
@@ -253,6 +255,10 @@ These are deliberate simplifications. Each one is a reason a real scoping exerci
 - Under v5 an unrecorded relay is an unknown: a chain through systems that do not record whether they forward traffic is REVIEW, not BLOCK. The format cannot yet record that a system forwards nothing toward its flat-zone neighbours, so some REVIEW findings cannot be cleared by recording evidence alone.
 - Zones stand in for network segments. Sensitive authentication data is not a separate data class. People and processes are not modeled.
 - The commit gate understands one change type: services attached to plain compose networks. Anything else in `deploy/compose.yaml` that can change reachability is REVIEW REQUIRED (see "The commit gate").
+- Relate's Cypher answers the transit rule (R4/R4R on recorded facts); the other v5 rules and the searches behind REVIEW run in Python. Where several routes reach the CDE, Relate prefers one with no restricted hop, so the label (R4 or R4R) can differ from the earlier Python table: 4 of 1,439 comparisons, always with the same systems in scope.
+- A pathological graph could exhaust memory during the path query. The commit is refused, but with an error rather than a clean REVIEW REQUIRED.
+- Each answer is bound to the graph that was loaded (fingerprints before and after the read, and before the what-if is written). That guarantee assumes nothing else writes to the private in-memory copy during the check.
+- The recorded agent repair is one scenario and one run. The feature check is simulated from the compose topology, not a running service.
 
 ## Environments
 

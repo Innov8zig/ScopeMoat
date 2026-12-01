@@ -24,6 +24,24 @@ HEADER = ["case", "baseline", "verdict", "enters_cde", "enters_other", "moves_to
 results = []
 
 
+def _snapshot(folder):
+    """Every file under folder with its sha256 (None if the folder does not exist)."""
+    import hashlib
+    if not os.path.isdir(folder):
+        return None
+    snap = {}
+    for dp, _, fns in os.walk(folder):
+        for fn in fns:
+            fp = os.path.join(dp, fn)
+            snap[os.path.relpath(fp, folder)] = hashlib.sha256(open(fp, "rb").read()).hexdigest()
+    return snap
+
+
+# H-7 originally asserted that blind/heldout/results did not exist. The first score was committed there at 78e9dda,
+# so the folder now exists by design; the check is that these tests leave it exactly as they found it.
+RESULTS_BEFORE = _snapshot(os.path.join(HERE, "results"))
+
+
 def check(name, ok, evidence=""):
     results.append(ok)
     print(f"{'PASS' if ok else 'FAIL'} {name}\n       {evidence}")
@@ -174,8 +192,10 @@ try:
           f"exit {c_git}")
 
     # 7. the tests never touched the held-out set
-    check("H-7 no held-out results folder was created by these tests",
-          not os.path.exists(os.path.join(HERE, "results")))
+    after = _snapshot(os.path.join(HERE, "results"))
+    check("H-7 the held-out results folder is unchanged by these tests (absent stays absent; the committed first "
+          "score stays byte-identical)", after == RESULTS_BEFORE,
+          f"{len(after or {})} file(s) before and after" if after == RESULTS_BEFORE else "results folder changed")
 finally:
     shutil.rmtree(d, ignore_errors=True)
 

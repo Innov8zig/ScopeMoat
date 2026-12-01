@@ -3,8 +3,8 @@
     .\\.venv\\Scripts\\python.exe -m t3.clean_replay t3\\runs\\<run>\\trace.json [--ref HEAD]
 
 Clones this repository at --ref (default HEAD) into a temporary folder, so only committed files are used.
-Removes SCOPEGUARD_ENGINE_PATCH and PYTHONPATH from the environment, installs the clone's own pre-commit hook
-(python -m scopeguard install-hook, run inside the clone) and runs a real git commit for the trace's blocked
+Removes SCOPEMOAT_ENGINE_PATCH, the pre-rename SCOPEGUARD_ENGINE_PATCH and PYTHONPATH from the environment, installs the clone's own pre-commit hook
+(python -m scopemoat install-hook, run inside the clone) and runs a real git commit for the trace's blocked
 change and for the model's final candidate. Nothing is pushed; the clone is deleted afterwards.
 
 PASS only if: every verdict names the committed engine with the v5 rules (no override), the blocked change is
@@ -26,7 +26,9 @@ sys.path.insert(0, ROOT)
 from t3 import feature  # noqa: E402
 from t3.hook_replay import GIT_ID, watchdog  # noqa: E402
 
-DEFAULT_ENGINE = "Engine:   scopeguard/engine.py (committed; rules v5: scopeguard/rules_v5.py sha256 "
+DEFAULT_ENGINE = "Engine:   scopemoat/engine.py (committed; rules v5: scopemoat/rules_v5.py sha256 "
+# A replay of a commit from before the rename runs that commit's own code, which prints the old package name.
+DEFAULT_ENGINE_PRE_RENAME = "Engine:   scopeguard/engine.py (committed; rules v5: scopeguard/rules_v5.py sha256 "
 
 
 def main(argv=None):
@@ -44,14 +46,14 @@ def main(argv=None):
     candidates = [("blocked change (trace attempt 0)", t["steps"][0]["compose"]),
                   (f"model candidate (attempt {final[-1]['attempt']})", final[-1]["compose"])]
 
-    env = {k: v for k, v in os.environ.items() if k not in ("SCOPEGUARD_ENGINE_PATCH", "PYTHONPATH")}
+    env = {k: v for k, v in os.environ.items() if k not in ("SCOPEMOAT_ENGINE_PATCH", "SCOPEGUARD_ENGINE_PATCH", "PYTHONPATH")}
     sha = subprocess.run(["git", "-C", ROOT, "rev-parse", args.ref], capture_output=True, text=True, env=env)
     if sha.returncode != 0:
         print(f"cannot resolve {args.ref}: {sha.stderr.strip()}")
         return 1
     sha = sha.stdout.strip()
-    tmp = tempfile.mkdtemp(prefix="scopeguard-clean-")
-    clone = os.path.join(tmp, "ScopeGuard")
+    tmp = tempfile.mkdtemp(prefix="scopemoat-clean-")
+    clone = os.path.join(tmp, "ScopeMoat")
     rows = []
     try:
         def git(*a):
@@ -69,7 +71,9 @@ def main(argv=None):
             return 1
         git("config", "core.hooksPath", ".git/hooks")  # never run the user's global hooks
         dirty = git("status", "--porcelain").stdout.strip()
-        inst = subprocess.run([sys.executable, "-m", "scopeguard", "install-hook"], cwd=clone, capture_output=True,
+        # the clone's own package: scopemoat, or scopeguard for a commit from before the rename
+        pkg = "scopemoat" if os.path.isdir(os.path.join(clone, "scopemoat")) else "scopeguard"
+        inst = subprocess.run([sys.executable, "-m", pkg, "install-hook"], cwd=clone, capture_output=True,
                               text=True, env=env, timeout=60)
         hook = open(os.path.join(clone, ".git", "hooks", "pre-commit"), encoding="utf-8").read() if inst.returncode == 0 else ""
         hook_uses_clone = os.path.realpath(clone).replace("\\", "/") in hook.replace("\\", "/")
@@ -90,7 +94,7 @@ def main(argv=None):
             made = git("rev-parse", "HEAD").stdout.strip() != base
             ok_c, notes = feature.contract(text, head, sc["feature"]) if sc["feature"].get("contract") else (None, [])
             rows.append({"candidate": label, "commit_exit": r.returncode, "committed": made, "verdict": verdict,
-                         "engine_line": eng, "default_engine": eng.startswith(DEFAULT_ENGINE) and "installed over" not in eng,
+                         "engine_line": eng, "default_engine": eng.startswith((DEFAULT_ENGINE, DEFAULT_ENGINE_PRE_RENAME)) and "installed over" not in eng,
                          "feature_contract": ok_c, "feature_notes": notes,
                          "environment_error": verdict == "(no verdict line)", "hook_output": out[-4000:]})
             print(f"{label:34} | git commit exit {r.returncode} ({'committed' if made else 'refused'}) | "

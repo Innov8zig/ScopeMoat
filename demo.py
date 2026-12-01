@@ -2,10 +2,10 @@
 redesign against Brightline as built (the committed graph/brightline.rl).
 
 Run:  python demo.py
-Each step is the real CLI check: python -m scopeguard check FIXTURE CHANGE
+Each step is the real CLI check: python -m scopemoat check FIXTURE CHANGE
 The demo's PASS comes from the recorded agent repair (t3/README.md), not from these steps.
 """
-from scopeguard.cli import check
+from scopemoat.cli import check
 
 STEPS = [
     ("1. Same change, open link between payment API and order API", "fixtures/t1_open.json", "changes/bi_to_orders.json"),

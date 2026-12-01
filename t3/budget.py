@@ -1,7 +1,7 @@
 """Hard spend guard for T3 API calls. Refuses a call BEFORE it is made if its worst-case cost could
 cross any cap. Records actual usage after each call in a local ledger (t3/.ledger.json, gitignored).
 
-Caps (USD), all well under the ScopeGuard workspace's $25 monthly limit:
+Caps (USD), all well under the $25 monthly limit of the Claude Console workspace "ScopeGuard" (its real name):
   per run   1.00   (one repair session)
   per day   5.00   (Pacific date)
   lifetime 20.00   (everything in the ledger)

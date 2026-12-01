@@ -1,4 +1,4 @@
-"""Acceptance check. Runs the real CLI (python -m scopeguard check ...) and asserts outcomes.
+"""Acceptance check. Runs the real CLI (python -m scopemoat check ...) and asserts outcomes.
 
 Exit code 0 only if every REQUIRED check passes. PENDING checks belong to later
 milestones and are listed but do not affect the exit code.
@@ -15,7 +15,7 @@ results = []
 
 def run(fixture, change):
     p = subprocess.run(
-        [sys.executable, "-m", "scopeguard", "check", f"fixtures/{fixture}.json", f"changes/{change}.json"],
+        [sys.executable, "-m", "scopemoat", "check", f"fixtures/{fixture}.json", f"changes/{change}.json"],
         cwd=HERE, capture_output=True, text=True, encoding="utf-8",
     )
     return p.returncode, p.stdout + p.stderr
@@ -57,10 +57,10 @@ code_s, out_s = run("t1_segmented", "bi_to_orders")
 code_m, out_m = run("t1_missing", "bi_to_orders")
 bi_path = "bi-dashboards -> orders-api"
 sys.path.insert(0, HERE)
-from scopeguard.cli import load_fixture  # noqa: E402
-from scopeguard.engine import compute_scope as _scope  # noqa: E402
+from scopemoat.cli import load_fixture  # noqa: E402
+from scopemoat.engine import compute_scope as _scope  # noqa: E402
 _bi = {}
-from scopeguard import rules_v5 as _v5  # noqa: E402
+from scopemoat import rules_v5 as _v5  # noqa: E402
 for _fx in ("t1_open", "t1_segmented", "t1_missing"):
     _c, _ = load_fixture(os.path.join(HERE, "fixtures", f"{_fx}.json"))
     _bi[_fx] = ("bi-dashboards" in _scope(_c), _v5.classes(_v5.Model.from_conn(_c))["bi-dashboards"])
@@ -108,8 +108,8 @@ entered_k = section(out_k, "Enters scope:")
 moved_k = section(out_k, "Moves into the CDE:")
 sys.path.insert(0, HERE)
 import relate  # noqa: E402
-from scopeguard import environment  # noqa: E402
-from scopeguard.engine import compute_scope  # noqa: E402
+from scopemoat import environment  # noqa: E402
+from scopemoat.engine import compute_scope  # noqa: E402
 conn = relate.connect(":memory:")
 # v5: the corp zone is flat, so with the jump host's open CDE links AD is also connected-to (R2C). Restricting the
 # jump host's CDE links leaves the security service AD provides as its only basis, which is what T5a tests.
@@ -120,7 +120,7 @@ conn.close()
 check("T5a security-impacting without any data flow: AD in scope via R3, not CDE",
       ad is not None and ad.rule == "R3" and ad.category == "other in scope" and flows == 0,
       f"active-directory rule {ad.rule if ad else None}, {flows} data flows")
-from scopeguard.engine import evaluate as _ev  # noqa: E402
+from scopemoat.engine import evaluate as _ev  # noqa: E402
 _kc, _ = load_fixture(os.path.join(HERE, "fixtures", "t1_segmented.json"))
 _kr = _ev(_kc, json.load(open(os.path.join(HERE, "changes", "pan_to_siem.json")))["ops"])
 _kc.close()
@@ -147,7 +147,7 @@ def run_ops(ops, fixture="brightline"):
     json.dump({"description": "regression", "ops": ops}, tmp_change)
     tmp_change.close()
     try:
-        p = subprocess.run([sys.executable, "-m", "scopeguard", "check", f"fixtures/{fixture}.json", tmp_change.name],
+        p = subprocess.run([sys.executable, "-m", "scopemoat", "check", f"fixtures/{fixture}.json", tmp_change.name],
                            cwd=HERE, capture_output=True, text=True, encoding="utf-8")
         return p.returncode, p.stdout + p.stderr
     finally:
@@ -191,7 +191,7 @@ check("T5d tokenized redesign on the as-built baseline: BLOCK (exit 1) caused by
       and "SENDS <- orders-api (TOKEN)" in _deps_tn[_deps_tn.index("data-warehouse:") + 1:],
       f"exit {code_t}; entered {names(_entered_t)}; without the link exit {code_tn}; removed {removed}; "
       f"control dependencies {_deps_tn}")
-from scopeguard.engine import BLOCK, COVERAGE, REVIEW, evaluate, validate_graph  # noqa: E402
+from scopemoat.engine import BLOCK, COVERAGE, REVIEW, evaluate, validate_graph  # noqa: E402
 _all_out = out_o + out_s + out_m + out_k + out_p + out_t + out_u + out_e + out_tn
 check("T5e pass wording and coverage: 'no modeled scope expansion', coverage line on every verdict and error, no compliance claim",
       "VERDICT:  PASS: no modeled scope expansion" in out_tn
@@ -278,7 +278,7 @@ _dj = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="u
 _dj.write('{"ops":[{"op":"add","rel":"SENDS","source":"checkout-api","target":"data-warehouse","data":"PAN"}],'
           '"ops":[{"op":"add","rel":"SENDS","source":"orders-api","target":"data-warehouse","data":"TOKEN"}]}')
 _dj.close()
-_p = subprocess.run([sys.executable, "-m", "scopeguard", "check", "graph/brightline.rl", _dj.name],
+_p = subprocess.run([sys.executable, "-m", "scopemoat", "check", "graph/brightline.rl", _dj.name],
                     cwd=HERE, capture_output=True, text=True, encoding="utf-8")
 os.remove(_dj.name)
 check("I2 change file repeating 'ops' (first one blocks): ERROR, never PASS",
@@ -308,14 +308,14 @@ import glob  # noqa: E402
 import hashlib  # noqa: E402
 import shutil  # noqa: E402
 import tempfile  # noqa: E402
-from scopeguard import store  # noqa: E402
+from scopemoat import store  # noqa: E402
 
 STORE = os.path.join(HERE, "graph", "brightline.rl")
 
 
 def run_path(baseline, change):
     p = subprocess.run(
-        [sys.executable, "-m", "scopeguard", "check", baseline, f"changes/{change}.json"],
+        [sys.executable, "-m", "scopemoat", "check", baseline, f"changes/{change}.json"],
         cwd=HERE, capture_output=True, text=True, encoding="utf-8",
     )
     return p.returncode, p.stdout + p.stderr
@@ -327,7 +327,7 @@ def graph_dir_state():
 
 
 if not os.path.isfile(STORE):
-    check("T2a store present and matches environment.py", False, f"missing {STORE}; run: python -m scopeguard build-store")
+    check("T2a store present and matches environment.py", False, f"missing {STORE}; run: python -m scopemoat build-store")
 else:
     check("T2a store present and matches environment.py", store.matches_source(STORE),
           f"graph/brightline.rl sha256 {store.sha256(STORE)[:12]}")
@@ -347,7 +347,7 @@ else:
     check("T2c store unchanged after every check (bytes and file list)",
           state_before == state_after, f"{len(state_after)} file(s) in graph/, hashes identical")
 
-tmp = tempfile.mkdtemp(prefix="scopeguard-t2-")
+tmp = tempfile.mkdtemp(prefix="scopemoat-t2-")
 try:
     code_n, out_n = run_path(os.path.join(tmp, "absent.rl"), "bi_to_orders")
     check("T2d missing store: ERROR, exit 3, no pass shown",
@@ -387,7 +387,7 @@ finally:
 import yaml  # noqa: E402
 
 BASE_COMPOSE = open(os.path.join(HERE, "deploy", "compose.yaml"), encoding="utf-8").read()
-GIT_ID = ["-c", "user.name=ScopeGuard Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"]
+GIT_ID = ["-c", "user.name=ScopeMoat Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"]
 
 
 def compose_with(**services):
@@ -406,7 +406,7 @@ def compose_with(**services):
 
 # Gate tests judge against the segmented variant (token firewall recorded as validated), so a
 # network change moves systems in or out of scope instead of landing in an already-flat tier.
-GATE_DIR = tempfile.mkdtemp(prefix="scopeguard-gate-store-")
+GATE_DIR = tempfile.mkdtemp(prefix="scopemoat-gate-store-")
 GATE_STORE = os.path.join(GATE_DIR, "segmented.rl")
 store.build(GATE_STORE, overrides={("checkout-api", "orders-api"): "validated"},
             description="Brightline, token firewall recorded as validated (gate test variant)")
@@ -417,7 +417,7 @@ GATE_OUTPUTS = []  # every gate run in this file, for J5's universal labelling c
 
 class Repo:
     def __init__(self, store_path=GATE_STORE, head_compose=BASE_COMPOSE):
-        self.dir = tempfile.mkdtemp(prefix="scopeguard-gate-test-")
+        self.dir = tempfile.mkdtemp(prefix="scopemoat-gate-test-")
         self.git("init", "-q")
         self.git("config", "core.hooksPath", ".git/hooks")  # never touch global hooks
         os.makedirs(os.path.join(self.dir, "graph"))
@@ -441,13 +441,13 @@ class Repo:
 
     def gate(self, crash=False):
         env = dict(os.environ, PYTHONPATH=HERE)
-        cmd = [sys.executable, "-m", "scopeguard", "gate"]
+        cmd = [sys.executable, "-m", "scopemoat", "gate"]
         if crash:
             cmd = [sys.executable, "-c",
-                   "import sys, scopeguard.engine as e\n"
+                   "import sys, scopemoat.engine as e\n"
                    "def boom(*a, **k): raise RuntimeError('simulated checker failure')\n"
                    "e.evaluate = boom\n"
-                   "from scopeguard import gate\n"
+                   "from scopemoat import gate\n"
                    "sys.exit(gate.main([]))"]
         p = subprocess.run(cmd, cwd=self.dir, env=env, capture_output=True, text=True, encoding="utf-8")
         GATE_OUTPUTS.append(p.stdout + p.stderr)
@@ -702,7 +702,7 @@ try:
 
     h = Repo(); repos.append(h)
     env = dict(os.environ, PYTHONPATH=HERE)
-    install = subprocess.run([sys.executable, "-c", "from scopeguard import gate; print(gate.install_hook())"],
+    install = subprocess.run([sys.executable, "-c", "from scopemoat import gate; print(gate.install_hook())"],
                              cwd=h.dir, env=env, capture_output=True, text=True)
     before = h.head()
     h.stage(RISKY)
@@ -711,10 +711,10 @@ try:
     h.stage(HARMLESS)
     allowed = h.git(*GIT_ID, "commit", "-q", "-m", "notebooks join bi-net")
     hook_out = blocked.stdout + blocked.stderr
-    check("T2s pre-commit hook: ScopeGuard's BLOCK stops the risky commit; the harmless one commits (local check)",
+    check("T2s pre-commit hook: ScopeMoat's BLOCK stops the risky commit; the harmless one commits (local check)",
           install.returncode == 0 and "pre-commit" in install.stdout
           and blocked.returncode != 0 and after_block == before
-          and "VERDICT:  BLOCK" in hook_out and "Commit blocked by ScopeGuard (exit 1)" in hook_out
+          and "VERDICT:  BLOCK" in hook_out and "Commit blocked by ScopeMoat (exit 1)" in hook_out
           and allowed.returncode == 0 and h.head() != before,
           f"risky commit exit {blocked.returncode}, harmless commit exit {allowed.returncode}")
 
@@ -733,26 +733,26 @@ try:
     code_c, out_c = k.gate()
     v5_path = os.path.join("blind", "v5", "proto_v5.py")
     shutil.copytree(os.path.join(HERE, "blind"), os.path.join(k.dir, "blind"))
-    env_before = os.environ.get("SCOPEGUARD_ENGINE_PATCH")
-    os.environ["SCOPEGUARD_ENGINE_PATCH"] = v5_path
+    env_before = os.environ.get("SCOPEMOAT_ENGINE_PATCH")
+    os.environ["SCOPEMOAT_ENGINE_PATCH"] = v5_path
     try:
         code_v, out_v = k.gate()
     finally:
         if env_before is None:
-            os.environ.pop("SCOPEGUARD_ENGINE_PATCH", None)
+            os.environ.pop("SCOPEMOAT_ENGINE_PATCH", None)
         else:
-            os.environ["SCOPEGUARD_ENGINE_PATCH"] = env_before
+            os.environ["SCOPEMOAT_ENGINE_PATCH"] = env_before
     check("J2 committed and patched engine runs are each labelled with the engine that produced them",
-          "Engine:   scopeguard/engine.py (committed; rules v5: scopeguard/rules_v5.py sha256 " in out_c and "installed over the engine via SCOPEGUARD_ENGINE_PATCH" in out_v,
+          "Engine:   scopemoat/engine.py (committed; rules v5: scopemoat/rules_v5.py sha256 " in out_c and "installed over the engine via SCOPEMOAT_ENGINE_PATCH" in out_v,
           "committed and patched runs both labelled")
     check("J3 BI joins orders-db-net on the committed store: the v5 prototype BLOCKs it through the gate",
           code_v == 1 and "VERDICT:  BLOCK" in out_v, f"v5 exit {code_v}")
-    check("J4 the committed engine (v5 rules, no SCOPEGUARD_ENGINE_PATCH) refuses the same change: BLOCK",
+    check("J4 the committed engine (v5 rules, no SCOPEMOAT_ENGINE_PATCH) refuses the same change: BLOCK",
           code_c == 1 and "VERDICT:  BLOCK" in out_c and "installed over the engine" not in out_c,
           f"committed engine exit {code_c}")
 
     # J7-J9: port of the v5 rules into the engine (Nov 29).
-    from scopeguard import cli as _cli, gate as _gate  # noqa: E402
+    from scopemoat import cli as _cli, gate as _gate  # noqa: E402
     _bc, _ = _cli.load_baseline(os.path.join(HERE, "blind", "v4", "fixtures", "B.json"))
     _r_rev = evaluate(_bc, [{"op": "add", "rel": "CONNECTS_TO", "source": "dev-laptops", "target": "orders-db",
                              "segmentation": "none"}])
@@ -765,7 +765,7 @@ try:
           f"REVIEW budget {_r_rev.budget}; BLOCK budget {_r_blk.budget}")
     _lf = os.path.join(GATE_DIR, "lf.py")
     _crlf = os.path.join(GATE_DIR, "crlf.py")
-    _src = open(os.path.join(HERE, "scopeguard", "rules_v5.py"), "rb").read().replace(b"\r\n", b"\n")
+    _src = open(os.path.join(HERE, "scopemoat", "rules_v5.py"), "rb").read().replace(b"\r\n", b"\n")
     open(_lf, "wb").write(_src)
     open(_crlf, "wb").write(_src.replace(b"\n", b"\r\n"))
     check("J8 the engine label's hash is the same for a Windows (CRLF) and a Linux (LF) checkout of the same rules",
@@ -774,13 +774,13 @@ try:
     _orders = []
     for _first in ("rules_v5", "engine", "cli", "gate", "store", "compose"):
         _p = subprocess.run([sys.executable, "-c",
-                             f"import importlib; importlib.import_module('scopeguard.{_first}')\n"
-                             "from scopeguard import cli, engine\n"
+                             f"import importlib; importlib.import_module('scopemoat.{_first}')\n"
+                             "from scopemoat import cli, engine\n"
                              "print(engine.evaluate.__module__, cli.evaluate.__module__, cli.load_baseline.__module__)"],
                             cwd=HERE, capture_output=True, text=True, env=dict(os.environ, PYTHONPATH=HERE))
         _orders.append((_first, _p.returncode, _p.stdout.split()))
-    check("J9 whichever scopeguard module is imported first, the engine and the CLI use the v5 rules",
-          all(code == 0 and mods == ["scopeguard.rules_v5"] * 3 for _, code, mods in _orders),
+    check("J9 whichever scopemoat module is imported first, the engine and the CLI use the v5 rules",
+          all(code == 0 and mods == ["scopemoat.rules_v5"] * 3 for _, code, mods in _orders),
           f"{[(f, c) for f, c, _ in _orders]}")
 
     _j10 = os.path.join(GATE_DIR, "j10.json")
@@ -789,17 +789,17 @@ try:
                                                   "segmentation": "none"}]}, _f)
     _fx10 = os.path.join(HERE, "blind", "v5", "fixtures", "mini_bystander.json")  # systems card, bastion, I1, I2, Y, Z
     _e10 = []
-    for _mod in ("scopeguard", "scopeguard.cli"):
+    for _mod in ("scopemoat", "scopemoat.cli"):
         _p = subprocess.run([sys.executable, "-m", _mod, "check", _fx10, _j10], cwd=HERE, capture_output=True,
                             text=True, encoding="utf-8", env=dict(os.environ, PYTHONPATH=HERE))
         _e10.append((_mod, _p.returncode, _p.stdout))
-    check("J10 both CLI entry points (python -m scopeguard, python -m scopeguard.cli) judge the supplied v5 graph, not Brightline",
+    check("J10 both CLI entry points (python -m scopemoat, python -m scopemoat.cli) judge the supplied v5 graph, not Brightline",
           all(c == 0 and "Before:   2 CDE, 2 other in scope" in o and "unknown system" not in o and "VERDICT:  PASS" in o
               for _, c, o in _e10) and _e10[0][2] == _e10[1][2],
           f"{[(m, c, [l for l in o.splitlines() if l.startswith(('Before', 'VERDICT'))]) for m, c, o in _e10]}")
 
-    # K: transit reachability (v5 R4/R4R on known facts) decided by Relate's Cypher (scopeguard/reach.py, Nov 30).
-    from scopeguard import reach as _reach  # noqa: E402
+    # K: transit reachability (v5 R4/R4R on known facts) decided by Relate's Cypher (scopemoat/reach.py, Nov 30).
+    from scopemoat import reach as _reach  # noqa: E402
     from t3 import feature as _feature  # noqa: E402
     _sc = json.load(open(os.path.join(HERE, "t3", "scenarios", "bi_order_status.json"), encoding="utf-8"))
     _tr = json.load(open(os.path.join(HERE, "t3", "runs", "20261130T025027Z_bi_order_status", "trace.json"),
@@ -809,7 +809,7 @@ try:
 
     def _hook_repo(store_path=STORE, pkg_parent=HERE):
         r = Repo(store_path=store_path); repos.append(r)
-        ins = subprocess.run([sys.executable, "-c", "from scopeguard import gate; print(gate.install_hook())"],
+        ins = subprocess.run([sys.executable, "-c", "from scopemoat import gate; print(gate.install_hook())"],
                              cwd=r.dir, env=dict(os.environ, PYTHONPATH=pkg_parent), capture_output=True, text=True)
         return r, ins.returncode == 0
 
@@ -822,7 +822,7 @@ try:
     check("K1 proposed change through the default hook: Relate finds bi-dashboards -> orders-api -> checkout-api and "
           "names the orders-network attachment; the commit is refused",
           _ok and _b.returncode != 0 and _h1 == _h0 and "VERDICT:  BLOCK" in _bout
-          and "Commit blocked by ScopeGuard (exit 1)" in _bout
+          and "Commit blocked by ScopeMoat (exit 1)" in _bout
           and "Relate path: bi-dashboards -> orders-api -> checkout-api" in _bout
           and "Opened by:   bi-dashboards joins orders-db-net (new link bi-dashboards -- orders-api)" in _bout,
           f"hook exit {_b.returncode}; " + "; ".join(l for l in _bout.splitlines() if l.startswith(("VERDICT", "Relate", "Opened"))))
@@ -870,9 +870,9 @@ try:
 
     # K4: Relate refuses the query. A copy of the package whose Cypher Relate cannot parse, hook installed from it.
     _bad_parent = os.path.join(GATE_DIR, "pkg-bad-query")
-    shutil.copytree(os.path.join(HERE, "scopeguard"), os.path.join(_bad_parent, "scopeguard"),
+    shutil.copytree(os.path.join(HERE, "scopemoat"), os.path.join(_bad_parent, "scopemoat"),
                     ignore=shutil.ignore_patterns("__pycache__"))
-    _rp = os.path.join(_bad_parent, "scopeguard", "reach.py")
+    _rp = os.path.join(_bad_parent, "scopemoat", "reach.py")
     _src = open(_rp, encoding="utf-8").read()
     open(_rp, "w", encoding="utf-8").write(_src.replace("MATCH p = (u:System)", "MATCH p = = (u:System)", 1))
     kf, _okf = _hook_repo(pkg_parent=_bad_parent)
@@ -880,7 +880,7 @@ try:
     kf.stage(BLOCKED)
     _fc = kf.git(*GIT_ID, "commit", "-q", "-m", "BI joins orders-db-net")
     _fout = _fc.stdout + _fc.stderr
-    _cli_fail = subprocess.run([sys.executable, "-m", "scopeguard", "check", STORE,
+    _cli_fail = subprocess.run([sys.executable, "-m", "scopemoat", "check", STORE,
                                 os.path.join(HERE, "changes", "bi_to_orders.json")], cwd=GATE_DIR, capture_output=True,
                                text=True, encoding="utf-8", env=dict(os.environ, PYTHONPATH=_bad_parent))
     # revision mismatch: Relate answers for a graph other than the one this evaluation wrote
@@ -896,11 +896,11 @@ try:
     check("K4 Relate unavailable (query refused, or an answer for another graph revision): REVIEW REQUIRED in the CLI "
           "and the hook refuses the commit",
           _okf and _fc.returncode != 0 and kf.head() == _f0 and "VERDICT:  REVIEW REQUIRED" in _fout
-          and "Commit blocked by ScopeGuard (exit 2)" in _fout
+          and "Commit blocked by ScopeMoat (exit 2)" in _fout
           and "Relate query failed for the baseline" in _fout and "Relate:   the reachability query could not be trusted" in _fout
           and _cli_fail.returncode == 2 and "Relate query failed" in _cli_fail.stdout
           and _rr.verdict == REVIEW and any("different graph revision" in p for p in _rr.problems),
-          f"commit exit {_fc.returncode} ({'exit 2' if 'ScopeGuard (exit 2)' in _fout else 'hook code?'}); check exit {_cli_fail.returncode}; revision case {_rr.verdict} {_rr.problems[:1]}")
+          f"commit exit {_fc.returncode} ({'exit 2' if 'ScopeMoat (exit 2)' in _fout else 'hook code?'}); check exit {_cli_fail.returncode}; revision case {_rr.verdict} {_rr.problems[:1]}")
 
     # K5: a successful query with no new reachability is its own branch, distinct from a failure
     _ec = store.open_baseline(STORE)[0]
@@ -1010,14 +1010,14 @@ try:
         finally:
             setattr(_reach, _attr, _old)
     _bad2 = os.path.join(GATE_DIR, "pkg-bad-revision")
-    shutil.copytree(os.path.join(HERE, "scopeguard"), os.path.join(_bad2, "scopeguard"),
+    shutil.copytree(os.path.join(HERE, "scopemoat"), os.path.join(_bad2, "scopemoat"),
                     ignore=shutil.ignore_patterns("__pycache__"))
-    _rp2 = os.path.join(_bad2, "scopeguard", "reach.py")
+    _rp2 = os.path.join(_bad2, "scopemoat", "reach.py")
     _t2 = open(_rp2, encoding="utf-8").read()
     _i2 = _t2.index("REVISION_QUERY = ")
     _j2 = _t2.index('"""', _t2.index('"""', _i2) + 3) + 3
     open(_rp2, "w", encoding="utf-8").write(_t2[:_i2] + 'REVISION_QUERY = "RETURN null AS wrong"' + _t2[_j2:])
-    _cli11 = subprocess.run([sys.executable, "-m", "scopeguard", "check", STORE,
+    _cli11 = subprocess.run([sys.executable, "-m", "scopemoat", "check", STORE,
                              os.path.join(HERE, "changes", "bi_to_orders.json")], cwd=GATE_DIR, capture_output=True,
                             text=True, encoding="utf-8", env=dict(os.environ, PYTHONPATH=_bad2))
     kb, _okb = _hook_repo(pkg_parent=_bad2)
@@ -1031,9 +1031,9 @@ try:
               for k in ("revision", "path row"))
           and _res11["revision gate"] == 2 and _res11["path row gate"] == 2
           and _cli11.returncode == 2 and "malformed revision answer" in _cli11.stdout
-          and _okb and _bc.returncode != 0 and kb.head() == _b0 and "Commit blocked by ScopeGuard (exit 2)" in _bo,
+          and _okb and _bc.returncode != 0 and kb.head() == _b0 and "Commit blocked by ScopeMoat (exit 2)" in _bo,
           f"evaluate {[(k, getattr(v, 'verdict', v)) for k, v in _res11.items()]}; cli exit {_cli11.returncode}; "
-          f"hook {'exit 2' if 'ScopeGuard (exit 2)' in _bo else _bc.returncode}")
+          f"hook {'exit 2' if 'ScopeMoat (exit 2)' in _bo else _bc.returncode}")
     # K12: the answer is bound to the graph the model was read from (two graphs, same systems)
     _g12a = {"description": "K12a", "graph": {"systems": [_sys("s"), _sys("a"), _sys("b", True), _sys("x")],
              "links": [{"a": "s", "b": "a", "segmentation": "none"}, {"a": "a", "b": "b", "segmentation": "restricted"}],
@@ -1071,7 +1071,7 @@ try:
           and _r5.reach["baseline"]["rows"] == [] and _r5.reach["candidate"]["rows"] == [],
           f"verdict {_r5.verdict}; rows {len(_r5.reach['baseline']['rows'])}/{len(_r5.reach['candidate']['rows'])}")
     # K8: the path picture is drawn from Relate's rows only
-    from scopeguard import picture as _pic  # noqa: E402
+    from scopemoat import picture as _pic  # noqa: E402
     _pc8 = store.open_baseline(STORE)[0]
     try:
         _r8 = _gate.judge(_pc8, BASE_COMPOSE, BLOCKED, out=lambda *_: None)[2]
@@ -1226,18 +1226,18 @@ try:
           and any("new PAN flow b -> card, which puts b in the CDE and so a" in l for l in _both),
           f"{_o13b}")
     # K14: --picture never overwrites a file, and refuses an input of the evaluation
-    _d14 = tempfile.mkdtemp(prefix="scopeguard-pic-")
+    _d14 = tempfile.mkdtemp(prefix="scopemoat-pic-")
     _ch14 = os.path.join(_d14, "change.json")
     shutil.copy(os.path.join(HERE, "changes", "bi_to_orders.json"), _ch14)
     _before14 = open(_ch14, "rb").read()
-    _p14a = subprocess.run([sys.executable, "-m", "scopeguard", "check", STORE, _ch14, "--picture", _ch14], cwd=_d14,
+    _p14a = subprocess.run([sys.executable, "-m", "scopemoat", "check", STORE, _ch14, "--picture", _ch14], cwd=_d14,
                            capture_output=True, text=True, encoding="utf-8", env=_env)
     _other14 = os.path.join(_d14, "existing.md")
     open(_other14, "w").write("keep me")
-    _p14b = subprocess.run([sys.executable, "-m", "scopeguard", "check", STORE, _ch14, "--picture", _other14], cwd=_d14,
+    _p14b = subprocess.run([sys.executable, "-m", "scopemoat", "check", STORE, _ch14, "--picture", _other14], cwd=_d14,
                            capture_output=True, text=True, encoding="utf-8", env=_env)
     _new14 = os.path.join(_d14, "path.md")
-    _p14c = subprocess.run([sys.executable, "-m", "scopeguard", "check", STORE, _ch14, "--picture", _new14], cwd=_d14,
+    _p14c = subprocess.run([sys.executable, "-m", "scopemoat", "check", STORE, _ch14, "--picture", _new14], cwd=_d14,
                            capture_output=True, text=True, encoding="utf-8", env=_env)
     check("K14 --picture never overwrites: refuses the change file it evaluated and any existing file; writes a new one",
           _p14a.returncode == 1 and open(_ch14, "rb").read() == _before14 and "not written" in _p14a.stdout
@@ -1248,10 +1248,10 @@ try:
     kg = Repo(store_path=STORE); repos.append(kg)
     os.remove(os.path.join(kg.dir, "graph", "brightline.rl"))
     os.makedirs(os.path.join(kg.dir, "sub"))
-    _gp1 = subprocess.run([sys.executable, "-m", "scopeguard", "gate", "--picture", "graph/brightline.rl"], cwd=kg.dir,
+    _gp1 = subprocess.run([sys.executable, "-m", "scopemoat", "gate", "--picture", "graph/brightline.rl"], cwd=kg.dir,
                           capture_output=True, text=True, encoding="utf-8", env=_env)
     os.remove(os.path.join(kg.dir, "deploy", "compose.yaml"))
-    _gp2 = subprocess.run([sys.executable, "-m", "scopeguard", "gate", "--picture", os.path.join("..", "deploy", "compose.yaml")],
+    _gp2 = subprocess.run([sys.executable, "-m", "scopemoat", "gate", "--picture", os.path.join("..", "deploy", "compose.yaml")],
                           cwd=os.path.join(kg.dir, "sub"), capture_output=True, text=True, encoding="utf-8", env=_env)
     _gate_inputs_safe = (not os.path.exists(os.path.join(kg.dir, "graph", "brightline.rl"))
                          and not os.path.exists(os.path.join(kg.dir, "deploy", "compose.yaml"))
@@ -1349,9 +1349,9 @@ try:
     y = Repo(); repos.append(y)
     y.stage("services: [unclosed\n")
     code_y, out_y = y.gate()
-    empty = tempfile.mkdtemp(prefix="scopeguard-nohead-")
+    empty = tempfile.mkdtemp(prefix="scopemoat-nohead-")
     subprocess.run(["git", "init", "-q"], cwd=empty, capture_output=True)
-    p_e = subprocess.run([sys.executable, "-m", "scopeguard", "gate"], cwd=empty, capture_output=True, text=True,
+    p_e = subprocess.run([sys.executable, "-m", "scopemoat", "gate"], cwd=empty, capture_output=True, text=True,
                          encoding="utf-8", env=dict(os.environ, PYTHONPATH=HERE))
     shutil.rmtree(empty, ignore_errors=True)
     out_e = p_e.stdout + p_e.stderr
@@ -1373,12 +1373,12 @@ finally:
         r.close()
     shutil.rmtree(GATE_DIR, ignore_errors=True)
 
-_pdir = tempfile.mkdtemp(prefix="scopeguard-policy-")
+_pdir = tempfile.mkdtemp(prefix="scopemoat-policy-")
 try:
     _pr = os.path.join(_pdir, "review.rl")
-    _ok = subprocess.run([sys.executable, "-m", "scopeguard", "build-store", _pr, "--policy", "review"],
+    _ok = subprocess.run([sys.executable, "-m", "scopemoat", "build-store", _pr, "--policy", "review"],
                          cwd=HERE, capture_output=True, text=True)
-    _bad = subprocess.run([sys.executable, "-m", "scopeguard", "build-store", os.path.join(_pdir, "x.rl"),
+    _bad = subprocess.run([sys.executable, "-m", "scopemoat", "build-store", os.path.join(_pdir, "x.rl"),
                            "--policy", "lenient"], cwd=HERE, capture_output=True, text=True)
     _w, _info = store.open_baseline(_pr)
     _w.close()
@@ -1389,7 +1389,7 @@ try:
 finally:
     shutil.rmtree(_pdir, ignore_errors=True)
 import time  # noqa: E402
-from scopeguard import generator  # noqa: E402
+from scopemoat import generator  # noqa: E402
 _c = relate.connect(":memory:")
 _n = generator.load(_c)
 _t = time.perf_counter()
@@ -1398,6 +1398,115 @@ _secs = time.perf_counter() - _t
 _c.close()
 check("B1 150-system environment: worst-case scope computed in under 5 seconds",
       _n == 150 and _secs < 5, f"{_n} systems, {len(_bench)} in worst-case scope, {_secs:.2f}s")
+
+# ---- L: the rename to ScopeMoat (Dec 1, 2026). The pre-rename name 'scopeguard' stays usable: frozen prototypes,
+# replay scripts and hooks installed before the rename import or run it. There is one implementation (scopemoat/).
+import importlib  # noqa: E402
+_LMODS = ("cli", "compose", "engine", "environment", "gate", "generator", "picture", "reach", "rules_v5", "store")
+_same = [(m, importlib.import_module("scopeguard." + m) is importlib.import_module("scopemoat." + m)) for m in _LMODS]
+check("L1 every scopeguard module is the scopemoat module itself (one implementation; a patch through the old name "
+      "patches the engine ScopeMoat runs)",
+      all(ok for _, ok in _same) and sorted(f[:-3] for f in os.listdir(os.path.join(HERE, "scopemoat"))
+                                         if f.endswith(".py") and not f.startswith("__")) == sorted(_LMODS),
+      f"{[m for m, ok in _same if not ok] or 'all identical'}; modules {sorted(_LMODS)}")
+
+_lruns = {}
+for _mod in ("scopemoat", "scopeguard", "scopeguard.cli"):
+    _p = subprocess.run([sys.executable, "-m", _mod, "check", "graph/brightline.rl", "changes/bi_to_orders.json"],
+                        cwd=HERE, capture_output=True, text=True, encoding="utf-8", env=dict(os.environ, PYTHONPATH=HERE))
+    _lruns[_mod] = (_p.returncode, _p.stdout, _p.stderr)
+check("L2 python -m scopeguard and python -m scopeguard.cli print exactly what python -m scopemoat prints (BLOCK, "
+      "exit 1, the same Relate path)",
+      all(r == _lruns["scopemoat"] for r in _lruns.values()) and _lruns["scopemoat"][0] == 1
+      and "Relate path: bi-dashboards -> orders-api -> checkout-api" in _lruns["scopemoat"][1],
+      f"{[(m, r[0], len(r[1]), r[2][-200:]) for m, r in _lruns.items()]}")
+
+_l7 = subprocess.run([sys.executable, "-c",
+                      "import sys\nimport scopeguard.engine as E\n"
+                      "print(sys.modules.get('scopeguard.rules_v5') is sys.modules['scopemoat.rules_v5'] is not None)"],
+                     cwd=HERE, capture_output=True, text=True, encoding="utf-8", env=dict(os.environ, PYTHONPATH=HERE))
+check("L7 code from before the rename that looks a module up by name (sys.modules['scopeguard.rules_v5'], as "
+      "blind/v5/checks_v5.py does) finds the scopemoat module", _l7.stdout.strip() == "True",
+      f"exit {_l7.returncode}; {_l7.stdout.strip()} {_l7.stderr[-200:]}")
+
+_lcode = ("import scopemoat.gate as g, scopemoat.engine as e\n"
+          "print(g.engine_label()); print(e.evaluate.__module__)\n")
+_lenv = {k: v for k, v in os.environ.items() if k not in ("SCOPEMOAT_ENGINE_PATCH", "SCOPEGUARD_ENGINE_PATCH")}
+_lproto = os.path.join("blind", "v5", "proto_v5.py")
+_l3 = subprocess.run([sys.executable, "-c", _lcode], cwd=HERE, capture_output=True, text=True, encoding="utf-8",
+                     env=dict(_lenv, PYTHONPATH=HERE, SCOPEGUARD_ENGINE_PATCH=_lproto))
+_l3o = _l3.stdout.splitlines()
+check("L3 the pre-rename SCOPEGUARD_ENGINE_PATCH still installs the frozen prototype over the engine, and the label "
+      "names the variable used",
+      _l3.returncode == 0 and len(_l3o) == 2 and _l3o[0].endswith("installed over the engine via SCOPEGUARD_ENGINE_PATCH")
+      and _l3o[1] != "scopemoat.rules_v5",
+      f"exit {_l3.returncode}; {_l3o}; {_l3.stderr[-300:]}")
+_l4 = subprocess.run([sys.executable, "-c", _lcode], cwd=HERE, capture_output=True, text=True, encoding="utf-8",
+                     env=dict(_lenv, PYTHONPATH=HERE, SCOPEGUARD_ENGINE_PATCH=_lproto,
+                              SCOPEMOAT_ENGINE_PATCH=os.path.join("blind", "v4", "proto_v4.py")))
+check("L4 the old and new engine-patch variables naming different files is an error, never a silent choice",
+      _l4.returncode != 0 and "name different files" in _l4.stderr, f"exit {_l4.returncode}; {_l4.stderr[-200:]}")
+
+# L5/L6: a hook written by the pre-rename installer, in a throwaway repository with the committed baseline
+_lrepo = tempfile.mkdtemp(prefix="scopemoat-legacy-hook-")
+try:
+    def _lg(*a):
+        return subprocess.run(["git", *GIT_ID, *a], cwd=_lrepo, capture_output=True, text=True, encoding="utf-8",
+                              env=dict(_lenv, PYTHONPATH=HERE), timeout=200)
+    for _rel in ("graph/brightline.rl", "deploy/compose.yaml", ".gitattributes"):
+        os.makedirs(os.path.join(_lrepo, os.path.dirname(_rel) or "."), exist_ok=True)
+        shutil.copy(os.path.join(HERE, _rel), os.path.join(_lrepo, _rel))
+    _lg("init", "-q")
+    _lg("config", "core.hooksPath", ".git/hooks")
+    _lg("add", "-A")
+    _lg("commit", "-q", "--no-verify", "-m", "baseline")
+    _lhook = os.path.join(_lrepo, ".git", "hooks", "pre-commit")
+    os.makedirs(os.path.dirname(_lhook), exist_ok=True)
+    _py = sys.executable.replace("\\", "/")
+    with open(_lhook, "w", encoding="utf-8", newline="\n") as _f:  # byte for byte what the pre-rename installer wrote
+        _f.write(f"""#!/bin/sh
+# scopeguard pre-commit hook (local check; git commit --no-verify skips it)
+PYTHONPATH="{HERE.replace(chr(92), '/')}"
+export PYTHONPATH
+"{_py}" -m scopeguard gate
+code=$?
+if [ $code -ne 0 ]; then
+  echo "Commit blocked by ScopeGuard (exit $code). Fix the change or ask for human review."
+fi
+exit $code
+""")
+    os.chmod(_lhook, 0o755)
+    _blocked = json.load(open(os.path.join(HERE, "t3", "scenarios", "bi_order_status.json"), encoding="utf-8"))["blocked_compose"]
+    with open(os.path.join(_lrepo, "deploy", "compose.yaml"), "w", encoding="utf-8", newline="\n") as _f:
+        _f.write(_blocked)
+    _lg("add", "deploy/compose.yaml")
+    _lc = _lg("commit", "-m", "BI joins the orders network")
+    _lout = _lc.stdout + _lc.stderr
+    check("L5 a hook installed before the rename still runs the gate after it, without reinstalling: the BI change is "
+          "refused with the Relate path",
+          _lc.returncode != 0 and "VERDICT:  BLOCK" in _lout and "bi-dashboards -> orders-api -> checkout-api" in _lout
+          and "Engine:   scopemoat/engine.py (committed; rules v5:" in _lout,
+          f"exit {_lc.returncode}; {[l for l in _lout.splitlines() if l.startswith(('VERDICT', 'Engine', 'Relate', 'Commit'))]}")
+    _lg("reset", "-q", "--hard", "HEAD")
+    from scopemoat import gate as _lgate  # noqa: E402
+    try:
+        _lgate.install_hook(_lrepo)
+        _new = open(_lhook, encoding="utf-8").read()
+    except Exception as _e:  # a refusal here is the failure L6 reports, not a crash of the suite
+        _new = f"install-hook refused the pre-rename hook: {type(_e).__name__}: {_e}"
+    with open(_lhook, "w", encoding="utf-8", newline="\n") as _f:
+        _f.write("#!/bin/sh\necho someone else's hook\n")
+    try:
+        _lgate.install_hook(_lrepo)
+        _refused = False
+    except FileExistsError:
+        _refused = True
+    check("L6 install-hook replaces a hook from the pre-rename installer with the ScopeMoat hook, and still refuses "
+          "to overwrite a hook it did not write",
+          "# scopemoat pre-commit hook" in _new and '-m scopemoat gate' in _new and "scopeguard" not in _new and _refused,
+          f"new hook names scopemoat: {'-m scopemoat gate' in _new}; foreign hook refused: {_refused}")
+finally:
+    shutil.rmtree(_lrepo, ignore_errors=True)
 
 pending("T3 agent repair", "after T2")
 pending("T4 benchmark", "after T3; expectations reviewed by Daniel first")

@@ -3,8 +3,8 @@ import time
 
 import relate
 
-from scopeguard.generator import load
-from scopeguard.engine import compute_scope
+from scopemoat.generator import load
+from scopemoat.engine import compute_scope
 
 conn = relate.connect(":memory:")
 n = load(conn)

@@ -173,7 +173,7 @@ def _r5():
     g("init", "-q")
     g("add", ".")
     g("commit", "-q", "-m", "baseline")
-    from scopeguard import gate
+    from scopemoat import gate
     got = []
     for s in t["steps"]:
         with open(os.path.join(repo, "deploy", "compose.yaml"), "w", encoding="utf-8", newline="\n") as f:

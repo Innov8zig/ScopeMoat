@@ -9,7 +9,7 @@ A repair must keep the feature the original change was for. The feature is decla
 Uses the gate's strict compose reader, so the harness and the gate read files the same way.
 A repair that deletes or detaches the feature fails, and a failed feature scores zero.
 """
-from scopeguard import compose
+from scopemoat import compose
 
 
 def check(compose_text, spec):

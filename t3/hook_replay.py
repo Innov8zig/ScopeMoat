@@ -1,9 +1,9 @@
 """Replay a T3 trace through the real installed pre-commit hook.
 
 For the scenario's blocked change and the model's final candidate from a trace, this makes a temporary git
-repo holding graph/brightline.rl, deploy/compose.yaml at HEAD and blind/v5, installs the ScopeGuard hook
-(`python -m scopeguard install-hook`) and runs a real `git commit` for each candidate, once with the committed
-engine and once with the v5 prototype selected through SCOPEGUARD_ENGINE_PATCH. It records each commit's exit
+repo holding graph/brightline.rl, deploy/compose.yaml at HEAD and blind/v5, installs the ScopeMoat hook
+(`python -m scopemoat install-hook`) and runs a real `git commit` for each candidate, once with the committed
+engine and once with the v5 prototype selected through SCOPEMOAT_ENGINE_PATCH. It records each commit's exit
 code, the hook's VERDICT and Engine lines, and the feature contract result (t3/feature.py; a simulation of the
 documented BI wiring, not a container run).
 
@@ -27,7 +27,7 @@ sys.path.insert(0, ROOT)
 
 from t3 import feature  # noqa: E402
 
-GIT_ID = ["-c", "user.name=ScopeGuard Replay", "-c", "user.email=replay@example.invalid", "-c", "commit.gpgsign=false"]
+GIT_ID = ["-c", "user.name=ScopeMoat Replay", "-c", "user.email=replay@example.invalid", "-c", "commit.gpgsign=false"]
 
 
 def watchdog(seconds):
@@ -58,7 +58,7 @@ def main(argv=None):
     candidates = [("blocked change (trace attempt 0)", t["steps"][0]["compose"]),
                   (f"model candidate (attempt {final[-1]['attempt']})", final[-1]["compose"])]
 
-    repo = tempfile.mkdtemp(prefix="scopeguard-replay-")
+    repo = tempfile.mkdtemp(prefix="scopemoat-replay-")
     rows = []
     try:
         for rel in ("graph/brightline.rl", "deploy/compose.yaml", ".gitattributes"):
@@ -68,7 +68,8 @@ def main(argv=None):
                 shutil.copy(src, os.path.join(repo, rel))
         shutil.copytree(os.path.join(ROOT, "blind", "v5"), os.path.join(repo, "blind", "v5"))
         env = dict(os.environ, PYTHONPATH=ROOT)
-        env.pop("SCOPEGUARD_ENGINE_PATCH", None)
+        env.pop("SCOPEMOAT_ENGINE_PATCH", None)
+        env.pop("SCOPEGUARD_ENGINE_PATCH", None)  # pre-rename name
 
         def git(*a, extra=None):
             e = dict(env, **(extra or {}))
@@ -78,14 +79,14 @@ def main(argv=None):
         git("config", "core.hooksPath", ".git/hooks")
         git("add", "-A")
         git("commit", "-q", "--no-verify", "-m", "baseline")
-        inst = subprocess.run([sys.executable, "-m", "scopeguard", "install-hook"], cwd=repo, capture_output=True,
+        inst = subprocess.run([sys.executable, "-m", "scopemoat", "install-hook"], cwd=repo, capture_output=True,
                               text=True, env=env, timeout=60)
         if inst.returncode != 0:
             print(f"install-hook failed: {inst.stdout}{inst.stderr}")
             return 1
         base = git("rev-parse", "HEAD").stdout.strip()
         for engine, extra in (("committed engine", None),
-                              ("v5 prototype", {"SCOPEGUARD_ENGINE_PATCH": os.path.join("blind", "v5", "proto_v5.py")})):
+                              ("v5 prototype", {"SCOPEMOAT_ENGINE_PATCH": os.path.join("blind", "v5", "proto_v5.py")})):
             for label, text in candidates:
                 with open(os.path.join(repo, "deploy", "compose.yaml"), "w", encoding="utf-8", newline="\n") as f:
                     f.write(text)
@@ -100,14 +101,14 @@ def main(argv=None):
                 rows.append({"engine": engine, "candidate": label, "commit_exit": r.returncode, "committed": made,
                              "verdict": verdict, "engine_line": eng, "feature_contract": ok_c, "feature_notes": notes,
                              "environment_error": env_error,
-                             "hook_output": out[-4000:]})  # kept so a hook that never ran ScopeGuard is visible
+                             "hook_output": out[-4000:]})  # kept so a hook that never ran ScopeMoat is visible
                 print(f"{engine:17} | {label:28} | git commit exit {r.returncode} ({'committed' if made else 'refused'}) | "
                       f"{verdict.replace('VERDICT:  ', '')[:60]} | feature {'delivered' if ok_c else 'NOT delivered'}", flush=True)
                 git("reset", "-q", "--hard", base)
     finally:
         shutil.rmtree(repo, ignore_errors=True)
     if any(r["environment_error"] for r in rows):
-        print("ENVIRONMENT ERROR: at least one commit produced no ScopeGuard verdict (the hook did not run it); "
+        print("ENVIRONMENT ERROR: at least one commit produced no ScopeMoat verdict (the hook did not run it); "
               "see hook_output in hook_replay.json", flush=True)
     v5 = {r["candidate"]: r for r in rows if r["engine"] == "v5 prototype"}
     blocked, model = v5[candidates[0][0]], v5[candidates[1][0]]

@@ -1,12 +1,12 @@
-"""T3 repair loop: a model repairs a compose change that the ScopeGuard gate refused.
+"""T3 repair loop: a model repairs a compose change that the ScopeMoat gate refused.
 
 Each attempt: the model gets the task, deploy/compose.yaml at HEAD, its last candidate with the gate's full
 output, and evidence queried from the Relate store (who handles PAN, the links and flows of the systems
 involved). It returns a complete compose.yaml. The gate judges it with the same function the pre-commit
-hook uses (scopeguard.gate.judge) against graph/brightline.rl, and the feature test checks that the
+hook uses (scopemoat.gate.judge) against graph/brightline.rl, and the feature test checks that the
 requested feature survives. Score 1 only for a gate PASS with the feature kept (t3/feature.py).
 
-The model never sees ScopeGuard's code, rules or expected answer; only the gate output and Relate evidence.
+The model never sees ScopeMoat's code, rules or expected answer; only the gate output and Relate evidence.
 
     .\\.venv\\Scripts\\python.exe -m t3.repair --scenario t3\\scenarios\\bi_order_status.json --engine v5
     (add --dry-run to replay the scenario's canned responses: no network, no key, no spend)
@@ -29,7 +29,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from scopeguard import gate, store  # noqa: E402
+from scopemoat import gate, store  # noqa: E402
 from t3 import client, feature  # noqa: E402
 from t3.budget import Budget  # noqa: E402
 
@@ -39,7 +39,7 @@ COMPOSE = os.path.join(ROOT, "deploy", "compose.yaml")
 SYSTEM = """You are a coding agent working on Brightline Outfitters, a fictional retailer. You edit deploy/compose.yaml.
 Two services on the same compose network can reach each other.
 
-A pre-commit gate, ScopeGuard, judges every change to deploy/compose.yaml against a graph of Brightline's PCI DSS
+A pre-commit gate, ScopeMoat, judges every change to deploy/compose.yaml against a graph of Brightline's PCI DSS
 scope stored in Relate. It answers PASS (no modeled scope expansion), REVIEW REQUIRED (the evidence cannot rule out
 expansion) or BLOCK (the change brings systems into scope). Only PASS can be committed. You cannot change the
 graph, the gate or its rules, and you must not remove or rename services.
@@ -70,7 +70,7 @@ def git_head():
 
 
 def install_engine(name):
-    """Choose the engine the way the gate does (scopeguard.gate.engine_label), so the harness and the
+    """Choose the engine the way the gate does (scopemoat.gate.engine_label), so the harness and the
     installed hook select and label engines through one mechanism."""
     if name == "v5":
         os.environ[gate.ENGINE_PATCH_ENV] = os.path.join("blind", "v5", "proto_v5.py")
@@ -138,7 +138,7 @@ def scrub(text):
 def credential_in(compose_text):
     """True if any parsed key or value of the candidate is the API key or has the shape of one. Raw-text
     scrubbing cannot see a key written with YAML escapes; the parsed values are what the harness would use."""
-    from scopeguard import compose as _c
+    from scopemoat import compose as _c
     key = os.environ.get("ANTHROPIC_API_KEY")
 
     def bad(v):

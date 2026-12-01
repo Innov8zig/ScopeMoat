@@ -5,6 +5,7 @@
 import json
 import os
 import sys
+import shutil
 import tempfile
 import urllib.request
 
@@ -314,6 +315,58 @@ def _r15():
     return s[0] == 1, s
 check("R15 the recorded live repair (t3/runs/20261130T025027Z) still gets feature credit under the stricter contract", _r15)
 
+
+
+def _r16():
+    from t3 import clean_replay as cr
+    claim = json.load(open(os.path.join(ROOT, "t3", "claims", "20261130T025027Z_bi_order_status.json"), encoding="utf-8"))
+    good_b = {"verdict": "VERDICT:  BLOCK: 1 system(s) enter scope, 0 move into the CDE",
+              "relate_path": "Relate path: bi-dashboards -> orders-api -> checkout-api  (Cypher on the Relate copy)",
+              "opened_by": "Opened by:   bi-dashboards joins orders-db-net (new link bi-dashboards -- orders-api)"}
+    good_m = {"verdict": "VERDICT:  PASS: no modeled scope expansion", "order_status_source": "data-warehouse"}
+    ok = all(cr.claim_checks(good_b, good_m, claim).values())
+    wrong = [
+        dict(good_b, relate_path="Relate path: bi-dashboards -> orders-db -> checkout-api  (x)"),   # other route
+        dict(good_b, relate_path="Relate path: orders-api -> bi-dashboards -> checkout-api  (x)"),  # same set, wrong order
+        dict(good_b, relate_path="Relate path: bi-dashboards -> orders-api  (x)"),                 # truncated
+        dict(good_b, opened_by="Opened by:   added by the change file (new link bi-dashboards -- orders-api)"),
+        dict(good_b, opened_by="Opened by:   bi-dashboards joins bi-net (new link bi-dashboards -- orders-api)"),
+        dict(good_b, verdict="VERDICT:  REVIEW REQUIRED: 1 system(s)"),
+    ]
+    caught = [not all(cr.claim_checks(w, good_m, claim).values()) for w in wrong]
+    caught.append(not all(cr.claim_checks(good_b, dict(good_m, verdict="VERDICT:  REVIEW REQUIRED: x"), claim).values()))
+    caught.append(not all(cr.claim_checks(good_b, dict(good_m, order_status_source="orders-api"), claim).values()))
+    return ok and all(caught), f"exact claim passes {ok}; wrong variants caught {caught}"
+check("R16 the replay's claim check needs the exact ordered path, the exact attachment and explicit BLOCK/PASS verdicts", _r16)
+
+
+def _r17():
+    """End to end: the real replay, Git still refuses the proposal, but a claim naming a different path or
+    attachment makes the replay fail."""
+    import io
+    import contextlib
+    from t3 import clean_replay as cr
+    trace = os.path.join(ROOT, "t3", "runs", "20261130T025027Z_bi_order_status", "trace.json")
+    claim = json.load(open(os.path.join(ROOT, "t3", "claims", "20261130T025027Z_bi_order_status.json"), encoding="utf-8"))
+    d = tempfile.mkdtemp(prefix="t3-claim-")
+    try:
+        results = []
+        for label, edit in (("path", lambda c: c["blocked"].update(relate_path=["bi-dashboards", "orders-db", "checkout-api"])),
+                            ("attachment", lambda c: c["blocked"].update(opened_by="bi-dashboards joins bi-net (new link bi-dashboards -- orders-api)"))):
+            c = json.loads(json.dumps(claim))
+            edit(c)
+            cp = os.path.join(d, label + ".json")
+            json.dump(c, open(cp, "w", encoding="utf-8"))
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = cr.main([trace, "--claim", cp, "--out", os.path.join(d, label + "_out.json")])
+            rec = json.load(open(os.path.join(d, label + "_out.json"), encoding="utf-8"))
+            results.append((label, rc, rec["rows"][0]["commit_exit"], rec["rows"][0]["committed"], rec["pass"]))
+        ok = all(rc == 1 and ex == 1 and not made and not passed for _, rc, ex, made, passed in results)
+        return ok, f"(claim edited, replay exit, git exit, committed, pass): {results}"
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+check("R17 end to end: with a claim naming a wrong path or a wrong attachment the replay fails although Git still refuses the proposal", _r17)
 
 def main():
     for n, ok, ev in RESULTS:

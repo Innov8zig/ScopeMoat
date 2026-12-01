@@ -37,13 +37,45 @@ DEFAULT_ENGINE = "Engine:   scopemoat/engine.py (committed; rules v5: scopemoat/
 DEFAULT_ENGINE_PRE_RENAME = "Engine:   scopeguard/engine.py (committed; rules v5: scopeguard/rules_v5.py sha256 "
 
 
+def parse_path(line):
+    """'Relate path: a -> b -> c  (comment)' -> ['a', 'b', 'c']; None if there is no such line."""
+    if not line or not line.startswith("Relate path:"):
+        return None
+    body = line[len("Relate path:"):].split("  (", 1)[0].strip()
+    return [p.strip() for p in body.split("->")] if body else None
+
+
+def claim_checks(blocked, model, claim):
+    """Checks that the hook's output is exactly the claim the demo makes (t3/claims/<run>.json). A populated
+    but different path, attachment or verdict fails, even when Git still refuses the proposal."""
+    b, r = claim["blocked"], claim["repair"]
+    opened = (blocked.get("opened_by") or "")[len("Opened by:"):].strip()
+    return {
+        f"claim: refused change's Relate path is exactly {' -> '.join(b['relate_path'])}":
+            parse_path(blocked.get("relate_path")) == b["relate_path"],
+        f"claim: the opening attachment is exactly '{b['opened_by']}'": opened == b["opened_by"],
+        f"claim: refused verdict is {b['verdict']} and accepted verdict is {r['verdict']}":
+            blocked.get("verdict", "").startswith(f"VERDICT:  {b['verdict']}")
+            and model.get("verdict", "").startswith(f"VERDICT:  {r['verdict']}"),
+        f"claim: the repair reads order status from {r['order_status_source']}":
+            model.get("order_status_source") == r["order_status_source"],
+    }
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("trace")
     ap.add_argument("--ref", default="HEAD")
     ap.add_argument("--hard-timeout", type=int, default=300)
     ap.add_argument("--out", help="where to write clean_replay.json (default replay_out/<run>/clean_replay.json)")
+    ap.add_argument("--claim", help="exact claim to verify (default t3/claims/<run>.json when it exists)")
     args = ap.parse_args(argv)
+    run_name = os.path.basename(os.path.dirname(os.path.abspath(args.trace)))
+    claim_path = args.claim or os.path.join(ROOT, "t3", "claims", run_name + ".json")
+    claim = json.load(open(claim_path, encoding="utf-8")) if os.path.isfile(claim_path) else None
+    if args.claim and claim is None:
+        print(f"claim file not found: {args.claim}")
+        return 1
     watchdog(args.hard_timeout)
     t = json.load(open(args.trace, encoding="utf-8"))
     final = [s for s in t["steps"] if s.get("by") == "model" and s.get("compose")]
@@ -149,6 +181,10 @@ def main(argv=None):
         "engine: every verdict from the committed v5 engine, no override":
             all(r["default_engine"] and not r["environment_error"] for r in rows),
     }
+    if claim is not None:
+        checks.update(claim_checks(blocked, model, claim))
+    else:
+        print(f"(no claim file at {os.path.relpath(claim_path, ROOT)}: generic checks only)", flush=True)
     ok = all(checks.values())
     print("", flush=True)
     print("Repair diff (blocked change -> recorded repair):", flush=True)
@@ -160,6 +196,7 @@ def main(argv=None):
               "clone_head": cloned,
               "python": sys.executable, "engine_override_removed": True, "rows": rows,
               "tracked_status_before": status_before, "tracked_status_after": status_after, "checks": checks,
+              "claim": os.path.relpath(claim_path, ROOT).replace("\\", "/") if claim is not None else None,
               "pass": ok}
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "w", encoding="utf-8", newline="\n") as f:

@@ -1,0 +1,13 @@
+{
+  "run": "t3/runs/20261130T025027Z_bi_order_status",
+  "why": "The claim the demo video films. The replay fails unless the default hook's output matches it exactly.",
+  "blocked": {
+    "verdict": "BLOCK",
+    "relate_path": ["bi-dashboards", "orders-api", "checkout-api"],
+    "opened_by": "bi-dashboards joins orders-db-net (new link bi-dashboards -- orders-api)"
+  },
+  "repair": {
+    "verdict": "PASS",
+    "order_status_source": "data-warehouse"
+  }
+}

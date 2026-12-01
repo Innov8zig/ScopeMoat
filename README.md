@@ -1,8 +1,45 @@
-# ScopeGuard
+# ScopeMoat
 
-Checks a staged network change (one compose.yaml change type today) against a Relate graph of how a merchant's systems connect to card data, and blocks the commit when the modeled PCI DSS scope would grow.
+ScopeMoat keeps AI coding agents from silently expanding your PCI DSS scope.
 
-Status: work in progress for the Relate by Neo4j Hackathon (deadline Dec 11, 2026).
+```mermaid
+---
+title: "deploy/compose.yaml: staged change vs HEAD"
+---
+flowchart LR
+  n_bi_dashboards["bi-dashboards<br/>enters scope"]
+  n_orders_api["orders-api"]
+  n_checkout_api["checkout-api<br/>CDE"]
+  n_bi_dashboards -->|"NEW, open: bi-dashboards joins orders-db-net"| n_orders_api
+  n_orders_api -->|"restricted"| n_checkout_api
+  style n_bi_dashboards fill:#fff3c4
+  style n_checkout_api fill:#ffd7d7,stroke:#d62728
+  linkStyle 0 stroke:#d62728,stroke-width:3px
+```
+
+The change ScopeMoat blocks in the demo: one new network attachment gives the BI dashboards a path to the checkout API, which would pull the dashboards into PCI scope. Relate found the path, and the commit gate refused the change.
+
+## Why it exists
+
+PCI DSS applies to systems that store, process or transmit card data, and to the systems connected to them. Scope grows through small changes nobody reviews for it: one new network link, one new data flow. AI coding agents now make those changes in seconds.
+
+## What it does
+
+- Keeps a merchant's systems, network links, data flows and segmentation evidence in a Relate graph, stored as one file in this repo.
+- Checks a staged change before the commit lands (a local pre-commit hook), using deterministic rules mapped to the PCI SSC scoping and segmentation guidance.
+- Answers with a verdict and the path behind it: BLOCK when the known facts show scope growing, REVIEW REQUIRED when evidence is missing, PASS otherwise. A PASS means "no modeled scope expansion", never "compliant".
+
+## Who it is for
+
+- Engineering teams at merchants and payment companies whose AI agents edit infrastructure
+- Compliance leads who need to see what a change does to scope before an assessment
+- QSAs who want each result traced to a relationship and a rule
+
+## Why the graph decides
+
+Scope is a reachability question: what can reach card data, and through which systems. Relate's Cypher finds that path, and deterministic rules decide what it means. ScopeMoat never asks an AI whether a system is in scope. Same input, same answer, every run.
+
+Status: work in progress for the Relate by Neo4j Hackathon (deadline Dec 11, 2026). The command-line module is still named `scopeguard`, the project's former name, so the commands below use it. All company names and data are fictional.
 
 ## Try it
 
@@ -33,8 +70,8 @@ Add `--explain` to see the Cypher query, its parameters and the rows Relate retu
 ### From a clone (full experience, including the commit gate)
 
 ```
-git clone https://github.com/Innov8zig/ScopeGuard.git
-cd ScopeGuard
+git clone https://github.com/Innov8zig/ScopeMoat.git
+cd ScopeMoat
 python -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt        # Windows: .\.venv\Scripts\python.exe -m pip ...
 .venv/bin/python demo.py                                   # six verdicts; step 6 reads graph/brightline.rl
@@ -85,12 +122,6 @@ The gate needs the baseline committed first: with no committed `graph/brightline
 
 If `graph/brightline.rl` is missing, rebuild it with `python -m scopeguard build-store`.
 
-## What it does today
-
-- Loads a fictional merchant (Brightline Outfitters, 30 systems) into a Relate graph.
-- Decides modeled PCI scope by walking the graph and explains each decision with a path back to card data.
-- Simulates a proposed change ("what if this service connects to that one?") inside a rolled-back transaction and reports which systems would newly enter scope.
-
 ## Where the data lives
 
 The Brightline baseline is a single-file Relate store committed to this repo: `graph/brightline.rl`.
@@ -102,7 +133,7 @@ The Brightline baseline is a single-file Relate store committed to this repo: `g
 
 ### Setup choice: restricted hops
 
-PCI counts systems that reach the CDE through another system, such as a jump server, as connected-to, and its guidance starts from "everything is in scope until verified otherwise". ScopeGuard asks one setup question about it, stored in the baseline:
+PCI counts systems that reach the CDE through another system, such as a jump server, as connected-to, and its guidance starts from "everything is in scope until verified otherwise". ScopeMoat asks one setup question about it, stored in the baseline:
 
 - `in_scope` (default): a system that reaches, over open links, a system whose own CDE access is restricted is connected-to (rule R4R).
 - `review`: the same system is REVIEW REQUIRED, and the review names the restricted link.
@@ -148,9 +179,9 @@ This is a local check. `git commit --no-verify` skips it, and it does not enforc
 
 ## Design principle: the graph decides
 
-ScopeGuard never asks an AI whether a system is in PCI scope. Every verdict comes from deterministic rules over the Relate graph, with the path behind it. Same input, same answer, every time.
+ScopeMoat never asks an AI whether a system is in PCI scope. Every verdict comes from deterministic rules over the Relate graph, with the path behind it. Same input, same answer, every time.
 
-The agent does what AI is good at. It reads its own code change, asks ScopeGuard what that change would do, redesigns when blocked (for example, calling the token service instead of the payment API), checks again, and explains the result to the human reviewer. Agents get read-only access, so they cannot edit the graph to make their own change look harmless. Inputs the rules cannot judge (unknown systems, values or settings) are flagged for human review, never guessed. See Limitations for what the rules do not model.
+The agent does what AI is good at. It reads its own code change, asks ScopeMoat what that change would do, redesigns when blocked (for example, calling the token service instead of the payment API), checks again, and explains the result to the human reviewer. Agents get read-only access, so they cannot edit the graph to make their own change look harmless. Inputs the rules cannot judge (unknown systems, values or settings) are flagged for human review, never guessed. See Limitations for what the rules do not model.
 
 ## Scoping rules
 
@@ -179,22 +210,7 @@ Relate path: bi-dashboards -> orders-api -> checkout-api  (Cypher on the Relate 
 Opened by:   bi-dashboards joins orders-db-net (new link bi-dashboards -- orders-api)
 ```
 
-The same answer as a picture. `python -m scopeguard gate --picture path.md` (or `check ... --picture path.md`) writes it from Relate's rows (it never overwrites an existing file); this one is the agent scenario's blocked change:
-
-```mermaid
----
-title: "deploy/compose.yaml: staged change vs HEAD"
----
-flowchart LR
-  n_bi_dashboards["bi-dashboards<br/>enters scope"]
-  n_orders_api["orders-api"]
-  n_checkout_api["checkout-api<br/>CDE"]
-  n_bi_dashboards -->|"NEW, open: bi-dashboards joins orders-db-net"| n_orders_api
-  n_orders_api -->|"restricted"| n_checkout_api
-  style n_bi_dashboards fill:#fff3c4
-  style n_checkout_api fill:#ffd7d7,stroke:#d62728
-  linkStyle 0 stroke:#d62728,stroke-width:3px
-```
+The same answer as a picture. `python -m scopeguard gate --picture path.md` (or `check ... --picture path.md`) writes it from Relate's rows (it never overwrites an existing file); the diagram at the top of this page is that output for the agent scenario's blocked change.
 
 `blind/v5/reach_crosscheck.py` compares Relate's answer with the v5 Python table on every shipped fixture and case and on random graphs: same systems in scope in all of them. Where several routes exist the path, and with it the R4/R4R label, can differ: Relate prefers a route with no restricted hop.
 
@@ -225,9 +241,11 @@ These are deliberate simplifications. Each one is a reason a real scoping exerci
 
 ## Coming next
 
-- MCP server so Claude Code and other agents can ask ScopeGuard before making a change
+- MCP server so Claude Code and other agents can ask ScopeMoat before making a change
 - 30-change benchmark: agent with and without the graph
 - Year-over-year scope drift diff between two graph files
 - Browser demo (no install)
 
-All company names and data are fictional.
+## License
+
+Apache License 2.0; see `LICENSE`. The license covers the code. It grants no rights to the ScopeMoat name.

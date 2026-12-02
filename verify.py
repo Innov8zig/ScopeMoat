@@ -1,0 +1,125 @@
+"""One command a judge can run after setup: python verify.py
+
+Runs every published claim's own check, each with a hard timeout, and prints one line per check.
+No API key, no network, no spend. Leaves tracked files unchanged (the replay writes to replay_out/,
+which is git-ignored; the T4 rescore rewrites its report and the check requires it byte-identical).
+
+Exit 0 only if every required check passes. The browser parity check needs Node.js; without it, that
+line is SKIPPED and says how to run it, and the exit code is unaffected.
+"""
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+PY = sys.executable
+TRACE = os.path.join("t3", "runs", "20261130T025027Z_bi_order_status", "trace.json")
+
+
+def run(args, timeout):
+    t0 = time.monotonic()
+    try:
+        p = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=timeout)
+        return p.returncode, p.stdout + p.stderr, time.monotonic() - t0
+    except subprocess.TimeoutExpired:
+        return None, f"timed out after {timeout} s", time.monotonic() - t0
+    except OSError as e:
+        return None, str(e), time.monotonic() - t0
+
+
+def line_with(out, prefix):
+    for ln in out.splitlines():
+        if ln.strip().startswith(prefix):
+            return ln.strip()
+    return ""
+
+
+def tracked_changes():
+    code, out, _ = run(["git", "status", "--porcelain", "--untracked-files=no"], 60)
+    return None if code != 0 else [ln for ln in out.splitlines() if ln.strip()]
+
+
+CHECKS = []
+
+
+def check(name, required=True):
+    def deco(fn):
+        CHECKS.append((name, required, fn))
+        return fn
+    return deco
+
+
+@check("Decisive path: the proposed change is BLOCKED with the Relate path")
+def _path():
+    code, out, s = run([PY, "-m", "scopemoat", "check", os.path.join("graph", "brightline.rl"),
+                        os.path.join("changes", "bi_to_orders.json")], 120)
+    ok = code == 1 and "BLOCK" in line_with(out, "VERDICT:") and \
+        "bi-dashboards -> orders-api -> checkout-api" in line_with(out, "Relate path:")
+    return ok, f"exit {code}; {line_with(out, 'Relate path:')[:80] or out.strip()[-120:]}", s
+
+
+@check("Recorded agent run: clean-checkout replay asserts the exact claim (9 checks)")
+def _replay():
+    code, out, s = run([PY, "-m", "t3.clean_replay", TRACE], 300)
+    passes = sum(1 for ln in out.splitlines() if ln.lstrip().startswith("[PASS]"))
+    last = out.strip().splitlines()[-1] if out.strip() else ""
+    ok = code == 0 and passes == 9 and ": PASS" in last
+    return ok, f"exit {code}; {passes}/9 [PASS]", s
+
+
+@check("Missing evidence is held for review, not passed (REVIEW REQUIRED, exit 2)")
+def _review():
+    code, out, s = run([PY, "-m", "scopemoat", "check", os.path.join("fixtures", "t1_segmented.json"),
+                        os.path.join("changes", "bi_to_orders.json")], 120)
+    ok = code == 2 and "REVIEW REQUIRED" in line_with(out, "VERDICT:")
+    return ok, f"exit {code}", s
+
+
+@check("T4 benchmark: rescoring the recorded runs reproduces report.json byte for byte")
+def _t4():
+    code, out, s = run([PY, "-m", "t4.run", "score", "--batch", "live1"], 300)
+    if code != 0:
+        return False, f"score exit {code}: {out.strip()[-120:]}", s
+    d, dout, s2 = run(["git", "diff", "--exit-code", "--quiet", "--", "t4/runs/live1/report.json"], 60)
+    return d == 0, "identical" if d == 0 else "report.json differs from the committed record (restore: git checkout -- t4/runs/live1/report.json)", s + s2
+
+
+@check("Browser explorer data is current with the engine at this checkout")
+def _explorer():
+    code, out, s = run([PY, "-m", "explorer.build_export", "--check"], 300)
+    return code == 0, out.strip().splitlines()[-1][:90] if out.strip() else f"exit {code}", s
+
+
+@check("Browser explorer: Relate's WebAssembly build matches relate-db row for row", required=False)
+def _parity():
+    node = shutil.which("node")
+    if not node:
+        return None, "Node.js not found; run `node explorer/parity.mjs` where Node is installed", 0.0
+    code, out, s = run([node, os.path.join("explorer", "parity.mjs")], 120)
+    return code == 0, line_with(out, "Parity:") or out.strip()[-120:], s
+
+
+def main():
+    before = tracked_changes()
+    print(f"ScopeMoat verify: {len(CHECKS)} checks, Python {sys.version.split()[0]}, {sys.platform}")
+    failed = 0
+    for name, required, fn in CHECKS:
+        ok, detail, secs = fn()
+        tag = "SKIPPED" if ok is None else ("PASS" if ok else "FAIL")
+        if ok is False and required:
+            failed += 1
+        print(f"[{tag}] {name} ({secs:.1f} s): {detail}")
+    after = tracked_changes()
+    if before is not None and after is not None and after != before:
+        failed += 1
+        print("[FAIL] Tracked files changed during verification: " + "; ".join(after))
+    print(f"verify: {'PASS' if not failed else 'FAIL'} ({failed} failed). Scoping aid on the modeled graph only, "
+          "not a QSA assessment; all data fictional.")
+    return 0 if not failed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

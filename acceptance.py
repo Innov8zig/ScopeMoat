@@ -80,6 +80,7 @@ check("T1c Brightline, forwarding evidence incomplete: REVIEW, BI does not enter
       code_s == 2 and "VERDICT:  REVIEW REQUIRED" in out_s and not section(out_s, "Enters scope:")
       and "bi-dashboards" in names(section(out_s, "Review required"))
       and "whether log-aggregator forwards traffic from orders-api on to jump-host (not known)" in out_s
+      and "depends on one unresolved fact" not in out_s
       and "whether orders-api forwards traffic from bi-dashboards on to log-aggregator (not known)" in out_s,
       f"exit {code_s}; {[l for l in out_s.splitlines() if l.startswith('VERDICT')]}")
 review_m = section(out_m, "Review required")

@@ -1270,7 +1270,7 @@ def evaluate(conn, ops, replaces=None):
     if entered or moved:
         verdict, summary = E.BLOCK, f"{len(entered)} system(s) enter scope, {len(moved)} move into the CDE"
     elif review:
-        verdict, summary = E.REVIEW, f"{len(review)} system(s) gain access whose effect on the CDE depends on one unresolved fact"
+        verdict, summary = E.REVIEW, f"{len(review)} system(s) gain access whose effect on the CDE depends on unresolved evidence"
     else:
         verdict, summary = E.PASS, E.PASS_TEXT
     removed, deps = _replaced(conn, ops, replaces)

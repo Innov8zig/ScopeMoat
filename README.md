@@ -87,7 +87,7 @@ The same change against `fixtures/t1_segmented.json`, a Brightline variant that 
 .venv/bin/python -m scopemoat check fixtures/t1_segmented.json changes/bi_to_orders.json
 ```
 
-Expected (exit 2): `REVIEW REQUIRED: 2 system(s) gain access whose effect on the CDE depends on one unresolved fact`. For bi-dashboards the report names the route `bi-dashboards -> orders-api -> log-aggregator -> jump-host` and the two facts an operator has to establish: whether orders-api forwards traffic from bi-dashboards on to log-aggregator, and whether log-aggregator forwards traffic from orders-api on to jump-host. Record what you find in the baseline (a reviewed baseline change) and rerun the check: it decides on recorded facts, never on a guess.
+Expected (exit 2): `REVIEW REQUIRED: 2 system(s) gain access whose effect on the CDE depends on unresolved evidence`. For bi-dashboards the report names the route `bi-dashboards -> orders-api -> log-aggregator -> jump-host` and the two facts an operator has to establish: whether orders-api forwards traffic from bi-dashboards on to log-aggregator, and whether log-aggregator forwards traffic from orders-api on to jump-host. Record what you find in the baseline (a reviewed baseline change) and rerun the check: it decides on recorded facts, never on a guess.
 
 ### Ask ScopeMoat before editing (MCP, read-only, advisory)
 

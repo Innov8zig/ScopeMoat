@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>ScopeMoat explorer: Relate in your browser</title>
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#d5dae0; --bg:#fbfbfa; --card:#fff; --block:#b42318; --pass:#067647;
+          --review:#b54708; --cde:#7a2e0e; --path:#d92d20; --add:#d92d20; --accent:#1f4fbf; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:20px 28px 8px; max-width:1240px; margin:0 auto; }
+  header h1 { margin:0 0 4px; font-size:24px; }
+  header p { margin:4px 0; color:var(--muted); max-width:980px; }
+  main { max-width:1240px; margin:0 auto; padding:0 28px 40px; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; margin:14px 0; }
+  .tab { border:1px solid var(--line); background:var(--card); padding:8px 14px; border-radius:8px; cursor:pointer; font:inherit; }
+  .tab[aria-selected="true"] { border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink); }
+  .tag { display:inline-block; font-size:12px; font-weight:600; padding:1px 7px; border-radius:10px; color:#fff; margin-left:6px; }
+  .BLOCK { background:var(--block); } .PASS { background:var(--pass); } .REVIEW { background:var(--review); }
+  .grid { display:grid; grid-template-columns: minmax(0,1fr) 380px; gap:16px; }
+  @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:16px; }
+  .card h2 { font-size:15px; margin:0 0 8px; }
+  .verdict { font-size:17px; font-weight:600; margin:0 0 6px; }
+  .label { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  pre { background:#f3f4f6; border-radius:8px; padding:10px; overflow:auto; font:12.5px/1.45 ui-monospace,Consolas,monospace; margin:6px 0; white-space:pre-wrap; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { text-align:left; padding:4px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  tr.new td { background:#fef3f2; }
+  .ok { color:var(--pass); font-weight:600; } .bad { color:var(--block); font-weight:600; }
+  button.run { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:7px 14px; font:inherit; cursor:pointer; }
+  button.run:disabled { opacity:.5; cursor:default; }
+  textarea { width:100%; min-height:86px; font:12.5px ui-monospace,Consolas,monospace; border:1px solid var(--line); border-radius:8px; padding:8px; }
+  svg text { font:11px system-ui,sans-serif; fill:var(--ink); }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-top:6px; }
+  .sw { display:inline-block; width:22px; height:0; border-top:2px solid #9aa3ad; vertical-align:middle; margin-right:4px; }
+  .note { font-size:13px; color:var(--muted); }
+  footer { max-width:1240px; margin:0 auto; padding:0 28px 30px; color:var(--muted); font-size:13px; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>ScopeMoat explorer</h1>
+  <p>ScopeMoat keeps AI coding agents from silently expanding your PCI DSS scope. This page runs Relate (the WebAssembly build, 1.4.0) inside your browser tab: pick a change, and the same Cypher query the commit gate runs is executed here, on the same evidence, and checked row by row against what the gate's engine returned. No install, no account, no API key.</p>
+  <p id="provenance" class="note">Loading Relate and the recorded scenarios...</p>
+</header>
+<main>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="grid">
+    <div>
+      <div class="card">
+        <div class="label">Commit gate verdict (engine output, recorded by explorer/build_export.py)</div>
+        <p class="verdict" id="verdict"></p>
+        <div id="pathline"></div>
+        <svg id="graph" viewBox="0 0 1000 520" width="100%" role="img" aria-label="Brightline systems by zone"></svg>
+        <div class="legend">
+          <span><span class="sw"></span>open link</span>
+          <span><span class="sw" style="border-top-style:dashed"></span>restricted link</span>
+          <span><span class="sw" style="border-top-color:#e4e7ec;border-top-style:dotted"></span>validated (blocked)</span>
+          <span><span class="sw" style="border-top:3px dashed var(--add)"></span>link added by the change</span>
+          <span><span class="sw" style="border-top:4px solid var(--path)"></span>path to the CDE</span>
+          <span>Click a system to ask Relate about it.</span>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Relate, running in this tab</h2>
+        <p class="note">The gate writes per-direction REACH evidence into a copy of the graph and asks one Cypher question for the baseline and for the baseline with the change applied: which systems outside scope reach the cardholder data environment, and by which path. This button repeats both queries here and compares every row with the rows relate-db returned in Python.</p>
+        <button class="run" id="run" disabled>Run both queries in the browser</button>
+        <div id="runout"></div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <h2>What the change did</h2>
+        <pre id="output"></pre>
+        <p class="note" id="cmd"></p>
+      </div>
+      <div class="card">
+        <h2 id="sysTitle">Explore a system</h2>
+        <div id="sysout" class="note">Click a system in the picture.</div>
+      </div>
+      <div class="card">
+        <h2>Try your own Cypher (candidate graph)</h2>
+        <textarea id="cypher">MATCH (s:System {name: 'bi-dashboards'})-[r:REACH]->(t:System)
+RETURN t.name AS to, r.seg AS segmentation, r.relay AS forwards, r.change AS added_by_change
+ORDER BY to</textarea>
+        <button class="run" id="cy" disabled>Run</button>
+        <div id="cyout"></div>
+        <p class="note">Runs on a private in-memory copy in this tab; nothing is stored or sent anywhere.</p>
+      </div>
+      <div class="card">
+        <h2>The query (exactly as the gate runs it)</h2>
+        <pre id="query"></pre>
+        <pre id="params"></pre>
+      </div>
+    </div>
+  </div>
+</main>
+<footer>
+  All data is fictional (Brightline Outfitters, 30 systems). ScopeMoat is a scoping aid, judged only on the modeled systems, links, data flows and security services; not a QSA assessment and never "compliant". The verdict comes from the engine (Python applies the v5 rules; Relate's Cypher decides transit reachability); this page re-runs the Relate step only. Reproduce: <code>python -m explorer.build_export</code> then <code>node explorer/parity.mjs</code>. Source: <a href="https://github.com/Innov8zig/ScopeMoat">github.com/Innov8zig/ScopeMoat</a>. Relate is Apache-2.0 (relatedb/relate); ScopeMoat is not affiliated with or endorsed by Neo4j.
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

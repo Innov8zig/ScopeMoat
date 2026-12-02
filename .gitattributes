@@ -1,2 +1,5 @@
 # Relate stores are binary: never convert line endings or diff them as text.
 *.rl binary
+
+# Relate WebAssembly build (explorer/vendor): binary
+*.wasm binary

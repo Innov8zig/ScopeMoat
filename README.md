@@ -51,6 +51,14 @@ Prerequisites, as tested (Windows 11 with PowerShell 5.1, and Linux):
 
 On Windows, run every command with the venv's interpreter (`.\.venv\Scripts\python.exe`); a bare `python` may open the Microsoft Store alias.
 
+### Explore it in your browser (no install)
+
+Open https://innov8zig.github.io/ScopeMoat/explorer/ . Relate's WebAssembly build (1.4.0) runs in the tab. Pick the proposed change (BLOCK), the agent's repair (PASS) or the missing-evidence case (REVIEW REQUIRED): the page writes the same REACH evidence the commit gate writes, runs the same Cypher query, and checks every row against the rows relate-db returned to the engine. Click a system to ask Relate what it can reach, or run your own Cypher on the candidate graph. The verdicts shown are the engine's recorded output; the page re-runs the Relate step only.
+
+Offline, from a clone: `python -m http.server 8000` in the repo, then open http://localhost:8000/explorer/ (a page opened as a local file cannot load WebAssembly).
+
+How it stays honest: `python -m explorer.build_export` records each scenario from the real engine at your checkout (`--check` exits 1 if the committed data is stale), and `node explorer/parity.mjs` runs every recorded state through the same WebAssembly file the page loads (expected: `Parity: 6/6 states identical`). The vendored Relate build is the unmodified `@relate/relate-wasm` 1.4.0 package (Apache-2.0; `relate_bg.wasm` sha256 begins `ea63227921a9`).
+
 ### See the decisive path (one command after cloning and installing)
 
 ```

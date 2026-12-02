@@ -1564,8 +1564,8 @@ _t7, _e7 = _mtext(7)
 check("M4 MCP describe_system on an unknown system is an error, never an empty success",
       _e7 and "No system named" in _t7, _t7[:120])
 
-pending("T3 agent repair", "after T2")
-pending("T4 benchmark", "after T3; expectations reviewed by Daniel first")
+print("[RECORD] T3 agent repair: t3/runs/20261130T025027Z_bi_order_status (replay: python -m t3.clean_replay)")
+print("[RECORD] T4 benchmark: t4/runs/live1/README.md (one paid batch, blind-scored; arm B did not win)")
 
 failed = [n for n, s, req in results if req and s != "PASS"]
 print(f"\nRequired: {sum(1 for _, s, r in results if r and s == 'PASS')} passed, {len(failed)} failed.")

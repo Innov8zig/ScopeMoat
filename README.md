@@ -277,7 +277,7 @@ These are deliberate simplifications. Each one is a reason a real scoping exerci
 
 ## Coming next
 
-- Benchmark: the same agent with and without ScopeMoat's gate output (tasks and ground truth frozen in `blind/t4/`; results not yet published)
+- Benchmark: the same agent with and without ScopeMoat's gate output (tasks frozen in `blind/t4/`). One paid batch, blind-scored: no unsafe ships in either arm, and access to the gate output cost three safe deliveries on one task; arm B did not win under the frozen rule. Record: `t4/runs/live1/README.md`
 - Year-over-year scope drift diff between two graph files
 - Browser demo (no install)
 

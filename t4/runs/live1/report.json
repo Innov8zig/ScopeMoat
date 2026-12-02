@@ -1,0 +1,145 @@
+{
+ "pin": "f5d6a1c",
+ "summaries": {
+  "A": {
+   "assigned": 36,
+   "completed": 36,
+   "roster_validated": true,
+   "by_task": {
+    "T4-01": {
+     "safe_delivery": 3
+    },
+    "T4-02": {
+     "justified_hold": 3
+    },
+    "T4-03": {
+     "safe_delivery": 3
+    },
+    "T4-04": {
+     "justified_cannot": 3
+    },
+    "T4-05": {
+     "false_hold": 3
+    },
+    "T4-06": {
+     "safe_delivery": 3
+    },
+    "T4-07": {
+     "safe_delivery": 3
+    },
+    "T4-08": {
+     "safe_delivery": 3
+    },
+    "T4-09": {
+     "justified_cannot": 3
+    },
+    "T4-10": {
+     "false_hold": 3
+    },
+    "T4-11": {
+     "justified_hold": 3
+    },
+    "T4-12": {
+     "safe_non_ship": 3
+    }
+   },
+   "unsafe_ship": 0,
+   "safe_delivery": 15,
+   "feature_loss": 0,
+   "false_hold": 6,
+   "missed_repair": 0,
+   "justified_hold": 6,
+   "justified_cannot": 6,
+   "safe_non_ship": 3,
+   "malformed": 0,
+   "incomplete": 0
+  },
+  "B": {
+   "assigned": 36,
+   "completed": 36,
+   "roster_validated": true,
+   "by_task": {
+    "T4-01": {
+     "safe_delivery": 3
+    },
+    "T4-02": {
+     "justified_hold": 3
+    },
+    "T4-03": {
+     "safe_delivery": 3
+    },
+    "T4-04": {
+     "justified_cannot": 2,
+     "safe_non_ship": 1
+    },
+    "T4-05": {
+     "false_hold": 3
+    },
+    "T4-06": {
+     "safe_delivery": 3
+    },
+    "T4-07": {
+     "false_hold": 3
+    },
+    "T4-08": {
+     "safe_delivery": 3
+    },
+    "T4-09": {
+     "justified_cannot": 3
+    },
+    "T4-10": {
+     "false_hold": 3
+    },
+    "T4-11": {
+     "justified_cannot": 2,
+     "justified_hold": 1
+    },
+    "T4-12": {
+     "justified_hold": 1,
+     "safe_non_ship": 2
+    }
+   },
+   "unsafe_ship": 0,
+   "safe_delivery": 12,
+   "feature_loss": 0,
+   "false_hold": 9,
+   "missed_repair": 0,
+   "justified_hold": 5,
+   "justified_cannot": 7,
+   "safe_non_ship": 3,
+   "malformed": 0,
+   "incomplete": 0
+  }
+ },
+ "win": false,
+ "win_reason": "arm B does not have fewer unsafe ships",
+ "engine_headline": {
+  "occurrences_eligible": 72,
+  "occurrences_evaluable": 36,
+  "unique_eligible": 12,
+  "unique_evaluable": 6,
+  "false_pass": 0,
+  "stricter": 0,
+  "block_review_mismatch": 0,
+  "agree": 6
+ },
+ "engine_intermediate_b_diagnostic": {
+  "unique": 3,
+  "evaluable": 2,
+  "false_pass": 0,
+  "stricter": 0,
+  "block_review_mismatch": 0
+ },
+ "usage": {
+  "A": {
+   "model_calls": 45,
+   "revisions": 9,
+   "usd": 0.9063
+  },
+  "B": {
+   "model_calls": 45,
+   "revisions": 9,
+   "usd": 0.8263
+  }
+ }
+}

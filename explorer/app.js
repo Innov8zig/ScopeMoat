@@ -98,6 +98,7 @@ function show(id) {
   $("params").textContent = "params: " + JSON.stringify(current.states.candidate.params);
   $("runout").innerHTML = ""; $("cyout").innerHTML = ""; $("sysout").textContent = "Click a system in the picture."; $("sysTitle").textContent = "Explore a system";
   drawGraph(current);
+  runBoth();
 }
 
 function rowsTable(rows, newSet) {

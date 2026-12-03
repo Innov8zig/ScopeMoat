@@ -67,7 +67,7 @@
       </div>
       <div class="card">
         <h2>Relate, running in this tab</h2>
-        <p class="note">The gate writes per-direction REACH evidence into a copy of the graph and asks one Cypher question for the baseline and for the baseline with the change applied: which systems outside scope reach the cardholder data environment, and by which path. Both queries run here automatically when you open a tab, and every row is compared with the rows relate-db returned in Python.</p>
+        <p class="note">The gate writes per-direction REACH evidence into a copy of the graph and asks one Cypher question for the baseline and for the baseline with the change applied: which systems, other than the CDE and the systems directly connected to it or securing it (the query's $skip list), reach the cardholder data environment through other systems, and by which path. Both queries run here automatically when you open a tab, and every row is compared with the rows relate-db returned in Python.</p>
         <button class="run" id="run" disabled>Run both queries again</button>
         <div id="runout"></div>
       </div>
@@ -83,13 +83,13 @@
         <div id="sysout" class="note">Click a system in the picture.</div>
       </div>
       <div class="card">
-        <h2>Try your own Cypher (candidate graph)</h2>
+        <h2>Try your own Cypher (the REACH evidence graph, with the change)</h2>
         <textarea id="cypher">MATCH (s:System {name: 'bi-dashboards'})-[r:REACH]->(t:System)
 RETURN t.name AS to, r.seg AS segmentation, r.relay AS forwards, r.change AS added_by_change
 ORDER BY to</textarea>
         <button class="run" id="cy" disabled>Run</button>
         <div id="cyout"></div>
-        <p class="note">Runs on a private in-memory copy in this tab; nothing is stored or sent anywhere.</p>
+        <p class="note">This is the evidence the gate's query reads: System nodes (name, reach_cde) and per-direction REACH relationships (seg, relay, op, ops, change). Zones, links and data flows stay in graph/brightline.rl. Runs on a private in-memory copy in this tab; nothing is stored or sent anywhere.</p>
       </div>
       <div class="card">
         <h2>The query (exactly as the gate runs it)</h2>

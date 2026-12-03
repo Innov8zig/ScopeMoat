@@ -156,7 +156,7 @@ def main(argv=None):
                          "feature_contract": ok_c, "feature_notes": notes,
                          "environment_error": verdict == "(no verdict line)", "hook_output": out[-4000:]})
             print(f"{label:34} | git commit exit {r.returncode} ({'committed' if made else 'refused'}) | "
-                  f"{verdict.replace('VERDICT:  ', '')[:60]} | feature {'delivered' if ok_c else 'NOT delivered'}", flush=True)
+                  f"{verdict.replace('VERDICT:  ', '').split(' (')[0]} | simulated feature read {'works' if ok_c else 'FAILS'}", flush=True)
             print(f"{'':34} | {eng}", flush=True)
             for l in (path_line, opened_line):
                 if l:
@@ -201,8 +201,10 @@ def main(argv=None):
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(result, f, indent=2)
-    print(f"Clean-checkout replay of {sha[:7]}: {'PASS' if ok else 'FAIL'} (default hook, no override: the blocked "
-          f"change is refused and the model's candidate commits with the feature delivered). "
+    expect = ("default hook, no override: the blocked change is refused and the model's candidate commits with the "
+              "feature delivered") if ok else ("expected: the blocked change refused and the model's candidate committed "
+                                               "with the feature delivered; see the [FAIL] lines above")
+    print(f"Clean-checkout replay of {sha[:7]}: {'PASS' if ok else 'FAIL'} ({expect}). "
           f"Written to {os.path.relpath(out_path, ROOT)}")
     if os.path.isfile(out_path) and status_before is not None and tracked_status() != status_before:
         print("warning: --out points at a tracked file; the checkout is no longer clean")

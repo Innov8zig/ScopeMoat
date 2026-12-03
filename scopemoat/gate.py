@@ -21,8 +21,10 @@ What is checked:
   - deploy/compose.yaml must be the whole configuration Docker Compose uses.
     If the staged tree holds any other file under deploy/ (an override such as
     compose.override.yaml, which Compose merges automatically, a .env that can
-    set COMPOSE_FILE, a second compose file) or a compose-named file anywhere
-    else in the repository, the effective configuration is not the one judged:
+    set COMPOSE_FILE, a second compose file), a compose-named file anywhere
+    else in the repository, or a .env file anywhere (Compose reads COMPOSE_FILE
+    from the .env in the directory it runs from, which can name any file), the
+    effective configuration is not the one judged:
     REVIEW REQUIRED, naming the files. Checked on every commit, not only when
     such a file is staged, so a file committed with --no-verify is still caught.
 
@@ -70,7 +72,8 @@ def other_compose_files(root):
         if path == COMPOSE:
             continue
         low = path.lower()
-        if low.startswith("deploy/") or _COMPOSE_NAME.fullmatch(low.rsplit("/", 1)[-1]):
+        base = low.rsplit("/", 1)[-1]
+        if low.startswith("deploy/") or _COMPOSE_NAME.fullmatch(base) or base == ".env":
             found.append(path)
     return sorted(found)
 
@@ -265,7 +268,7 @@ def run(cwd=".", out=print, explain=False, picture=None):
         _label(out, PREFLIGHT)
         return _review(out, f"the configuration Docker Compose uses is not only {COMPOSE}",
                        [f"{p}: Compose can merge or take settings from this file (override files are merged "
-                        f"automatically; a .env can set COMPOSE_FILE), and ScopeMoat judges {COMPOSE} only"
+                        f"automatically; a .env can set COMPOSE_FILE to any file), and ScopeMoat judges {COMPOSE} only"
                         for p in others])
     # Every commit is judged against a validated baseline: the store and compose.yaml at HEAD.
     # There is no fast path: a commit that touches neither file still validates both.

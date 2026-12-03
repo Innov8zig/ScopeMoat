@@ -643,6 +643,13 @@ try:
     check("N4 a compose file elsewhere in the repository (root docker-compose.yml): REVIEW REQUIRED",
           code == 2 and "docker-compose.yml" in out, f"exit {code}")
 
+    ov6 = Repo(); repos.append(ov6)
+    _put(ov6, "infra/net.yml", _OVR)
+    _put(ov6, ".env", "COMPOSE_FILE=deploy/compose.yaml:infra/net.yml\n")
+    code, out = ov6.gate()
+    check("N6 a root .env whose COMPOSE_FILE names a file without 'compose' in its name: REVIEW REQUIRED naming .env",
+          code == 2 and ".env:" in out and "VERDICT:  PASS" not in out, f"exit {code}")
+
     orm = Repo(); repos.append(orm)
     _put(orm, "deploy/compose.override.yaml", _OVR)
     orm.git(*GIT_ID, "commit", "-q", "--no-verify", "-m", "override")

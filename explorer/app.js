@@ -102,7 +102,7 @@ function show(id) {
 }
 
 function rowsTable(rows, newSet) {
-  if (!rows.length) return '<p class="note">No rows: no system outside scope reaches the CDE on recorded facts.</p>';
+  if (!rows.length) return '<p class="note">No rows: on recorded facts, no system outside the directly scoped set reaches the CDE through other systems.</p>';
   return "<table><tr><th>system</th><th>path</th><th>evidence</th></tr>" + rows.map((r) =>
     `<tr class="${newSet && newSet.has(r.system) ? "new" : ""}"><td>${esc(r.system)}</td><td>${esc(r.path.join(" -> "))}</td><td>${esc(r.evidence.join(", "))}</td></tr>`).join("") + "</table>";
 }
@@ -134,10 +134,10 @@ function explore(name) {
   const sys = current.graph.systems.find((x) => x.name === name) || {};
   const cat = current.after[name];
   $("sysTitle").textContent = name;
-  $("sysout").innerHTML = `<p>${esc(sys.role || "")}; zone ${esc(sys.zone)}; ${cat ? "in scope (" + esc(cat) + ")" : "out of scope"} after the change. ${inn} systems can open traffic to ${esc(name)}.</p>` +
-    (out.rows.length ? `<table><tr><th>${esc(name)} can open traffic to</th><th>segmentation</th><th>forwards traffic on</th></tr>` + out.rows.map((r) =>
+  $("sysout").innerHTML = `<p>${esc(sys.role || "")}; zone ${esc(sys.zone)}; ${cat ? "in scope (" + esc(cat) + ")" : "out of scope"} after the change. ${inn} systems have REACH evidence toward ${esc(name)}.</p>` +
+    (out.rows.length ? `<table><tr><th>REACH from ${esc(name)} to</th><th>segmentation (validated = blocked)</th><th>forwards traffic on</th></tr>` + out.rows.map((r) =>
       `<tr class="${r.change ? "new" : ""}"><td>${esc(r.to)}</td><td>${esc(r.seg)}</td><td>${esc(r.forwards)}</td></tr>`).join("") + "</table>" : "<p>No outgoing reach evidence.</p>") +
-    `<p class="note">Answered by Relate in this tab (shaded rows were added by the change).</p>`;
+    `<p class="note">Answered by Relate in this tab. Shaded rows were added by the change; the gate's query only follows segmentation none or restricted.</p>`;
 }
 
 function runCypher() {

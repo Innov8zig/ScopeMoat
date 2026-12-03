@@ -70,6 +70,43 @@ ORDER BY system
 """
 
 
+# Search-size guard. Relate 1.4.0 answers PATH_QUERY by enumerating every candidate trail before it orders and
+# keeps one per system, and its SHORTEST forms enumerate too (measured Dec 2, 2026: ANY/ALL SHORTEST, SHORTEST 1 and
+# shortestPath all time out at 8 nodes of a fully forwarding clique). On a flat zone whose systems record that they
+# forward traffic the trail count grows exponentially (perf/forwarding_clique.py: 5 forwarding systems explore about
+# 14,600 trails in 0.7 s; 6 explore about 631,000 in 23 s and 2.7 GB; 7 exhaust memory). Before the query runs, the
+# trails it would explore are counted with the same hop rules (first hop: eligible segmentation into a non-CDE
+# system; later hops: eligible and forwarded; no relationship repeated, as in Cypher's default match mode), and the
+# count stops at the cap. Above the cap the query is not run and the state is held for review (fail closed).
+SEARCH_CAP = 50_000
+
+
+def search_size(rows, cde, skip, policy, max_hops, cap=SEARCH_CAP):
+    """Number of candidate trails PATH_QUERY would explore for these evidence rows, counted up to cap + 1."""
+    out = {}
+    for r in rows:
+        out.setdefault(r["x"], []).append(r)
+    cde, skip = set(cde), set(skip)
+
+    def forwarded(r):
+        return r["seg"] in ELIGIBLE and (r["relay"] == "usable" or (r["relay"] == "unrecorded" and r["seg"] == "restricted"
+                                                                    and policy == "in_scope"))
+    stack = [(r["y"], 1, frozenset([(r["x"], r["y"])])) for u in sorted(set(out) - skip) for r in out[u]
+             if r["seg"] in ELIGIBLE and r["y"] not in cde]
+    n = 0
+    while stack:
+        x, k, used = stack.pop()
+        n += 1
+        if n > cap:
+            return n
+        if x in cde or k > max_hops:
+            continue
+        for r in out.get(x, ()):
+            if (r["x"], r["y"]) not in used and forwarded(r):
+                stack.append((r["y"], k + 1, used | {(r["x"], r["y"])}))
+    return n
+
+
 class Unavailable(RuntimeError):
     """Relate could not give a trustworthy answer for this rule; the caller must return REVIEW REQUIRED."""
 
@@ -159,6 +196,11 @@ class Provider:
         if actual_identity != expected_identity:
             raise Unavailable(f"the Relate connection holds a different graph than the one the {self.state} model was "
                               f"read from (model {expected_identity}, connection {actual_identity})")
+        size = search_size(rows, cde, skip, m.policy, max_hops)
+        if size > SEARCH_CAP:
+            raise Unavailable(f"the transit search for the {self.state} would explore more than {SEARCH_CAP:,} candidate "
+                              f"paths, beyond what Relate's path query can enumerate reliably here; the query was not "
+                              f"run (see perf/README.md)")
         tok = token(self.state, rows, cde, skip, m.policy) + actual_identity
         try:
             conn.autocommit = False

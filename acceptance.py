@@ -7,6 +7,7 @@ import json
 import re
 import os
 import subprocess
+import time
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -678,6 +679,41 @@ try:
     code, out = orm.gate()
     check("N5 removing the override restores normal judging: the harmless image change PASSes",
           code == 0 and "VERDICT:  PASS" in out, f"exit {code}")
+
+    # P: search-size guard (re-score of 9835bc2, Dec 2, 2026; pinned fixture perf/forwarding_clique.py).
+    sys.path.insert(0, os.path.join(HERE, "perf"))
+    from forwarding_clique import build as _clique  # noqa: E402
+    _pdir = tempfile.mkdtemp(prefix="scopemoat-perf-")
+    _pres = {}
+    for _n in (5, 6, 20):
+        _g, _c = _clique(_n)
+        _fx, _ch = os.path.join(_pdir, f"clique{_n}.json"), os.path.join(_pdir, f"clique{_n}_change.json")
+        json.dump(_g, open(_fx, "w")), json.dump(_c, open(_ch, "w"))
+        _t = time.perf_counter()
+        _p = subprocess.run([sys.executable, "-m", "scopemoat", "check", _fx, _ch], cwd=HERE, capture_output=True,
+                            text=True, encoding="utf-8", timeout=120, env=dict(os.environ, PYTHONPATH=HERE))
+        _pres[_n] = (_p.returncode, _p.stdout + _p.stderr, time.perf_counter() - _t)
+    _c5, _o5, _t5 = _pres[5]
+    check("P1 forwarding clique, 5 forwarding systems (below the search cap): BLOCK with the same Relate path as before "
+          "the guard (x -> s3 -> s2 -> s1 -> s0)",
+          _c5 == 1 and "Relate path: x -> s3 -> s2 -> s1 -> s0" in _o5 and "candidate paths" not in _o5, f"exit {_c5}")
+    _c6, _o6, _t6 = _pres[6]
+    _c20, _o20, _t20 = _pres[20]
+    check("P2 forwarding clique, 6 and 20 forwarding systems (the query would enumerate exponentially many trails): "
+          "REVIEW REQUIRED from the search-size guard, the query not run, each in under 5 seconds",
+          _c6 == 2 and _c20 == 2 and "candidate paths" in _o6 and "candidate paths" in _o20
+          and "VERDICT:  PASS" not in _o6 + _o20 and _t6 < 5 and _t20 < 5,
+          f"6: exit {_c6} in {_t6:.2f} s; 20: exit {_c20} in {_t20:.2f} s")
+    from scopemoat import reach as _reach  # noqa: E402
+    _rows = [{"x": a, "y": b, "rid": f"{a}->{b}", "seg": "none", "relay": "usable", "op": "any", "ops": ["any"],
+              "change": None} for a in "abc" for b in "abc" if a != b] + [
+             {"x": "a", "y": "z", "rid": "a->z", "seg": "none", "relay": "usable", "op": "any", "ops": ["any"],
+              "change": None}]
+    _small = _reach.search_size(_rows, {"z"}, set(), "in_scope", 10)
+    _capped = _reach.search_size(_rows, {"z"}, set(), "in_scope", 10, cap=3)
+    check("P3 the guard counts candidate trails exactly on a small graph (128, matching an independent enumeration) and "
+          "stops counting at the cap",
+          _small == 128 and _capped == 4, f"count {_small}; capped count {_capped}")
 
     bad_store = os.path.join(GATE_DIR, "invalid.rl")
     store.build(bad_store)

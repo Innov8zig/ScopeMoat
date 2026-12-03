@@ -6,7 +6,7 @@ Expected result for every N: x enters scope through the restricted hop, path x -
 BLOCK, when the search is small enough to run; REVIEW REQUIRED from the search-size guard when it is not.
 
 Timing method: each run is `python -m scopemoat check FIXTURE CHANGE` in a fresh process, launched from a fresh
-wrapper process so the peak-memory figure (ru_maxrss of the child, Linux and macOS) belongs to that run alone;
+wrapper process so the peak-memory figure (ru_maxrss of the child, Linux and macOS; not reported on Windows) belongs to that run alone;
 wall clock from launch to exit; 3 runs per N, median wall time and the largest peak memory reported; each run is
 capped at 120 s and, on Linux, 5 GB of address space. Results depend on the machine; the README records the one used.
 """
@@ -23,7 +23,11 @@ sys.path.insert(0, HERE)
 from forwarding_clique import build  # noqa: E402
 
 WRAPPER = r"""
-import resource, subprocess, sys, time, json
+import subprocess, sys, time, json
+try:
+    import resource  # Linux and macOS only
+except ImportError:
+    resource = None
 t = time.perf_counter()
 try:
     p = subprocess.run(sys.argv[1:], capture_output=True, text=True, timeout=120)
@@ -31,8 +35,11 @@ try:
 except subprocess.TimeoutExpired:
     code, out = "timeout", ""
 wall = time.perf_counter() - t
-rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
-rss_mb = rss / 1024 / (1024 if sys.platform == "darwin" else 1)
+if resource is None:
+    rss_mb = None  # no ru_maxrss on Windows; peak memory is not reported there
+else:
+    rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+    rss_mb = rss / 1024 / (1024 if sys.platform == "darwin" else 1)
 verdict = next((l.strip() for l in out.splitlines() if l.startswith("VERDICT")), "(no verdict)")
 path = next((l.split("(")[0].strip() for l in out.splitlines() if l.startswith("Relate path:")), "")
 guard = "candidate paths" in out
@@ -45,7 +52,10 @@ def run_once(fx, ch):
     if sys.platform.startswith("linux"):
         cmd = ["bash", "-c", "ulimit -v 5000000; exec \"$0\" \"$@\""] + cmd
     p = subprocess.run([sys.executable, "-c", WRAPPER, *cmd], capture_output=True, text=True, cwd=ROOT, timeout=150)
-    return json.loads(p.stdout.strip().splitlines()[-1])
+    lines = p.stdout.strip().splitlines()
+    if not lines:
+        sys.exit(f"benchmark wrapper produced no result (exit {p.returncode}):\n{p.stderr.strip()}")
+    return json.loads(lines[-1])
 
 
 def main(ns):
@@ -57,10 +67,11 @@ def main(ns):
         json.dump(g, open(fx, "w")), json.dump(c, open(ch, "w"))
         runs = [run_once(fx, ch) for _ in range(3)]
         wall = statistics.median(r["wall"] for r in runs)
-        rss = max(r["rss_mb"] for r in runs)
+        rss_vals = [r["rss_mb"] for r in runs if r["rss_mb"] is not None]
+        peak = f"{max(rss_vals):7.0f} MB" if rss_vals else "    n/a (Windows)"
         r = runs[0]
         how = "guard: query not run" if r["guard"] else r["path"]
-        print(f"N={n:>2}: exit {r['code']}, {wall:6.2f} s, peak {rss:7.0f} MB, {r['verdict'][:60]} | {how}")
+        print(f"N={n:>2}: exit {r['code']}, {wall:6.2f} s, peak {peak}, {r['verdict'][:60]} | {how}")
 
 
 if __name__ == "__main__":

@@ -52,6 +52,8 @@ py -3 -m venv .venv
 
 macOS or Linux (Python 3.13+, Git; Linux tested, macOS untested):
 
+On macOS the built-in `python3` is usually older than 3.13. Install 3.13 from python.org or with `brew install python@3.13`, then use `python3.13` in place of `python3` in the venv line below.
+
 ```
 git clone https://github.com/Innov8zig/ScopeMoat && cd ScopeMoat
 python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt

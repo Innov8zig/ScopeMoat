@@ -650,6 +650,26 @@ try:
     check("N6 a root .env whose COMPOSE_FILE names a file without 'compose' in its name: REVIEW REQUIRED naming .env",
           code == 2 and ".env:" in out and "VERDICT:  PASS" not in out, f"exit {code}")
 
+    sub_src = tempfile.mkdtemp(prefix="scopemoat-sub-src-")
+    subprocess.run(["git", "init", "-q"], cwd=sub_src, capture_output=True)
+    for _name, _text in ((".env", "COMPOSE_FILE=../deploy/compose.yaml:net.yml\n"), ("net.yml", _OVR)):
+        with open(os.path.join(sub_src, _name), "w", encoding="utf-8", newline="\n") as f:
+            f.write(_text)
+    subprocess.run(["git", "add", "-f", ".env", "net.yml"], cwd=sub_src, capture_output=True)
+    subprocess.run(["git", *GIT_ID, "commit", "-q", "-m", "ops"], cwd=sub_src, capture_output=True)
+    sm = Repo(); repos.append(sm)
+    _add = sm.git("-c", "protocol.file.allow=always", "submodule", "add", "-q", sub_src, "ops")
+    code, out = sm.gate()
+    subprocess.run([sys.executable, "-m", "scopemoat", "install-hook"], cwd=sm.dir, capture_output=True,
+                   env=dict(os.environ, PYTHONPATH=HERE))
+    _head = sm.head()
+    hook = sm.git(*GIT_ID, "commit", "-q", "-m", "submodule")
+    check("N7 a Git submodule (its .env can point Compose at a file ScopeMoat never sees): REVIEW REQUIRED naming the "
+          "submodule; the hook refuses the commit and HEAD is unchanged (was a false PASS)",
+          _add.returncode == 0 and code == 2 and "ops (Git submodule)" in out and "VERDICT:  PASS" not in out
+          and hook.returncode != 0 and sm.head() == _head,
+          f"submodule add exit {_add.returncode}; gate exit {code}; hook commit exit {hook.returncode}")
+
     orm = Repo(); repos.append(orm)
     _put(orm, "deploy/compose.override.yaml", _OVR)
     orm.git(*GIT_ID, "commit", "-q", "--no-verify", "-m", "override")

@@ -38,6 +38,14 @@ The picture is drawn from Relate's query rows for this exact staged change (`gat
 
 The graph also answers the reviewer's next question. All 7 transit paths into the CDE before the edit, and BI's new one, cross the same restricted hop, `orders-api -> checkout-api`. Whether orders-api forwards other systems' traffic there is the one unrecorded fact that decides whether those systems are confirmed in scope (confirming that it does not clears none of them on its own), so it is the first fact to verify (step 5, run with Relate's own CLI).
 
+## How it uses Relate
+
+- Use case: a payment team's deployment change, often written by an AI coding agent, can pull a service into PCI DSS scope. The relationships that matter are network links (and their segmentation) and card data flows between systems, followed across several hops to the cardholder data environment.
+- Mode: single file. The baseline is `graph/brightline.rl`, committed to this repo and opened read-only. Each check copies it into an in-memory Relate database and tests the candidate change in a rolled-back transaction.
+- Why this mode: the baseline is a reviewed artifact that belongs in Git next to the Compose file it judges. One file is easy to pin by hash (`acceptance.py` checks it never changes), easy for a judge to open with the Relate CLI, and needs no server. The in-memory copy lets every commit ask "what if" without touching the baseline.
+- What the graph models: 30 fictional systems at Brightline Outfitters with their zones, network links (`CONNECTS_TO`, with segmentation `none` for an open link, `restricted` or `validated`) and data flows (`SENDS`, with `PAN` or `TOKEN`). For each check ScopeMoat writes per-direction `REACH` evidence into the copy and runs one Cypher 25 quantified path query before and after the change.
+- What Relate answers: the potential path under the configured policy and the edit that opened it (steps 1 and 2), the hop every transit path shares (step 5) and where full card numbers reappear (step 6), the last two in Relate's own CLI.
+
 ## Try it: about one minute from clone
 
 Clone into an empty folder. Windows PowerShell (5.1 has no `&&`, so one command per line; tested on Windows 11):

@@ -17,7 +17,7 @@ flowchart LR
   linkStyle 0 stroke:#d62728,stroke-width:3px
 ```
 
-A proposed network attachment opens a modeled path from BI to the checkout API. Relate finds the transit path, ScopeMoat identifies the attachment, and the installed hook rejects the commit. The same hook accepts the recorded warehouse repair.
+A proposed network attachment opens a modeled path from BI to the checkout API. Relate finds the new transit path over the hops ScopeMoat's rules mark as able to carry traffic onward, Python applies the scoping policy and names the attachment, and ScopeMoat's local pre-commit hook rejects the commit. The same hook accepts the recorded warehouse repair.
 
 ## Try it: the whole story in three commands
 
@@ -44,7 +44,7 @@ No install at all: https://innov8zig.github.io/ScopeMoat/explorer/ runs the same
 PCI DSS applies to systems that store, process or transmit card data, and to the systems connected to them, so scope is a reachability question: what can reach card data, and through which systems. Scope grows through small changes nobody reviews for it, and AI coding agents now make those changes in seconds.
 
 - Relate holds the merchant's systems, network links, data flows and segmentation evidence as one graph file in this repo (`graph/brightline.rl`, relate-db 1.4.0).
-- On each commit the gate writes the change into an in-memory copy of that graph and runs one Cypher query (a quantified path pattern) before and after. Relate returns which systems reach the cardholder data environment through other systems, and by which path. That path is the evidence printed with every BLOCK it causes.
+- On each commit the gate writes the change into an in-memory copy of that graph and runs one Cypher query (a quantified path pattern) before and after. Relate returns which systems reach the cardholder data environment through other systems over the hops ScopeMoat's rules mark as able to carry traffic onward (from each link's segmentation and the forwarding policy), and by which path. Python applies the scoping policy to that answer. The path is the evidence printed with every BLOCK it causes.
 - A deterministic Python rules engine (v5, mapped to the PCI SSC scoping and segmentation guidance) applies the other rules: card data systems, direct connections, security services, and the searches that turn missing evidence into REVIEW REQUIRED. No AI decides whether a system is in scope. Same input, same answer, every run.
 - Verdicts: BLOCK when the known facts show scope growing, REVIEW REQUIRED when evidence is missing, PASS otherwise. PASS means "no modeled scope expansion", never "compliant".
 
@@ -228,9 +228,9 @@ This is a local check. `git commit --no-verify` skips it, and it does not enforc
 
 ## Design principle: no AI decides scope
 
-ScopeMoat never asks an AI whether a system is in PCI scope. Every verdict comes from deterministic rules over the Relate graph, with the path behind it. Same input, same answer, every time.
+ScopeMoat never asks an AI whether a system is in PCI scope. Relate finds the transit paths over hops ScopeMoat's rules mark as able to carry traffic onward, and Python applies the scoping policy; every BLOCK prints the path behind it. Same input, same answer, every time.
 
-The agent does what AI is good at. It reads its own code change, asks ScopeMoat what that change would do, redesigns when blocked (for example, calling the token service instead of the payment API), checks again, and explains the result to the human reviewer. Agents get read-only access, so they cannot edit the graph to make their own change look harmless. Inputs the rules cannot judge (unknown systems, values or settings) are flagged for human review, never guessed. See Limitations for what the rules do not model.
+The agent does what AI is good at. It reads its own code change, asks ScopeMoat what that change would do, redesigns when blocked (for example, calling the token service instead of the payment API), checks again, and explains the result to the human reviewer. The MCP tools are read-only, so an agent using them cannot edit the graph, and the commit gate holds any commit that edits the store for human review. The hook is a local check: anyone with write access can skip it with `git commit --no-verify`. Inputs the rules cannot judge (unknown systems, values or settings) are flagged for human review, never guessed. See Limitations for what the rules do not model.
 
 ## Scoping rules
 
@@ -296,6 +296,19 @@ These are deliberate simplifications. Each one is a reason a real scoping exerci
 
 The same agent (claude-sonnet-5-5) with and without ScopeMoat's gate output, on 12 frozen tasks (`blind/t4/`), 3 repeats per arm, one paid batch, blind-scored. Neither arm shipped an unsafe change (0 of 36 each), so the benchmark could not show a safety gain, and access to the gate output cost three safe deliveries on one task, where the gate asked for review on a design the answer key rates safe. Under the frozen win rule, the arm with the gate output did not win. Record and a no-cost rescore: `t4/runs/live1/README.md`.
 
+## Compared with simpler checks
+
+The same frozen cases scored for ScopeMoat and for two simpler checks over the same graph: a one-hop check (BLOCK when a change links a system to a card data system) and plain reachability (BLOCK when a change lets a new system reach card data over any link not marked validated). Neither simpler check can return REVIEW REQUIRED. Definitions, eligible cases and the publication rule were frozen and hashed before anything was scored (`blind/baselines/FREEZE.md`), and an independent re-implementation reproduced every number (`blind/baselines/AUDIT.md`).
+
+| Cases | n | ScopeMoat | One-hop check | Plain reachability |
+|---|---|---|---|---|
+| All eligible | 40 | 36 match, 0 false PASS | 24 match, 15 false PASS | 20 match, 16 false PASS |
+| Answer key says BLOCK or PASS | 26 | 23 (3 over-cautious REVIEW) | 24 (2 PASS on changes that should block) | 20 |
+| Answer key says REVIEW | 14 | 13 | 0 | 0 |
+| Not used to develop the rules | 23 | 19, 0 false PASS | 13, 10 false PASS | 9, 13 false PASS |
+
+On 40 frozen cases ScopeMoat never passed a change the answer key blocks or holds for review; the one-hop check passed 15 of them and plain reachability 16. On the clear BLOCK/PASS cases the one-hop check is level with ScopeMoat; the difference is missing evidence, which ScopeMoat holds for review and the simpler checks cannot. Two of those holds (an unknown service, a host-published port) come from the commit gate's own checks rather than the scoping engine. The answer key was written by the entrant before scoring, and 17 of the cases were used to develop the rules. This is a baseline comparison: the simpler checks differ from ScopeMoat in several ways at once, so no single factor is credited. On the Brightline demo change both simpler checks return PASS and ScopeMoat returns BLOCK. Every case-level disagreement: `blind/baselines/CASES.md`. Reproduce: `python blind/baselines/compare.py` (writes `results_rerun.json`, which must equal `results.json`).
+
 ## Not built
 
 - Year-over-year scope drift diff between two graph files.
@@ -305,7 +318,7 @@ The same agent (claude-sonnet-5-5) with and without ScopeMoat's gate output, on 
 - Claude (Anthropic) helped write and test the code and documents, and claude-sonnet-5-5 is the coding agent under test in the recorded run (`t3/`) and the benchmark (`t4/`).
 - ChatGPT (OpenAI) reviewed the engine, the Relate integration and the rename in hostile review rounds, and assisted the entrant's blind-review answers (`blind/CRITERIA.md`, `blind/README.md`).
 - Codex (OpenAI) independently re-ran the benchmark scorer's freeze candidates during the T4 freeze review, alongside the entrant, before the scorer was frozen.
-- No model decides a verdict: every scope verdict comes from deterministic rules (Cypher for transit reachability, Python for the policy).
+- No model decides a verdict: Relate finds transit paths over hops ScopeMoat's rules mark as able to carry traffic onward, and Python applies the scoping policy.
 
 ## Repository notes
 

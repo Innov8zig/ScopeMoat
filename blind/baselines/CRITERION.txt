@@ -1,0 +1,8 @@
+Written before running (2026-12-02, Claude, analysis session). Test: graph ablation on the filmed Brightline pair.
+Baselines over the same committed store graph/brightline.rl:
+ N1 one-hop: BLOCK if the change gives a non-CDE system a new link to a CDE system.
+ N2 plain reachability: BLOCK if a system that could not reach a CDE system over any link (ignoring segmentation evidence, direction and forwarding) can after the change.
+Filmed pair: proposal (bi_to_orders) must BLOCK, recorded repair (bi stays on bi-net, reads data-warehouse) must PASS.
+PASS (bet alive): ScopeMoat gets both right AND at least one naive baseline gets at least one wrong (N1 misses the proposal, or N2 blocks the repair or something already in scope).
+KILL: both N1 and N2 get both right (graph semantics add nothing visible on the filmed case).
+Pooled extension (not run today): same baselines on frozen keys (blind Part B 17, held-out 8, T4 12); bet needs v5 ahead of the best naive baseline by >=3 verdicts, otherwise the claim is dropped.

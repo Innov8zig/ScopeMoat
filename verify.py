@@ -95,6 +95,24 @@ def _t4():
     return d == 0, "identical" if d == 0 else "report.json differs from the committed record (restore: git checkout -- t4/runs/live1/report.json)", s + s2
 
 
+@check("Baseline comparison: rerun of the frozen comparison equals the committed results")
+def _baselines():
+    rerun = os.path.join(ROOT, "blind", "baselines", "results_rerun.json")
+    if os.path.exists(rerun):
+        os.remove(rerun)
+    code, out, s = run([PY, os.path.join("blind", "baselines", "compare.py")], 600)
+    try:
+        import json
+        with open(rerun, encoding="utf-8") as f:
+            a = json.load(f)
+        with open(os.path.join(ROOT, "blind", "baselines", "results.json"), encoding="utf-8") as f:
+            b = json.load(f)
+        same = a == b
+    except (OSError, ValueError) as e:
+        return False, f"exit {code}; {short(e)}", s
+    return code == 0 and same, f"exit {code}; {'identical' if same else 'DIFFERENT'} ({len(a.get('rows', []))} cases)", s
+
+
 @check("Browser explorer data is current with the engine at this checkout")
 def _explorer():
     code, out, s = run([PY, "-m", "explorer.build_export", "--check"], 300)

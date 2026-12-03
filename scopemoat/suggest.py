@@ -1,17 +1,18 @@
-"""Suggest a safe source: Relate proposes the repair.
+"""Check candidate repairs with Relate.
 
   python -m scopemoat suggest STORE.rl --consumer SYSTEM --candidates A,B,...
 
 For each candidate source the consumer could read from, build the change "consumer gets a new open link to the
 candidate" (or, when the consumer can already open traffic to the candidate, reuse that and add nothing), and judge
 it with the same evaluate path `check` uses, so Relate's reachability query runs for every candidate. One line per
-candidate: verdict, systems entering scope, and Relate's new path if any. Then the candidates that add no modeled
-scope.
+candidate: verdict, systems entering scope, and Relate's new path; when no new Relate path drives the verdict, the
+rule and reason the engine gives instead. Then the candidates that add no modeled scope.
 
 suggest does not know which candidate actually serves the data the consumer needs. The operator confirms that the
-candidate can answer the query. The store is opened read-only (as `check` does) and never written.
+candidate can answer the query. The store is opened read-only (as `check` does) and never written. If the store
+changes during the run, only the ERROR is printed.
 
-Exit codes: 0 at least one candidate adds no modeled scope, 1 none does, 3 usage error or ERROR.
+Exit codes: 0 at least one candidate adds no modeled scope, 1 none does, 3 usage or other errors.
 """
 import os
 import sys
@@ -45,8 +46,12 @@ def parse(argv):
         else:
             raise UsageError(f"unexpected argument {a}")
         if a == "--consumer":
-            consumer = v
+            if consumer is not None:
+                raise UsageError("--consumer given twice")
+            consumer = v.strip()
         else:
+            if candidates is not None:
+                raise UsageError("--candidates given twice")
             candidates = [c.strip() for c in v.split(",")]
     if not store_path or not store_path.lower().endswith(".rl"):
         raise UsageError("give a Relate store (.rl)")
@@ -94,6 +99,17 @@ def _paths(result):
     return [" -> ".join(rows[n]["path"]) for n in sorted(rec.get("new") or {}) if n in rows]
 
 
+def _rule_lines(r):
+    """The engine's own rule and reason for every system the verdict rests on."""
+    lines = []
+    for items in (r.entered_scope, r.moved_to_cde, r.review):
+        for name in sorted(items, key=lambda n: (items[n].rule, n)):
+            f = items[name]
+            reason = f.reason()
+            lines.append(f"rule {f.rule}: {reason}" if name in reason else f"rule {f.rule}: {name}: {reason}")
+    return lines
+
+
 def run(store_path, consumer, candidates, out=print):
     conn, label = cli.load_baseline(store_path)
     try:
@@ -115,7 +131,15 @@ def run(store_path, consumer, candidates, out=print):
         if r.review:
             parts.append(f"review required: {', '.join(sorted(r.review))}")
         paths = _paths(r)
-        parts.append(f"Relate path: {'; '.join(paths)}" if paths else "Relate path: none new")
+        rules = _rule_lines(r)
+        if paths:
+            parts.append(f"Relate path: {'; '.join(paths)}")
+        elif r.verdict != PASS and rules:
+            parts.append("; ".join(rules))
+        elif r.verdict != PASS:
+            parts.append("no rule finding (see Problem)")
+        else:
+            parts.append("Relate path: none new")
         parts.append(f"({how})")
         out("  ".join(parts))
         for p in r.problems:
@@ -131,16 +155,19 @@ def main(argv):
     try:
         store_path, consumer, candidates = parse(argv)
         sha = store.sha256(store_path) if os.path.isfile(store_path) else None
-        safe = run(store_path, consumer, candidates)
+        lines = []
+        safe = run(store_path, consumer, candidates, out=lines.append)
+        if sha is None or store.sha256(store_path) != sha:
+            print("ERROR: the store changed during suggest; no result is reported")
+            return 3
     except UsageError as e:
         print(f"ERROR: {e}. {USAGE}")
         return 3
     except Exception as e:  # fail closed: never report a safe candidate on error
         print(f"ERROR: {type(e).__name__}: {e}")
         return 3
-    if sha is not None and store.sha256(store_path) != sha:
-        print("ERROR: the store changed during suggest; no result is reported")
-        return 3
+    for line in lines:
+        print(line)
     return 0 if safe else 1
 
 

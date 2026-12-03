@@ -1678,7 +1678,7 @@ _t7, _e7 = _mtext(7)
 check("M4 MCP describe_system on an unknown system is an error, never an empty success",
       _e7 and "No system named" in _t7, _t7[:120])
 
-# S: suggest. Relate proposes the safe repair: each candidate source is judged with the same evaluate path as check.
+# S: suggest. Check candidate repairs with Relate: each candidate source is judged with the same evaluate path as check.
 _scmd = [sys.executable, "-m", "scopemoat", "suggest", "graph/brightline.rl", "--consumer", "bi-dashboards",
          "--candidates", "orders-api,data-warehouse"]
 _ssha = store.sha256(_mstore)
@@ -1703,6 +1703,39 @@ check("S3 suggest with an unknown consumer or candidate is a usage error: exit 3
           and (p.stdout + p.stderr).startswith("ERROR: unknown system(s)") and "no-such-system" in p.stdout
           and "Traceback" not in p.stdout + p.stderr for p in _sbad),
       f"{[(p.returncode, (p.stdout + p.stderr).strip()[:90]) for p in _sbad]}")
+_s4 = subprocess.run(_scmd[:5] + ["--consumer", "orders-api", "--candidates", "checkout-api"], cwd=_MROOT,
+                     capture_output=True, text=True, encoding="utf-8", env=_menv, timeout=300)
+_s4l = next((l for l in _s4.stdout.splitlines() if l.startswith("checkout-api:")), "")
+check("S4 suggest never reuses a non-open link: orders-api has only a restricted link to checkout-api, so the candidate "
+      "is judged as a new open link and BLOCKs (exit 1) with the engine's rule and reason",
+      _s4.returncode == 1 and _s4l.startswith("checkout-api: BLOCK  ")
+      and "(new open link orders-api -- checkout-api)" in _s4l and "rule R2: " in _s4l
+      and "Relate path: none new" not in _s4l and "Adds no modeled scope: none of the candidates\n" in _s4.stdout,
+      f"exit {_s4.returncode}; {_s4l[:160]}")
+_s5 = subprocess.run(_scmd[:5] + ["--consumer", "bi-dashboards", "--candidates", "orders-db"], cwd=_MROOT,
+                     capture_output=True, text=True, encoding="utf-8", env=_menv, timeout=300)
+_s5l = next((l for l in _s5.stdout.splitlines() if l.startswith("orders-db:")), "")
+_s5safe = next((l for l in _s5.stdout.splitlines() if l.startswith("Adds no modeled scope:")), "")
+check("S5 a REVIEW REQUIRED candidate is not safe: bi-dashboards with orders-db is REVIEW, is not listed under 'Adds no "
+      "modeled scope', and with no safe candidate the run exits 1",
+      _s5.returncode == 1 and _s5l.startswith("orders-db: REVIEW REQUIRED  ") and "rule RD: " in _s5l
+      and _s5safe == "Adds no modeled scope: none of the candidates",
+      f"exit {_s5.returncode}; {_s5l[:100]}; {_s5safe}")
+_s6 = [subprocess.run(_scmd[:5] + a, cwd=_MROOT, capture_output=True, text=True, encoding="utf-8", env=_menv, timeout=300)
+       for a in (["--consumer", "bi-dashboards", "--consumer", "orders-api", "--candidates", "data-warehouse"],
+                 ["--consumer", "bi-dashboards", "--candidates", "orders-api", "--candidates=data-warehouse"])]
+_s6w = subprocess.run(_scmd[:5] + ["--consumer", " bi-dashboards ", "--candidates", "data-warehouse,token-vault"],
+                      cwd=_MROOT, capture_output=True, text=True, encoding="utf-8", env=_menv, timeout=300)
+_s6t = next((l for l in _s6w.stdout.splitlines() if l.startswith("token-vault:")), "")
+check("S6 suggest: a repeated --consumer or --candidates is a one-line usage error (exit 3); --consumer is stripped; a "
+      "BLOCK with no new Relate path prints the engine's rule and reason, never a bare 'Relate path: none new'",
+      all(p.returncode == 3 and len((p.stdout + p.stderr).strip().splitlines()) == 1
+          and "given twice" in p.stdout and "Traceback" not in p.stdout + p.stderr for p in _s6)
+      and _s6w.returncode == 0 and "Consumer: bi-dashboards\n" in _s6w.stdout
+      and _s6t.startswith("token-vault: BLOCK  ")
+      and "rule R2: unrestricted connectivity to card data system (bi-dashboards -> token-vault)" in _s6t
+      and "Relate path: none new" not in _s6t,
+      f"{[(p.returncode, p.stdout.strip()[:60]) for p in _s6]}; exit {_s6w.returncode}; {_s6t[:120]}")
 
 print("[RECORD] T3 agent repair: t3/runs/20261130T025027Z_bi_order_status (replay: python -m t3.clean_replay)")
 print("[RECORD] T4 benchmark: t4/runs/live1/README.md (one paid batch, blind-scored; arm B did not win)")

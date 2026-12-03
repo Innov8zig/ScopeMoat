@@ -39,9 +39,9 @@ To see the relationships behind that verdict, run `.venv/bin/python -m scopemoat
 
 No install at all: https://innov8zig.github.io/ScopeMoat/explorer/ runs the same query in Relate's WebAssembly build in your browser (details below). Every published claim at once: `.venv/bin/python verify.py`.
 
-### Ask Relate for the safe repair
+### Check candidate repairs with Relate
 
-`.venv/bin/python -m scopemoat suggest graph/brightline.rl --consumer bi-dashboards --candidates orders-api,data-warehouse` judges each candidate source as "the consumer gets an open link to it" (an existing open link is reused and adds nothing), with the same engine and Relate query as `check`, and never writes the store. It prints `orders-api: BLOCK` with `Relate path: bi-dashboards -> orders-api -> checkout-api`, `data-warehouse: PASS` (existing link), then `Adds no modeled scope: data-warehouse`. suggest does not know which candidate actually serves the data; the operator confirms the candidate can answer the query. Exit codes: 0 when some candidate adds no modeled scope, 1 when none does, 3 on a usage error or ERROR.
+`.venv/bin/python -m scopemoat suggest graph/brightline.rl --consumer bi-dashboards --candidates orders-api,data-warehouse,token-vault` checks each candidate source you name as "the consumer gets an open link to it" (an existing open link is reused and adds nothing), with the same engine and Relate query as `check`, and never writes the store. It prints `orders-api: BLOCK` with `Relate path: bi-dashboards -> orders-api -> checkout-api`, `data-warehouse: PASS` (existing link), `token-vault: BLOCK` with the engine's rule and reason (`rule R2: unrestricted connectivity to card data system (bi-dashboards -> token-vault)`, plus the R2C findings), then `Adds no modeled scope: data-warehouse`. When no new Relate path drives a verdict, suggest prints the rule and reason instead. suggest does not know which candidate actually serves the data; the operator confirms the candidate can answer the query. Exit codes: 0 when some candidate adds no modeled scope, 1 when none does, 3 on a usage or other error. If the store changes during the run, suggest prints only the ERROR.
 
 ## What Relate does, and what the rules do
 

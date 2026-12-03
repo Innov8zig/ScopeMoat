@@ -20,8 +20,10 @@
       For each candidate source, judge "consumer gets an open link to it" with
       the same engine as check (see scopemoat/suggest.py). Read-only.
 
-Exit codes: 0 PASS (no modeled scope expansion), 1 BLOCK, 2 REVIEW REQUIRED,
-3 ERROR. Any error exits 3 and never prints PASS.
+Exit codes for check and gate: 0 PASS (no modeled scope expansion), 1 BLOCK,
+2 REVIEW REQUIRED, 3 ERROR. Any error exits 3 and never prints PASS.
+Exit codes for suggest: 0 some candidate adds no modeled scope, 1 none does,
+3 usage or other errors.
 """
 import json
 import os

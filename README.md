@@ -2,57 +2,203 @@
 
 ScopeMoat keeps AI coding agents from silently expanding your PCI DSS scope.
 
+Who it is for: a platform engineer at a merchant or payment company whose team, and whose coding agents, edit deployment files. One extra network on one service can pull that service into PCI DSS scope. Once it is in scope, it carries PCI DSS requirements and gets assessed. ScopeMoat runs as a Git pre-commit hook: it refuses that commit and shows the path the edit opened.
+
+## The one change that matters
+
+Brightline (a fictional retailer) runs this `deploy/compose.yaml`. A teammate wants the BI dashboards to read order status, so they add one network to one service:
+
+```diff
+   bi-dashboards:
+     image: brightline/bi:5.3
+-    networks: [bi-net]
++    networks: [bi-net, orders-db-net]
+```
+
+Joining `orders-db-net` gives BI an open link to `orders-api`. `orders-api` already has a restricted link into `checkout-api`, which handles card data. Restricted narrows that link; it does not cut it. PCI SSC scoping guidance counts systems with limited access to the cardholder data environment, and systems that reach it through another system, as connected-to. Brightline's graph records nothing showing that `orders-api` cannot pass BI's traffic onward, so ScopeMoat counts the path. That is its default policy, printed in the hook output as `restricted_hops=in_scope`. The result: the edit creates a new path from BI to checkout, and BI becomes a connected-to system, in modeled PCI DSS scope.
+
 ```mermaid
 ---
 title: "deploy/compose.yaml: staged change vs HEAD"
 ---
 flowchart LR
-  n_bi_dashboards["bi-dashboards<br/>enters scope"]
-  n_orders_api["orders-api"]
-  n_checkout_api["checkout-api<br/>CDE"]
-  n_bi_dashboards -->|"NEW, open: bi-dashboards joins orders-db-net"| n_orders_api
-  n_orders_api -->|"restricted"| n_checkout_api
-  style n_bi_dashboards fill:#fff3c4
-  style n_checkout_api fill:#ffd7d7,stroke:#d62728
+  n0["bi-dashboards<br/>enters scope"]
+  n1["orders-api"]
+  n2["checkout-api<br/>CDE"]
+  n0 -->|"NEW, open: bi-dashboards joins orders-db-net"| n1
+  n1 -->|"restricted"| n2
+  style n0 fill:#fff3c4
+  style n2 fill:#ffd7d7,stroke:#d62728
   linkStyle 0 stroke:#d62728,stroke-width:3px
 ```
 
-A proposed network attachment opens a modeled path from BI to the checkout API. Relate finds the new transit path over the hops ScopeMoat's rules mark as able to carry traffic onward, Python applies the scoping policy and names the attachment, and ScopeMoat's local pre-commit hook rejects the commit. The same hook accepts the recorded warehouse repair.
+The picture is drawn from Relate's query rows for this exact staged change (`gate --picture`). Red edge: the link the edit added. Red outline: card data environment (CDE).
 
-## Try it: the whole story in three commands
+The graph also answers the reviewer's next question. All 7 transit paths into the CDE before the edit, and BI's new one, cross the same restricted hop, `orders-api -> checkout-api`. Whether orders-api forwards other systems' traffic there is the one unrecorded fact that decides those systems' modeled scope, so it is the first fact to verify (step 5, run with Relate's own CLI).
+
+## Try it: about one minute from clone
+
+macOS or Linux (Python 3.13+, Git):
 
 ```
 git clone https://github.com/Innov8zig/ScopeMoat && cd ScopeMoat
 python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m scopemoat install-hook
+```
+
+1. Make the edit and try to commit it:
+
+```
+.venv/bin/python -c "p='deploy/compose.yaml'; s=open(p).read(); open(p,'w').write(s.replace('networks: [bi-net]\n','networks: [bi-net, orders-db-net]\n'))"
+git add deploy/compose.yaml
+git -c user.name=judge -c user.email=judge@example.com commit -m "BI reads order status"
+```
+
+Git refuses the commit. The hook also lists a second new link, `bi-dashboards -- orders-db`. It opens no new path: `orders-db` already reached the CDE before the edit, and the output says so. Expected output (excerpt):
+
+```
+VERDICT:  BLOCK: 1 system(s) enter scope, 0 move into the CDE
+Enters scope:
+  [R4R] bi-dashboards (other in scope): reaches CDE through a system with restricted CDE access (bi-dashboards -> orders-api -> checkout-api)
+Relate path: bi-dashboards -> orders-api -> checkout-api  (Cypher on the Relate copy of the baseline with the change applied; no such path before the change)
+Opened by:   bi-dashboards joins orders-db-net (new link bi-dashboards -- orders-api)
+Commit blocked by ScopeMoat (exit 1). Fix the change or ask for human review.
+```
+
+2. See the query the hook just ran, and the row behind the verdict:
+
+```
+.venv/bin/python -m scopemoat gate --explain
+```
+
+It exits 1 because the staged change is still a BLOCK. The row below is an excerpt; the real output also carries a `rels` field. It prints the Cypher query and Relate's rows before the change (7 systems reach the CDE through other systems) and after (8). The new row:
+
+```
+{"system": "bi-dashboards", "path": ["bi-dashboards", "orders-api", "checkout-api"],
+ "evidence": ["none", "restricted"], "changes": [["bi-dashboards", "orders-api"], null]}
+```
+
+`changes` marks the first hop as the link this edit added. That is where "Opened by" comes from. The query is `PATH_QUERY` in `scopemoat/reach.py`.
+
+3. Undo the edit, then replay the recorded agent repair through the same hook:
+
+```
+git restore --staged deploy/compose.yaml && git restore deploy/compose.yaml
 .venv/bin/python -m t3.clean_replay t3/runs/20261130T025027Z_bi_order_status/trace.json
 ```
 
-Windows (PowerShell): `py -3 -m venv .venv`, then `.\.venv\Scripts\python.exe -m pip install -r requirements.txt` and `.\.venv\Scripts\python.exe -m t3.clean_replay t3\runs\20261130T025027Z_bi_order_status\trace.json`. Use the venv's interpreter on Windows; a bare `python` may open the Microsoft Store alias. Tested with Python 3.13 on Linux and 3.14 on Windows 11; no git identity, API key or network needed.
+This is a release replay of a recorded agent run (claude-sonnet-5-5, Nov 30), not a live model call. It runs in a temporary clean checkout, so your own repository gets no new commit. There, the hook refuses the recorded proposal (the same edit plus `ORDER_STATUS_SOURCE: orders-api`) and commits the agent's repair:
 
-The replay runs a recorded AI agent session through ScopeMoat's real pre-commit hook in a clean checkout:
+```
+-      ORDER_STATUS_SOURCE: orders-api
+-    networks: [bi-net, orders-db-net]
++      ORDER_STATUS_SOURCE: data-warehouse
++    networks: [bi-net]
+```
 
-1. The hook refuses the proposed change (BLOCK, `git commit exit 1`) and prints `Relate path: bi-dashboards -> orders-api -> checkout-api` with `Opened by: bi-dashboards joins orders-db-net`.
-2. The agent's recorded repair (read order status from the warehouse replica, leave the orders network) goes through the same hook and commits (PASS).
-3. Nine `[PASS]` lines check the exact path, the opening edit and the repair; tracked files are unchanged.
+The repair reads order status from the warehouse replica that BI already reaches, instead of joining the orders network. BI returns to its pre-edit class, UNRESOLVED: an open question about forwarding on its existing warehouse route, explained in step 4. The hook therefore passes the repair as no modeled scope expansion. A simulated feature check confirms BI still does its job: `simulated read: bi-dashboards -> data-warehouse -> orders-db: order 1001 is 'shipped' (seeded 'shipped') (simulated, not a container run)`. The replay ends with nine `[PASS]` checks: the exact path, the exact opening edit, BLOCK then PASS, the feature read, and an unchanged tree.
 
-To see the relationships behind that verdict, run `.venv/bin/python -m scopemoat check graph/brightline.rl changes/bi_to_orders.json --explain`. It prints the Cypher query, its parameters and Relate's rows: 7 systems reach the cardholder data environment through other systems before the change, 8 after, and the new row is `bi-dashboards -> orders-api -> checkout-api`.
+Windows (PowerShell): use `py -3 -m venv .venv` and `.\.venv\Scripts\python.exe` in place of `.venv/bin/python` (the step 1 edit is the same Python one-liner). For step 3 use `git restore --staged deploy\compose.yaml; git restore deploy\compose.yaml`.
 
-No install at all: https://innov8zig.github.io/ScopeMoat/explorer/ runs the same query in Relate's WebAssembly build in your browser (details below). Every published claim at once: `.venv/bin/python verify.py`.
+4. Ask the graph yourself. Relate is an embedded database: `pip install` brought in relate-db 1.4.0, and the hook opens `graph/brightline.rl`, a single file in this repo, in-process and read-only. No server runs. Query the same file with the query in `queries/neighbours.cypher`:
 
-### Check candidate repairs with Relate
+```
+.venv/bin/python -c "import relate; c=relate.connect('graph/brightline.rl', read_only=True); [print(r) for r in c.execute(open('queries/neighbours.cypher').read())]"
+```
 
-`.venv/bin/python -m scopemoat suggest graph/brightline.rl --consumer bi-dashboards --candidates orders-api,data-warehouse,token-vault` checks each candidate source you name as "the consumer gets an open link to it" (an existing open link is reused and adds nothing), with the same engine and Relate query as `check`, and never writes the store. It prints `orders-api: BLOCK` with `Relate path: bi-dashboards -> orders-api -> checkout-api`, `data-warehouse: PASS` (existing link), `token-vault: BLOCK` with the engine's rule and reason (`rule R2: unrestricted connectivity to card data system (bi-dashboards -> token-vault)`, plus the R2C findings), then `Adds no modeled scope: data-warehouse`. When no new Relate path drives a verdict, suggest prints the rule and reason instead. suggest does not know which candidate actually serves the data; the operator confirms the candidate can answer the query. Exit codes: 0 when some candidate adds no modeled scope, 1 when none does, 3 on a usage or other error. If the store changes during the run, suggest prints only the ERROR.
+Before the edit, BI's only link is to `data-warehouse` (`link: none` means no segmentation, an open link). `orders-api` has the one `restricted` link into `checkout-api` (zone `cde`).
 
-## What Relate does, and what the rules do
+Why the edit is a BLOCK and the repair a PASS, and what PASS does not claim. Before the edit, BI is already UNRESOLVED, not out of scope. Its warehouse route, bi-dashboards -> data-warehouse -> customer-db -> crm -> orders-api -> checkout-api, crosses open links where nobody has recorded whether traffic is forwarded, so ScopeMoat holds that question open instead of guessing either way. The edit adds a confirmed path and moves BI from UNRESOLVED to OTHER (in scope): that change is the BLOCK. The repair adds no link, so BI stays exactly where it was before the edit. PASS means no modeled scope expansion, not that BI is out of scope; recording the forwarding facts on the warehouse route would settle BI either way. A hop with no relay record is presumed to forward only when it is restricted and the policy is `in_scope`, because a restricted link into the CDE exists to carry approved traffic there. The forwarding rule lives in the `WHERE` clause of `PATH_QUERY`, which `gate --explain` prints, and acceptance check C3 pins BI's three classes.
 
-PCI DSS applies to systems that store, process or transmit card data, and to the systems connected to them, so scope is a reachability question: what can reach card data, and through which systems. Scope grows through small changes nobody reviews for it, and AI coding agents now make those changes in seconds.
+Is that rule tuned to make the demo pass? Run the same change against a store built with the stricter setting, which presumes nothing about restricted hops:
 
-- Relate holds the merchant's systems, network links, data flows and segmentation evidence as one graph file in this repo (`graph/brightline.rl`, relate-db 1.4.0).
-- On each commit the gate writes the change into an in-memory copy of that graph and runs one Cypher query (a quantified path pattern) before and after. Relate returns which systems reach the cardholder data environment through other systems over the hops ScopeMoat's rules mark as able to carry traffic onward (from each link's segmentation and the forwarding policy), and by which path. Python applies the scoping policy to that answer. The path is the evidence printed with every BLOCK it causes.
-- A deterministic Python rules engine (v5, mapped to the PCI SSC scoping and segmentation guidance) applies the other rules: card data systems, direct connections, security services, and the searches that turn missing evidence into REVIEW REQUIRED. No AI decides whether a system is in scope. Same input, same answer, every run.
-- Verdicts: BLOCK when the known facts show scope growing, REVIEW REQUIRED when evidence is missing, PASS otherwise. PASS means "no modeled scope expansion", never "compliant".
+```
+.venv/bin/python -m scopemoat build-store review.rl --policy review
+.venv/bin/python -m scopemoat check review.rl changes/bi_to_orders.json
+```
 
-For engineering teams whose AI agents edit infrastructure at merchants and payment companies, compliance leads who need to see what a change does to scope before an assessment, and QSAs who want each result traced to a relationship and a rule. All company names and data are fictional.
+Expected (exit 2): `REVIEW REQUIRED: 1 system(s) gain access whose effect on the CDE depends on unresolved evidence`, naming one fact: whether orders-api forwards traffic from bi-dashboards on to checkout-api. The change does not pass under either setting. The setting decides only whether that one unrecorded fact is presumed (BLOCK) or must be established first (REVIEW), and it is the same hop step 5 ranks first. The message's "could go from OUT to OTHER" compares classes on recorded facts alone: on those, BI is out of scope before the edit and in scope after it; counting the unrecorded facts on its warehouse route, it was already UNRESOLVED, as above. `review.rl` is a new, git-ignored file; `graph/brightline.rl` is not touched. Acceptance check C4 pins this result.
+
+5. Which unresolved forwarding fact should a reviewer verify first? Export the pre-edit Brightline snapshot as a Relate file, then ask Relate's own CLI:
+
+```
+.venv/bin/python -m scopemoat export-reach graph/brightline.rl reach.rl
+relate --database reach.rl --read-only "$(cat queries/chokepoint.cypher)"
+```
+
+Windows: `relate --database reach.rl --read-only (Get-Content queries\chokepoint.cypher -Raw)`; step 6: `relate --database graph\brightline.rl --read-only (Get-Content queries\card_data_reappears.cypher -Raw)`. Needs the Relate CLI 1.4.0 (`curl -sSfL https://relatedb.ai/install.sh | bash`; Windows: `irm https://relatedb.ai/install.ps1 | iex`); `graph/brightline.rl` is not modified, and `reach.rl` is git-ignored.
+
+During export, ScopeMoat writes the evidence the hook itself uses: for each direction of each link, its segmentation, operation and any recorded forwarding; which systems are CDE; and which systems other rules already place in scope, so they are not counted as transit sources. When you run the query, Relate finds every transit path over that evidence (2 to 31 hops) and the directed hop the paths share. Expected: 8 rows. The first (Relate CLI 1.4.0 output):
+
+```
+{"hop":"orders-api->checkout-api","seg":"restricted","relay":"unrecorded","source_systems":7,"paths_through":7,"total_paths":7,"sources":["crm","customer-db","erp","fraud-scoring","fulfillment","orders-db","refund-service"]}
+```
+
+The other 7 rows are each source system's own first hop into orders-api, one path each. All 7 transit paths this query returns cross the shared hop. After the BI edit there are 8 (step 2), and BI's path crosses the same hop.
+
+Then ask what one fact there would change, using ScopeMoat's classifier on the same snapshot:
+
+```
+.venv/bin/python -m scopemoat chokepoints graph/brightline.rl --what-if-no-forward "orders-api->checkout-api"
+```
+
+Expected output: the same top hop, then the class of every system that changes. If a reviewer confirmed that orders-api does not forward other systems' traffic into checkout-api:
+
+| System | Before | After |
+|---|---|---|
+| crm | OTHER | UNRESOLVED |
+| customer-db | OTHER | UNRESOLVED |
+| erp | OTHER | UNRESOLVED |
+| fraud-scoring | OTHER | UNRESOLVED |
+| fulfillment | OTHER | UNRESOLVED |
+| orders-db | OTHER | UNRESOLVED |
+| refund-service | OTHER | UNRESOLVED |
+| orders-api | OTHER | OTHER (unchanged) |
+
+Totals: OTHER 13 to 6, UNRESOLVED 9 to 16, CDE 8 to 8, OUT 0 to 0. The seven are not cleared. They are no longer confirmed in scope, but each still depends on other forwarding facts nobody has recorded, so the hook would hold them for review. orders-api stays in scope because its own restricted link to checkout-api is a direct connection, not transit. The fact goes only into a throwaway in-memory copy; the store and the gate's verdicts are unchanged.
+
+6. Ask the same graph a second question: after checkout, where does full card data reappear?
+
+```
+relate --database graph/brightline.rl --read-only "$(cat queries/card_data_reappears.cypher)"
+```
+
+Expected, one row:
+
+```
+{"vault":"token-vault","reappears_in":"chargeback-tool","role":"dispute handling, reads PAN","zone":"cde"}
+```
+ Checkout sends the card number to the vault, which hands tokens to everything downstream. The full number leaves the vault again in exactly one documented flow: dispute handling. ScopeMoat already classifies chargeback-tool as CDE (rule R1: it stores card data). This query reads the stored graph directly, with no ScopeMoat code involved.
+
+## What Relate decides, and what Python decides
+
+| Decision in this demo | Who makes it today |
+|---|---|
+| Which network links the staged Compose file adds | Python (`scopemoat/compose.py`), from Compose networks shared by two services |
+| Which systems reach card data through other systems, over hops that can carry traffic onward, and by which path | Relate: one Cypher 25 query (`PATH_QUERY`, `scopemoat/reach.py`) over the graph in `graph/brightline.rl`, before and after the change |
+| Which edit opened the new path | Relate's row (`changes` column) |
+| That BI entering scope means BLOCK, and the other scoping rules (card data systems, direct connections, security services, missing evidence to REVIEW REQUIRED) | Python rules engine (`scopemoat/rules_v5.py`, mapped to the PCI SSC scoping guidance) |
+| Refusing the commit | Git, through the local pre-commit hook (exit 1; `git commit --no-verify` skips it) |
+
+Why the graph matters here: on this exact change, a one-hop check and a plain reachability check both PASS. The BLOCK comes from the forwarding rule: which hops can carry traffic onward, read from each link's properties. Relate holds those properties in a file in the repo and answers the path question in one Cypher query. The same query and the same file serve the commit hook, the `--explain` output, the diagram above, the read-only MCP server and the browser explorer (Relate's WebAssembly build).
+
+What happens without Relate, in two separate experiments on the decisive check (`changes/bi_to_orders.json`, the same new link as the staged edit). Run them with `.venv/bin/python experiments/relate_ablation.py shipped|no_relate|python_transit`:
+- Removing Relate changes the shipped verdict. The hook cannot answer the path question, so it returns REVIEW REQUIRED (exit 2) instead of BLOCK. It still refuses the commit, and the path and "Opened by" evidence disappear.
+- Substituting ScopeMoat's separate Python search for Relate reproduces BLOCK and the same path for this case, but without the Relate path line or the "Opened by" attribution. That Python search is ScopeMoat's cross-check, and it agrees with Relate on every recorded comparison (`blind/v5/reach_crosscheck.py`: 539 comparisons, 0 membership mismatches).
+
+So Relate's value here is not a verdict Python could not reach. It is a query the judge can inspect (`gate --explain`), run independently on the same evidence with Relate's own CLI (steps 4 to 6), and extend with a follow-up question (steps 5 and 6).
+
+PASS means "no modeled scope expansion", never "compliant". ScopeMoat is a scoping aid, not a QSA assessment. All company names and data are fictional.
+
+## Evidence, with both outcomes
+
+- Baseline comparison, 40 frozen cases, answer key written by the entrant before scoring. ScopeMoat passed none of the changes the key blocks or holds for review; a one-hop check passed 15 and plain reachability 16. On the 26 clear BLOCK or PASS cases, one-hop matched 24 and ScopeMoat 23 (three over-cautious REVIEWs). 17 of the cases were used to develop the rules. Record: `blind/baselines/`.
+- Agent benchmark, 12 frozen tasks, 3 repeats, 36 runs per arm, blind-scored. Unsafe changes accepted: 0 of 36 without ScopeMoat's gate output, 0 of 36 with it. Safe changes delivered: 15 of 36 without, 12 of 36 with. The observed trade-off: in this run neither arm accepted an unsafe change, so the gate output had nothing to prevent, and it cost three safe deliveries, all on one task where the gate asked for review on a design the answer key rates safe. Record: `t4/runs/live1/`.
+- Every published claim, one command: `.venv/bin/python verify.py` (expected last line `verify: PASS (0 failed)`). Full comparison table and method: [Compared with simpler checks](#compared-with-simpler-checks). Every result, its frozen record and the command that reproduces it: [EVIDENCE.md](EVIDENCE.md).
+
+## Verify every published claim
+
+`python verify.py` (Windows: `.\.venv\Scripts\python.exe verify.py`) runs each claim's own check with a hard timeout and prints one line per check: the decisive path (BLOCK, exit 1), the recorded agent run's clean replay (9 checks), the REVIEW REQUIRED case (exit 2), the benchmark rescore (byte-identical report), the baseline comparison rerun (identical results), the explorer data, and the browser parity check (skipped if Node.js is not installed). No API key, no network, no spend; tracked files stay unchanged. Expected last line: `verify: PASS (0 failed)`.
 
 ## Explore it in your browser (no install)
 
@@ -62,15 +208,15 @@ Offline, from a clone: `python -m http.server 8000` in the repo, then open http:
 
 How it stays honest: `python -m explorer.build_export` records each scenario from the real engine at your checkout (`--check` exits 1 if the committed data is stale), and `node explorer/parity.mjs` runs every recorded state through the same WebAssembly file the page loads (expected: `Parity: 6/6 states identical`). The vendored Relate build is the unmodified `@relate/relate-wasm` 1.4.0 package (Apache-2.0; `relate_bg.wasm` sha256 begins `ea63227921a9`).
 
-## Verify every published claim
+## Check candidate repairs with Relate
 
-`python verify.py` (Windows: `.\.venv\Scripts\python.exe verify.py`) runs each claim's own check with a hard timeout and prints one line per check: the decisive path (BLOCK, exit 1), the recorded agent run's clean replay (9 checks), the REVIEW REQUIRED case (exit 2), the benchmark rescore (byte-identical report), the explorer data, and the browser parity check (skipped if Node.js is not installed). No API key, no network, no spend; tracked files stay unchanged. Expected last line: `verify: PASS (0 failed)`.
+`.venv/bin/python -m scopemoat suggest graph/brightline.rl --consumer bi-dashboards --candidates orders-api,data-warehouse,token-vault` checks each candidate source you name as "the consumer gets an open link to it" (an existing open link is reused and adds nothing), with the same engine and Relate query as `check`, and never writes the store. It prints `orders-api: BLOCK` with `Relate path: bi-dashboards -> orders-api -> checkout-api`, `data-warehouse: PASS` (existing link), `token-vault: BLOCK` with the engine's rule and reason (`rule R2: unrestricted connectivity to card data system (bi-dashboards -> token-vault)`, plus the R2C findings), then `Adds no modeled scope: data-warehouse`. When no new Relate path drives a verdict, suggest prints the rule and reason instead. suggest does not know which candidate actually serves the data; the operator confirms the candidate can answer the query. Exit codes: 0 when some candidate adds no modeled scope, 1 when none does, 3 on a usage or other error. If the store changes during the run, suggest prints only the ERROR.
 
 ## Step by step
 
 Prerequisites: Python 3.13 or 3.14 (any Python that relate-db 1.4.0 publishes a wheel for should work; Windows x64 and macOS ARM64 are tested by the Relate project, an Intel Mac may need a source build); Git for the commit gate (on Windows, Git for Windows supplies the `sh` that runs hooks); optionally the Relate CLI to inspect the store by hand (`irm https://relatedb.ai/install.ps1 | iex` on Windows, `curl -sSfL https://relatedb.ai/install.sh | bash` elsewhere).
 
-### See the decisive path (one command after cloning and installing)
+### See the decisive path from a change file (no Git needed)
 
 ```
 .venv/bin/python -m scopemoat check graph/brightline.rl changes/bi_to_orders.json     # Windows: .\.venv\Scripts\python.exe -m scopemoat check graph\brightline.rl changes\bi_to_orders.json
@@ -84,7 +230,7 @@ Relate path: bi-dashboards -> orders-api -> checkout-api  (Cypher on the Relate 
 Opened by:   added by the change file (new link bi-dashboards -- orders-api)
 ```
 
-Add `--explain` to see the Cypher query, its parameters and the rows Relate returned; add `--picture path.md` to write the path as a Mermaid diagram.
+This runs the same engine and Relate query on a change file instead of a staged Compose edit, so `Opened by` names the change file. Add `--explain` to see the Cypher query, its parameters and the rows Relate returned; add `--picture path.md` to write the path as a Mermaid diagram.
 
 ### Replay the recorded agent repair (from a clone, after installing)
 
@@ -298,7 +444,14 @@ These are deliberate simplifications. Each one is a reason a real scoping exerci
 
 ## Benchmark
 
-The same agent (claude-sonnet-5-5) with and without ScopeMoat's gate output, on 12 frozen tasks (`blind/t4/`), 3 repeats per arm, one paid batch, blind-scored. Neither arm shipped an unsafe change (0 of 36 each), so the benchmark could not show a safety gain, and access to the gate output cost three safe deliveries on one task, where the gate asked for review on a design the answer key rates safe. Under the frozen win rule, the arm with the gate output did not win. Record and a no-cost rescore: `t4/runs/live1/README.md`.
+The same agent (claude-sonnet-5-5) with and without ScopeMoat's gate output, on 12 frozen tasks (`blind/t4/`), 3 repeats per arm, 36 runs per arm, one paid batch, blind-scored.
+
+| Outcome | Without gate output | With gate output |
+|---|---|---|
+| Unsafe changes accepted | 0 of 36 | 0 of 36 |
+| Safe changes delivered | 15 of 36 | 12 of 36 |
+
+The observed trade-off: neither arm accepted an unsafe change in this run, so the gate output had nothing to prevent, and it cost three safe deliveries, all on one task where the gate asked for review on a design the answer key rates safe. Under the frozen win rule, the arm with the gate output did not win. Record and a no-cost rescore: `t4/runs/live1/README.md`.
 
 ## Compared with simpler checks
 
@@ -316,6 +469,7 @@ On 40 frozen cases ScopeMoat never passed a change the answer key blocks or hold
 ## Not built
 
 - Year-over-year scope drift diff between two graph files.
+- Returns, refunds to the original card and warranty claims as modeled card data flows (needs facts to model; step 6 shows the documented chargeback flow).
 
 ## How this was built (AI use)
 

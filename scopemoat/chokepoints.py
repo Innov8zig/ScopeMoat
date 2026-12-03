@@ -171,7 +171,8 @@ def main(argv):
             print("Relate: no transit paths in this snapshot.")
             return 0
         top = rows[0]
-        print(f"Relate, all {top['total_paths']} transit paths returned by CHOKEPOINT_QUERY, grouped by directed hop:")
+        print(f"Relate, all {top['total_paths']} transit paths returned by CHOKEPOINT_QUERY, grouped by directed hop "
+              f"(top {min(5, len(rows))} of {len(rows)} hops):")
         for r in rows[:5]:
             print(f"  {r['hop']:<34} {r['seg']:<10} relay {r['relay']:<10} {r['source_systems']} source systems, "
                   f"{r['paths_through']} of {r['total_paths']} paths: {', '.join(sorted(r['sources']))}")

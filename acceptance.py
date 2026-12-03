@@ -1781,6 +1781,50 @@ try:
 finally:
     shutil.rmtree(_cdir, ignore_errors=True)
 
+# C3: what PASS on the repair does and does not claim (README step 4). BI is UNRESOLVED before the edit (its warehouse
+# route crosses open links with no recorded forwarding), the edit makes it OTHER (the BLOCK), and the repair, which adds
+# no link, leaves it at its pre-edit class.
+from scopemoat import rules_v5 as _c3v5  # noqa: E402
+_c3conn, _ = store.open_baseline(STORE)
+try:
+    _c3m0 = _c3v5.Model.from_conn(_c3conn)
+    _c3cls0 = _c3v5.classes(_c3m0)
+    _c3worst = _c3v5.scope_of(_c3m0, True).get("bi-dashboards")
+    _c3m1 = _c3v5.Model.from_conn(_c3conn)
+    with open(os.path.join(HERE, "changes", "bi_to_orders.json"), encoding="utf-8") as _c3f:
+        for _c3op in json.load(_c3f)["ops"]:
+            _c3v5._apply_model(_c3m1, _c3op)
+    _c3cls1 = _c3v5.classes(_c3m1)
+finally:
+    _c3conn.close()
+_c3path = getattr(_c3worst, "path", None) or []
+check("C3 BI is UNRESOLVED before the edit (worst-case route through data-warehouse), OTHER after it (the BLOCK); the "
+      "repair adds no link, so PASS returns BI to its pre-edit class, not out of scope",
+      _c3cls0.get("bi-dashboards") == "UNRESOLVED" and _c3cls1.get("bi-dashboards") == "OTHER"
+      and len(_c3path) > 2 and _c3path[:2] == ["bi-dashboards", "data-warehouse"] and _c3path[-1] == "checkout-api",
+      f"before {_c3cls0.get('bi-dashboards')}, after edit {_c3cls1.get('bi-dashboards')}; worst-case route {' -> '.join(_c3path)}")
+
+# C4: the same BI change under the stricter policy (restricted_hops=review) is REVIEW REQUIRED, never PASS, and names
+# the one unresolved fact (README step 4).
+import tempfile as _c4tmp  # noqa: E402
+_c4dir = _c4tmp.mkdtemp(prefix="acc-review-policy-")
+try:
+    _c4sha = store.sha256(STORE)
+    _c4store = os.path.join(_c4dir, "review.rl")
+    _c4b = subprocess.run([sys.executable, "-m", "scopemoat", "build-store", _c4store, "--policy", "review"], cwd=HERE,
+                          capture_output=True, text=True, encoding="utf-8", timeout=300)
+    _c4c = subprocess.run([sys.executable, "-m", "scopemoat", "check", _c4store, "changes/bi_to_orders.json"], cwd=HERE,
+                          capture_output=True, text=True, encoding="utf-8", timeout=300)
+    check("C4 under restricted_hops=review the BI change is REVIEW REQUIRED (exit 2), not PASS, and names the one fact: "
+          "whether orders-api forwards traffic from bi-dashboards on to checkout-api; the committed store is untouched",
+          _c4b.returncode == 0 and _c4c.returncode == 2
+          and "VERDICT:  REVIEW REQUIRED: 1 system(s) gain access" in _c4c.stdout
+          and "whether orders-api forwards traffic from bi-dashboards on to checkout-api" in _c4c.stdout
+          and store.sha256(STORE) == _c4sha,
+          f"build exit {_c4b.returncode}, check exit {_c4c.returncode}; store {store.sha256(STORE)[:12]}")
+finally:
+    shutil.rmtree(_c4dir, ignore_errors=True)
+
 print("[RECORD] T3 agent repair: t3/runs/20261130T025027Z_bi_order_status (replay: python -m t3.clean_replay)")
 print("[RECORD] T4 benchmark: t4/runs/live1/README.md (one paid batch, blind-scored; arm B did not win)")
 

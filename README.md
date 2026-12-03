@@ -79,6 +79,8 @@ Opened by:   bi-dashboards joins orders-db-net (new link bi-dashboards -- orders
 Commit blocked by ScopeMoat (exit 1). Fix the change or ask for human review.
 ```
 
+Labels in the output: `[R4R]` and the other R codes are rule IDs from [Scoping rules](#scoping-rules) (R4R: reaches the CDE through a system whose own CDE access is restricted). `[RD]` marks a REVIEW REQUIRED result that depends on an unresolved fact. "v5" is the version of those rules.
+
 2. See the query the hook just ran, and the row behind the verdict:
 
 ```
@@ -102,7 +104,7 @@ git restore deploy/compose.yaml
 .venv/bin/python -m t3.clean_replay t3/runs/20261130T025027Z_bi_order_status/trace.json
 ```
 
-This is a release replay of a recorded agent run (claude-sonnet-5-5, Nov 30), not a live model call. It runs in a temporary clean checkout, so your own repository gets no new commit. There, the hook refuses the recorded proposal (the same edit plus `ORDER_STATUS_SOURCE: orders-api`) and commits the agent's repair:
+This is a release replay of a recorded agent run (claude-sonnet-5-5, Nov 29, 2026 PT), not a live model call. It runs in a temporary clean checkout, so your own repository gets no new commit. There, the hook refuses the recorded proposal (the same edit plus `ORDER_STATUS_SOURCE: orders-api`) and commits the agent's repair:
 
 ```
 -      ORDER_STATUS_SOURCE: orders-api
@@ -254,7 +256,7 @@ This runs the same engine and Relate query on a change file instead of a staged 
 
 ### Replay the recorded agent repair (from a clone, after installing)
 
-In a recorded live run (Nov 30, 2026), a teammate's change attached the BI dashboards to the orders network, ScopeMoat's prototype blocked it, and a Claude agent repaired it using the warehouse replica documented in the task. This command replays that exact proposal and that exact repair against the commit you have checked out: it clones the repository into a temporary folder, installs the default pre-commit hook, and makes two real `git commit`s.
+In a recorded agent run (Nov 29, 2026, 6:50 PM PT; the trace is stamped 2026-11-30 UTC), a teammate's change attached the BI dashboards to the orders network, ScopeMoat's prototype blocked it, and a Claude agent repaired it using the warehouse replica documented in the task. This command replays that exact proposal and that exact repair against the commit you have checked out: it clones the repository into a temporary folder, installs the default pre-commit hook, and makes two real `git commit`s.
 
 ```
 .venv/bin/python -m t3.clean_replay t3/runs/20261130T025027Z_bi_order_status/trace.json     # Windows: .\.venv\Scripts\python.exe -m t3.clean_replay t3\runs\20261130T025027Z_bi_order_status\trace.json

@@ -2,9 +2,9 @@
 
 ScopeMoat keeps AI coding agents from silently expanding your PCI DSS scope.
 
-Who it is for: a platform engineer at a merchant or payment company whose team, and whose coding agents, edit deployment files. One extra network on one service can pull that service into PCI DSS scope. Once it is in scope, it carries PCI DSS requirements and gets assessed. ScopeMoat runs as a Git pre-commit hook: it refuses that commit and shows the path the edit opened.
+Who it is for: a platform engineer at a merchant or payment company whose team, and whose coding agents, edit deployment files. One extra network on one service can pull that service into PCI DSS scope. Once it is in scope, it carries PCI DSS requirements and gets assessed. ScopeMoat runs as a Git pre-commit hook: it enforces its configured policy by refusing that commit, and shows the potential path the edit opened under that policy.
 
-On the demo change below, a one-hop check and a plain reachability check both pass it; ScopeMoat blocks it, because the new path to checkout crosses a restricted hop that ScopeMoat's forwarding rule counts and Relate's query finds ([how that compares across 40 frozen cases](#compared-with-simpler-checks)). No install: open the [browser explorer](https://innov8zig.github.io/ScopeMoat/explorer/), where Relate's WebAssembly build runs the hook's own query. The demo video is linked from the Devpost page.
+On the demo change below, a one-hop check and a plain reachability check both pass it; ScopeMoat's default policy blocks it, because the edit opens a potential path to checkout across a restricted hop that the default policy treats as traversable, and Relate's query finds that path. Under the stricter `review` policy the same change is REVIEW REQUIRED, naming the one fact to verify ([how that compares across 40 frozen cases](#compared-with-simpler-checks)). No install: open the [browser explorer](https://innov8zig.github.io/ScopeMoat/explorer/), where Relate's WebAssembly build runs the hook's own query. The demo video is linked from the Devpost page.
 
 ## The one change that matters
 
@@ -17,7 +17,7 @@ Brightline (a fictional retailer) runs this `deploy/compose.yaml`. A teammate wa
 +    networks: [bi-net, orders-db-net]
 ```
 
-Joining `orders-db-net` gives BI an open link to `orders-api`. `orders-api` already has a restricted link into `checkout-api`, which handles card data. Restricted narrows that link; it does not cut it. PCI SSC scoping guidance counts systems with limited access to the cardholder data environment, and systems that reach it through another system, as connected-to. Brightline's graph records nothing showing that `orders-api` cannot pass BI's traffic onward, so ScopeMoat counts the path. That is its default policy, printed in the hook output as `restricted_hops=in_scope`. The result: the edit creates a new path from BI to checkout, and BI becomes a connected-to system, in modeled PCI DSS scope.
+Joining `orders-db-net` gives BI an open link to `orders-api`. `orders-api` already has a restricted link with `checkout-api`, which handles card data. The only recorded flow on that link sends tokens from `checkout-api` to `orders-api`. Whether `orders-api` can relay BI-originated traffic to `checkout-api` is not recorded, and the token flow alone does not show the link is one-way. ScopeMoat's default policy, printed in the hook output as `restricted_hops=in_scope`, treats an unverified restricted hop as potentially traversable. That is a conservative choice of ScopeMoat's, not a PCI Security Standards Council (PCI SSC) rule. Under that policy the edit creates a potential path from BI to checkout, and BI becomes a connected-to system, in modeled PCI DSS scope.
 
 ```mermaid
 ---
@@ -34,9 +34,9 @@ flowchart LR
   linkStyle 0 stroke:#d62728,stroke-width:3px
 ```
 
-The picture is drawn from Relate's query rows for this exact staged change (`gate --picture`). Red edge: the link the edit added. Red outline: card data environment (CDE).
+The picture is drawn from Relate's query rows for this exact staged change (`gate --picture`): the potential path under the default policy. Red edge: the link the edit added. Red outline: card data environment (CDE).
 
-The graph also answers the reviewer's next question. All 7 transit paths into the CDE before the edit, and BI's new one, cross the same restricted hop, `orders-api -> checkout-api`. Whether orders-api forwards other systems' traffic there is the one unrecorded fact that decides those systems' modeled scope, so it is the first fact to verify (step 5, run with Relate's own CLI).
+The graph also answers the reviewer's next question. All 7 transit paths into the CDE before the edit, and BI's new one, cross the same restricted hop, `orders-api -> checkout-api`. Whether orders-api forwards other systems' traffic there is the one unrecorded fact that decides whether those systems are confirmed in scope (confirming that it does not clears none of them on its own), so it is the first fact to verify (step 5, run with Relate's own CLI).
 
 ## Try it: about one minute from clone
 
@@ -70,7 +70,7 @@ git add deploy/compose.yaml
 git -c user.name=judge -c user.email=judge@example.com commit -m "BI reads order status"
 ```
 
-Git refuses the commit. The hook also lists a second new link, `bi-dashboards -- orders-db`. It opens no new path: `orders-db` already reached the CDE before the edit, and the output says so. Expected output (excerpt):
+Git refuses the commit: the hook enforces ScopeMoat's configured policy. The hook also lists a second new link, `bi-dashboards -- orders-db`. It opens no new path: `orders-db` already reached the CDE before the edit, and the output says so. Expected output (excerpt):
 
 ```
 VERDICT:  BLOCK: 1 system(s) enter scope, 0 move into the CDE
@@ -80,6 +80,8 @@ Relate path: bi-dashboards -> orders-api -> checkout-api  (Cypher on the Relate 
 Opened by:   bi-dashboards joins orders-db-net (new link bi-dashboards -- orders-api)
 Commit blocked by ScopeMoat (exit 1). Fix the change or ask for human review.
 ```
+
+ScopeMoat's default policy blocks this change because it treats the restricted hop from orders-api to checkout-api as potentially traversable. The only recorded flow sends tokens from checkout-api to orders-api. Whether orders-api can relay BI-originated traffic to checkout-api is unverified. Step 4 runs the same change under the `review` policy, which presumes nothing about that hop.
 
 Labels in the output: `[R4R]` and the other R codes are rule IDs from [Scoping rules](#scoping-rules) (R4R: reaches the CDE through a system whose own CDE access is restricted). `[RD]` marks a REVIEW REQUIRED result that depends on an unresolved fact. "v5" is the version of those rules.
 
@@ -127,7 +129,7 @@ Windows (PowerShell): use `py -3 -m venv .venv` and `.\.venv\Scripts\python.exe`
 
 Before the edit, BI's only link is to `data-warehouse` (`link: none` means no segmentation, an open link). `orders-api` has the one `restricted` link into `checkout-api` (zone `cde`).
 
-Why the edit is a BLOCK and the repair a PASS, and what PASS does not claim. Before the edit, BI is already UNRESOLVED, not out of scope. Its warehouse route, bi-dashboards -> data-warehouse -> customer-db -> crm -> orders-api -> checkout-api, crosses open links where nobody has recorded whether traffic is forwarded, so ScopeMoat holds that question open instead of guessing either way. The edit adds a confirmed path and moves BI from UNRESOLVED to OTHER (in scope): that change is the BLOCK. The repair adds no link, so BI stays exactly where it was before the edit. PASS means no modeled scope expansion, not that BI is out of scope; recording the forwarding facts on the warehouse route would settle BI either way. A hop with no relay record is presumed to forward only when it is restricted and the policy is `in_scope`, because a restricted link into the CDE exists to carry approved traffic there. The forwarding rule lives in the `WHERE` clause of `PATH_QUERY`, which `gate --explain` prints, and acceptance check C3 pins BI's three classes.
+Why the edit is a BLOCK and the repair a PASS, and what PASS does not claim. Before the edit, BI is already UNRESOLVED, not out of scope. Its warehouse route, bi-dashboards -> data-warehouse -> customer-db -> crm -> orders-api -> checkout-api, crosses open links where nobody has recorded whether traffic is forwarded, so ScopeMoat holds that question open instead of guessing either way. The edit adds a confirmed path and moves BI from UNRESOLVED to OTHER (in scope): that change is the BLOCK. The repair adds no link, so BI stays exactly where it was before the edit. PASS means no modeled scope expansion, not that BI is out of scope; recording the forwarding facts on the warehouse route would settle BI either way. A hop with no relay record is presumed to forward only when it is restricted and the policy is `in_scope`. That presumption is ScopeMoat's conservative default, not PCI SSC guidance: the recorded token flow from checkout-api to orders-api neither shows the link is one-way nor shows that orders-api can relay BI's traffic. The forwarding rule lives in the `WHERE` clause of `PATH_QUERY`, which `gate --explain` prints, and acceptance check C3 pins BI's three classes.
 
 Is that rule tuned to make the demo pass? Run the same change against a store built with the stricter setting, which presumes nothing about restricted hops:
 
@@ -136,7 +138,7 @@ Is that rule tuned to make the demo pass? Run the same change against a store bu
 .venv/bin/python -m scopemoat check review.rl changes/bi_to_orders.json
 ```
 
-Expected (exit 2): `REVIEW REQUIRED: 1 system(s) gain access whose effect on the CDE depends on unresolved evidence`, naming one fact: whether orders-api forwards traffic from bi-dashboards on to checkout-api. The change does not pass under either setting. The setting decides only whether that one unrecorded fact is presumed (BLOCK) or must be established first (REVIEW), and it is the same hop step 5 ranks first. The message's "could go from OUT to OTHER" compares classes on recorded facts alone: on those, BI is out of scope before the edit and in scope after it; counting the unrecorded facts on its warehouse route, it was already UNRESOLVED, as above. `review.rl` is a new, git-ignored file; `graph/brightline.rl` is not touched. Acceptance check C4 pins this result.
+Expected (exit 2): `REVIEW REQUIRED: 1 system(s) gain access whose effect on the CDE depends on unresolved evidence`, naming one fact: whether orders-api forwards traffic from bi-dashboards on to checkout-api. In plain words, the missing fact is: can orders-api relay BI-originated traffic to checkout-api over the restricted link? The change does not pass under either setting. The setting decides only whether that one unrecorded fact is presumed (BLOCK) or must be established first (REVIEW), and it is the same hop step 5 ranks first. The message's "could go from OUT to OTHER" compares classes on recorded facts alone: on those, BI is out of scope before the edit and in scope after it; counting the unrecorded facts on its warehouse route, it was already UNRESOLVED, as above. `review.rl` is a new, git-ignored file; `graph/brightline.rl` is not touched. Acceptance check C4 pins this result.
 
 5. Which unresolved forwarding fact should a reviewer verify first? Export the pre-edit Brightline snapshot as a Relate file, then ask Relate's own CLI:
 
@@ -200,11 +202,11 @@ The two things only the graph form makes inspectable in this demo: the `changes`
 |---|---|
 | Which network links the staged Compose file adds | Python (`scopemoat/compose.py`), from Compose networks shared by two services |
 | Which systems reach card data through other systems, over hops that can carry traffic onward, and by which path | Relate: one Cypher 25 query (`PATH_QUERY`, `scopemoat/reach.py`) over the graph in `graph/brightline.rl`, before and after the change |
-| Which edit opened the new path | Relate's row (`changes` column) |
+| Which edit opened the new potential path | Relate's row (`changes` column) |
 | That BI entering scope means BLOCK, and the other scoping rules (card data systems, direct connections, security services, missing evidence to REVIEW REQUIRED) | Python rules engine (`scopemoat/rules_v5.py`, mapped to the PCI SSC scoping guidance) |
 | Refusing the commit | Git, through the local pre-commit hook (exit 1; `git commit --no-verify` skips it) |
 
-Why the graph matters here: on this exact change, a one-hop check and a plain reachability check both PASS. The BLOCK comes from the forwarding rule: which hops can carry traffic onward, read from each link's properties. Relate holds those properties in a file in the repo and answers the path question in one Cypher query. The same query and the same file serve the commit hook, the `--explain` output, the diagram above, the read-only MCP server and the browser explorer (Relate's WebAssembly build).
+Why the graph matters here: on this exact change, a one-hop check and a plain reachability check both PASS. The BLOCK comes from the default policy's forwarding rule: which hops can carry traffic onward, read from each link's properties, with an unverified restricted hop treated as potentially traversable. Relate holds those properties in a file in the repo and answers the path question in one Cypher query. The same query and the same file serve the commit hook, the `--explain` output, the diagram above, the read-only MCP server and the browser explorer (Relate's WebAssembly build).
 
 What happens without Relate, in two separate experiments on the decisive check (`changes/bi_to_orders.json`, the same new link as the staged edit). Run them with `.venv/bin/python experiments/relate_ablation.py shipped|no_relate|python_transit`:
 - Removing Relate changes the shipped verdict. The hook cannot answer the path question, so it returns REVIEW REQUIRED (exit 2) instead of BLOCK. It still refuses the commit, and the path and "Opened by" evidence disappear.
@@ -354,7 +356,7 @@ The Brightline baseline is a single-file Relate store committed to this repo: `g
 
 ### Setup choice: restricted hops
 
-PCI counts systems that reach the CDE through another system, such as a jump server, as connected-to, and its guidance starts from "everything is in scope until verified otherwise". ScopeMoat asks one setup question about it, stored in the baseline:
+PCI counts systems that reach the CDE through another system, such as a jump server, as connected-to, and its guidance starts from "everything is in scope until verified otherwise". Whether an application hop like orders-api -> checkout-api relays another system's traffic is a fact to verify, not something the guidance decides. ScopeMoat asks one setup question about it, stored in the baseline:
 
 - `in_scope` (default): a system that reaches, over open links, a system whose own CDE access is restricted is connected-to (rule R4R).
 - `review`: the same system is REVIEW REQUIRED, and the review names the restricted link.

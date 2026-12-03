@@ -376,6 +376,12 @@ python -m scopemoat build-store --force --policy in_scope   # or --policy review
 The policy lives in `graph/brightline.rl`, so changing it is a baseline change: the commit gate returns REVIEW REQUIRED, a human reviews it, and it is committed on its own (`git commit --no-verify`, the documented escape for reviewed baseline changes).
 - Check a change against it: `python -m scopemoat check graph/brightline.rl changes/pan_to_warehouse.json`
 
+## Pull request check (GitHub Actions)
+
+The same gate runs on every pull request (`.github/workflows/scopemoat.yml`). The job checks out the base branch, so the engine, the Relate store and the baseline `deploy/compose.yaml` all come from it, stages the pull request's changes on top, and runs `python -m scopemoat gate` unchanged (`ci/pr_check.py`). The check's result is the gate's own exit code: PASS succeeds; BLOCK, REVIEW REQUIRED and ERROR fail.
+
+The result is posted on the pull request as a comment (one per run, so the timeline keeps BLOCK and then PASS) and in the job summary. It shows the potential path as a diagram drawn from Relate's rows, the full gate output, and, when the default policy blocks, the same change judged under the `review` policy with the facts a reviewer would need to verify. On the demo, the proposed change fails with the path bi-dashboards -> orders-api -> checkout-api, and the recorded warehouse repair pushed to the same pull request passes. To make the check a merge blocker, mark it as required in the repository's branch protection settings.
+
 ## The commit gate (local pre-commit check)
 
 `deploy/compose.yaml` describes Brightline's app tier. Two services on the same compose network can reach each other, so each shared network is an open link in the graph.

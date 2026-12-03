@@ -504,6 +504,12 @@ On 40 frozen cases ScopeMoat never passed a change the answer key blocks or hold
 - `blind/`, `t3/runs/` and `t4/runs/` are the audit record: frozen inputs, answers and results, kept byte-for-byte at the commits cited in `EVIDENCE.md`, including the entrant's working notes.
 - The package was renamed from `scopeguard` on Dec 1, 2026. `scopeguard/` is a compatibility alias (the same module objects) so frozen scripts and hooks written before the rename still run; new commands use `scopemoat`.
 
-## License
+## License and notices
 
-Apache License 2.0; see `LICENSE`. The license covers the code. It grants no rights to the ScopeMoat name.
+Copyright 2026 Daniel L. Ziegler. Licensed under the Apache License 2.0; see `LICENSE` and `NOTICE`. The license covers the code. It grants no rights to the ScopeMoat name.
+
+- Provided as is, without warranty (Apache License 2.0, sections 7 and 8).
+- A scoping aid, not legal, compliance or QSA advice, and not a PCI DSS assessment. PASS means "no modeled scope expansion", never "compliant".
+- All companies, systems and data in this repository are fictional. No real company, person or network is modeled.
+- Built for the Relate by Neo4j Hackathon. Not affiliated with, sponsored by or endorsed by Neo4j, Inc. Neo4j is a trademark of Neo4j, Inc.
+- PCI DSS is a trademark of the PCI Security Standards Council, which has not reviewed or endorsed this project.

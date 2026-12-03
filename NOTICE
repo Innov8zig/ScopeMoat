@@ -1,0 +1,10 @@
+ScopeMoat
+Copyright 2026 Daniel L. Ziegler
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party components, each under its own license:
+- relate-db 1.4.0 and the Relate WebAssembly build vendored in explorer/ (Relate by Neo4j, Apache License 2.0)
+- PyYAML 6.0.3 (MIT License)
+
+Not affiliated with, sponsored by or endorsed by Neo4j, Inc. or the PCI Security Standards Council.

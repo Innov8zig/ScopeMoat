@@ -269,6 +269,9 @@ def main(argv=None):
     if argv and argv[0] in ("gate", "install-hook"):
         from scopemoat import gate
         return gate.main(argv if argv[0] == "install-hook" else argv[1:])
+    if argv and argv[0] in ("export-reach", "chokepoints"):
+        from scopemoat import chokepoints
+        return chokepoints.main(argv)
     if argv and argv[0] == "suggest":
         from scopemoat import suggest
         return suggest.main(argv[1:])

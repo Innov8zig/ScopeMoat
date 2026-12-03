@@ -21,3 +21,4 @@ t3/.ledger.json.tmp
 # clean-checkout replay outputs (python -m t3.clean_replay)
 replay_out/
 blind/baselines/results_rerun.json
+reach.rl

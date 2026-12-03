@@ -1516,7 +1516,7 @@ check("B1 150-system environment: worst-case scope computed in under 5 seconds",
 # ---- L: the rename to ScopeMoat (Dec 1, 2026). The pre-rename name 'scopeguard' stays usable: frozen prototypes,
 # replay scripts and hooks installed before the rename import or run it. There is one implementation (scopemoat/).
 import importlib  # noqa: E402
-_LMODS = ("cli", "compose", "engine", "environment", "gate", "generator", "mcp", "picture", "reach", "rules_v5", "store", "suggest")
+_LMODS = ("cli", "compose", "engine", "environment", "gate", "generator", "mcp", "picture", "reach", "rules_v5", "store", "suggest", "chokepoints")
 _same = [(m, importlib.import_module("scopeguard." + m) is importlib.import_module("scopemoat." + m)) for m in _LMODS]
 check("L1 every scopeguard module is the scopemoat module itself (one implementation; a patch through the old name "
       "patches the engine ScopeMoat runs)",
@@ -1736,6 +1736,50 @@ check("S6 suggest: a repeated --consumer or --candidates is a one-line usage err
       and "rule R2: unrestricted connectivity to card data system (bi-dashboards -> token-vault)" in _s6t
       and "Relate path: none new" not in _s6t,
       f"{[(p.returncode, p.stdout.strip()[:60]) for p in _s6]}; exit {_s6w.returncode}; {_s6t[:120]}")
+
+# ---- C: chokepoints (Dec 3, 2026). Read-only: the shared transit hop on the pre-edit baseline, and one hypothetical
+# forwarding fact rerun through the classifier on a throwaway copy. The published query is queries/chokepoint.cypher.
+import tempfile as _ctmp  # noqa: E402
+_cdir = _ctmp.mkdtemp(prefix="acc-chokepoints-")
+try:
+    _csha0 = store.sha256(STORE)
+    _cexp = os.path.join(_cdir, "reach.rl")
+    _ce1 = subprocess.run([sys.executable, "-m", "scopemoat", "export-reach", STORE, _cexp], cwd=HERE,
+                          capture_output=True, text=True, encoding="utf-8", timeout=300)
+    _ce2 = subprocess.run([sys.executable, "-m", "scopemoat", "export-reach", STORE, _cexp], cwd=HERE,
+                          capture_output=True, text=True, encoding="utf-8", timeout=300)
+    _cq = relate.connect(_cexp, read_only=True)
+    with open(os.path.join(HERE, "queries", "chokepoint.cypher"), encoding="utf-8") as _cf:
+        _crows = [dict(r) for r in _cq.execute(_cf.read())]
+    _cq.close()
+    _cseven = ["crm", "customer-db", "erp", "fraud-scoring", "fulfillment", "orders-db", "refund-service"]
+    _ctop = _crows[0] if _crows else {}
+    check("C1 export-reach writes the pre-edit REACH evidence to a new Relate file, refuses to overwrite it, and leaves "
+          "the store byte-identical; the published chokepoint query finds orders-api->checkout-api shared by all 7 "
+          "transit paths, from exactly the 7 transit systems",
+          _ce1.returncode == 0 and _ce2.returncode == 3 and "never overwrites" in _ce2.stdout
+          and store.sha256(STORE) == _csha0 and _ctop.get("hop") == "orders-api->checkout-api"
+          and _ctop.get("paths_through") == _ctop.get("total_paths") == 7 and sorted(_ctop.get("sources", [])) == _cseven,
+          f"export exit {_ce1.returncode}, re-export exit {_ce2.returncode}; top {_ctop.get('hop')} "
+          f"{_ctop.get('paths_through')}/{_ctop.get('total_paths')} {sorted(_ctop.get('sources', []))}")
+    _cw = subprocess.run([sys.executable, "-m", "scopemoat", "chokepoints", STORE, "--what-if-no-forward",
+                          "orders-api->checkout-api"], cwd=HERE, capture_output=True, text=True, encoding="utf-8",
+                         timeout=300)
+    import re as _cre  # noqa: E402
+    _cmoves = all(_cre.search(rf"\n  {n}\s+OTHER -> UNRESOLVED\n", _cw.stdout) for n in _cseven)
+    check("C2 what-if (orders-api does not forward into checkout-api): the 7 transit systems move OTHER -> UNRESOLVED, "
+          "not OUT; orders-api stays OTHER; totals OTHER 13 -> 6, UNRESOLVED 9 -> 16; store unchanged; the gate's "
+          "verdict on the BI change is still BLOCK",
+          _cw.returncode == 0 and _cmoves and _cre.search(r"OTHER\s+13 -> 6", _cw.stdout)
+          and _cre.search(r"UNRESOLVED\s+9 -> 16", _cw.stdout) and _cre.search(r"OUT\s+0 -> 0", _cw.stdout)
+          and _cre.search(r"orders-api\s+OTHER -> OTHER", _cw.stdout)
+          and "transit set: yes" in _cw.stdout and store.sha256(STORE) == _csha0
+          and "VERDICT:  BLOCK" in subprocess.run([sys.executable, "-m", "scopemoat", "check", STORE,
+                                                    "changes/bi_to_orders.json"], cwd=HERE, capture_output=True,
+                                                   text=True, encoding="utf-8", timeout=300).stdout,
+          f"exit {_cw.returncode}; seven moved {_cmoves}; store {store.sha256(STORE)[:12]}")
+finally:
+    shutil.rmtree(_cdir, ignore_errors=True)
 
 print("[RECORD] T3 agent repair: t3/runs/20261130T025027Z_bi_order_status (replay: python -m t3.clean_replay)")
 print("[RECORD] T4 benchmark: t4/runs/live1/README.md (one paid batch, blind-scored; arm B did not win)")

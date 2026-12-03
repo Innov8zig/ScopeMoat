@@ -3,3 +3,7 @@
 
 # Relate WebAssembly build (explorer/vendor): binary
 *.wasm binary
+
+# Recorded benchmark runs: the rescore rewrites them with LF, so check them out with LF on every platform
+# (a CRLF checkout made verify.py report report.json as changed on Windows).
+t4/runs/** text eol=lf

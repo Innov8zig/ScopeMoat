@@ -181,7 +181,7 @@ Totals: OTHER 13 to 6, UNRESOLVED 9 to 16, CDE 8 to 8, OUT 0 to 0. The seven are
 relate --database graph/brightline.rl --read-only "$(cat queries/card_data_reappears.cypher)"
 ```
 
-Expected, one row:
+Expected: one row. In a terminal the CLI prints it as a table with the columns `vault`, `reappears_in`, `role` and `zone`; piped, it prints:
 
 ```
 {"vault":"token-vault","reappears_in":"chargeback-tool","role":"dispute handling, reads PAN","zone":"cde"}
@@ -496,6 +496,7 @@ On 40 frozen cases ScopeMoat never passed a change the answer key blocks or hold
 - Claude (Anthropic) helped write and test the code and documents, and claude-sonnet-5-5 is the coding agent under test in the recorded run (`t3/`) and the benchmark (`t4/`).
 - ChatGPT (OpenAI) reviewed the engine, the Relate integration and the rename in hostile review rounds, and assisted the entrant's blind-review answers (`blind/CRITERIA.md`, `blind/README.md`).
 - Codex (OpenAI) independently re-ran the benchmark scorer's freeze candidates during the T4 freeze review, alongside the entrant, before the scorer was frozen.
+- The entrant ran the Try it steps above from a clean clone on Windows PowerShell before submission. The demo video labels the recorded agent run as a recorded replay.
 - No model decides a verdict: Relate finds transit paths over hops ScopeMoat's rules mark as able to carry traffic onward, and Python applies the scoping policy.
 
 ## Repository notes

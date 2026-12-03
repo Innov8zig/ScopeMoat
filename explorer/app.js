@@ -6,7 +6,7 @@ const ZONE_LABEL = { office: "office", marketing: "marketing", analytics: "analy
                      app: "applications", dmz: "DMZ", cde: "CDE" };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const TAB = { proposal: "1. Proposed change", repair: "2. Agent's repair", review: "3. Missing evidence" };
+const TAB = { proposal: "1. Proposed change", repair: "2. Agent's repair", review: "3. Missing evidence (segmented variant)" };
 
 let data, current, live = null;
 

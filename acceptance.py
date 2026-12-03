@@ -1516,7 +1516,7 @@ check("B1 150-system environment: worst-case scope computed in under 5 seconds",
 # ---- L: the rename to ScopeMoat (Dec 1, 2026). The pre-rename name 'scopeguard' stays usable: frozen prototypes,
 # replay scripts and hooks installed before the rename import or run it. There is one implementation (scopemoat/).
 import importlib  # noqa: E402
-_LMODS = ("cli", "compose", "engine", "environment", "gate", "generator", "mcp", "picture", "reach", "rules_v5", "store")
+_LMODS = ("cli", "compose", "engine", "environment", "gate", "generator", "mcp", "picture", "reach", "rules_v5", "store", "suggest")
 _same = [(m, importlib.import_module("scopeguard." + m) is importlib.import_module("scopemoat." + m)) for m in _LMODS]
 check("L1 every scopeguard module is the scopemoat module itself (one implementation; a patch through the old name "
       "patches the engine ScopeMoat runs)",
@@ -1677,6 +1677,32 @@ check("M3 MCP query_graph is read-only: Relate rejects a write, reads work, and 
 _t7, _e7 = _mtext(7)
 check("M4 MCP describe_system on an unknown system is an error, never an empty success",
       _e7 and "No system named" in _t7, _t7[:120])
+
+# S: suggest. Relate proposes the safe repair: each candidate source is judged with the same evaluate path as check.
+_scmd = [sys.executable, "-m", "scopemoat", "suggest", "graph/brightline.rl", "--consumer", "bi-dashboards",
+         "--candidates", "orders-api,data-warehouse"]
+_ssha = store.sha256(_mstore)
+_sp = subprocess.run(_scmd, cwd=_MROOT, capture_output=True, text=True, encoding="utf-8", env=_menv, timeout=300)
+_sl = {l.split(":", 1)[0]: l for l in _sp.stdout.splitlines() if l.startswith(("orders-api:", "data-warehouse:"))}
+check("S1 suggest on Brightline (consumer bi-dashboards): orders-api BLOCKs with Relate's path bi-dashboards -> "
+      "orders-api -> checkout-api; data-warehouse PASSes on the existing link and is the candidate that adds no scope",
+      _sp.returncode == 0
+      and _sl.get("orders-api", "").startswith("orders-api: BLOCK  enters scope: bi-dashboards  ")
+      and "Relate path: bi-dashboards -> orders-api -> checkout-api" in _sl.get("orders-api", "")
+      and _sl.get("data-warehouse", "").startswith("data-warehouse: PASS  enters scope: none  Relate path: none new")
+      and "existing open link, adds nothing" in _sl.get("data-warehouse", "")
+      and "Adds no modeled scope: data-warehouse\n" in _sp.stdout,
+      f"exit {_sp.returncode}; {list(_sl.values())}")
+check("S2 suggest never writes the store: graph/brightline.rl is byte-identical after the run",
+      store.sha256(_mstore) == _ssha, f"store sha {store.sha256(_mstore)[:12]} (was {_ssha[:12]})")
+_sbad = [subprocess.run(_scmd[:5] + a, cwd=_MROOT, capture_output=True, text=True, encoding="utf-8", env=_menv, timeout=300)
+         for a in (["--consumer", "no-such-system", "--candidates", "orders-api"],
+                   ["--consumer", "bi-dashboards", "--candidates", "orders-api,no-such-system"])]
+check("S3 suggest with an unknown consumer or candidate is a usage error: exit 3, one line naming the system, no traceback",
+      all(p.returncode == 3 and len((p.stdout + p.stderr).strip().splitlines()) == 1
+          and (p.stdout + p.stderr).startswith("ERROR: unknown system(s)") and "no-such-system" in p.stdout
+          and "Traceback" not in p.stdout + p.stderr for p in _sbad),
+      f"{[(p.returncode, (p.stdout + p.stderr).strip()[:90]) for p in _sbad]}")
 
 print("[RECORD] T3 agent repair: t3/runs/20261130T025027Z_bi_order_status (replay: python -m t3.clean_replay)")
 print("[RECORD] T4 benchmark: t4/runs/live1/README.md (one paid batch, blind-scored; arm B did not win)")

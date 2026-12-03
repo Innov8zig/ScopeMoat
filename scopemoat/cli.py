@@ -16,6 +16,9 @@
       Judge the staged deploy/compose.yaml against HEAD (see scopemoat/gate.py).
   python -m scopemoat install-hook
       Install the gate as this repository's git pre-commit hook (a local check).
+  python -m scopemoat suggest STORE.rl --consumer SYSTEM --candidates A,B,...
+      For each candidate source, judge "consumer gets an open link to it" with
+      the same engine as check (see scopemoat/suggest.py). Read-only.
 
 Exit codes: 0 PASS (no modeled scope expansion), 1 BLOCK, 2 REVIEW REQUIRED,
 3 ERROR. Any error exits 3 and never prints PASS.
@@ -264,6 +267,9 @@ def main(argv=None):
     if argv and argv[0] in ("gate", "install-hook"):
         from scopemoat import gate
         return gate.main(argv if argv[0] == "install-hook" else argv[1:])
+    if argv and argv[0] == "suggest":
+        from scopemoat import suggest
+        return suggest.main(argv[1:])
     if argv and argv[0] == "build-store":
         rest, policy, force = argv[1:], engine_default_policy(), False
         args = []

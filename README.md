@@ -39,6 +39,10 @@ To see the relationships behind that verdict, run `.venv/bin/python -m scopemoat
 
 No install at all: https://innov8zig.github.io/ScopeMoat/explorer/ runs the same query in Relate's WebAssembly build in your browser (details below). Every published claim at once: `.venv/bin/python verify.py`.
 
+### Ask Relate for the safe repair
+
+`.venv/bin/python -m scopemoat suggest graph/brightline.rl --consumer bi-dashboards --candidates orders-api,data-warehouse` judges each candidate source as "the consumer gets an open link to it" (an existing open link is reused and adds nothing), with the same engine and Relate query as `check`, and never writes the store. It prints `orders-api: BLOCK` with `Relate path: bi-dashboards -> orders-api -> checkout-api`, `data-warehouse: PASS` (existing link), then `Adds no modeled scope: data-warehouse`. suggest does not know which candidate actually serves the data; the operator confirms the candidate can answer the query. Exit codes: 0 when some candidate adds no modeled scope, 1 when none does, 3 on a usage error or ERROR.
+
 ## What Relate does, and what the rules do
 
 PCI DSS applies to systems that store, process or transmit card data, and to the systems connected to them, so scope is a reachability question: what can reach card data, and through which systems. Scope grows through small changes nobody reviews for it, and AI coding agents now make those changes in seconds.

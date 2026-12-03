@@ -17,51 +17,54 @@ flowchart LR
   linkStyle 0 stroke:#d62728,stroke-width:3px
 ```
 
-The change ScopeMoat blocks in the demo: one new network attachment gives the BI dashboards a path to the checkout API, which would pull the dashboards into PCI scope. Relate found the path, and the commit gate refused the change.
+The change in the demo: one new network attachment gives the BI dashboards a path to the checkout API, which would pull them into PCI scope. Relate's Cypher finds that path, the rules turn it into BLOCK, and Git's pre-commit hook refuses the commit.
 
-## Why it exists
+## Try it: the whole story in three commands
 
-PCI DSS applies to systems that store, process or transmit card data, and to the systems connected to them. Scope grows through small changes nobody reviews for it: one new network link, one new data flow. AI coding agents now make those changes in seconds.
+```
+git clone https://github.com/Innov8zig/ScopeMoat && cd ScopeMoat
+python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m t3.clean_replay t3/runs/20261130T025027Z_bi_order_status/trace.json
+```
 
-## What it does
+Windows (PowerShell): `py -3 -m venv .venv`, then `.\.venv\Scripts\python.exe -m pip install -r requirements.txt` and `.\.venv\Scripts\python.exe -m t3.clean_replay t3\runs\20261130T025027Z_bi_order_status\trace.json`. Use the venv's interpreter on Windows; a bare `python` may open the Microsoft Store alias. Tested with Python 3.13 on Linux and 3.14 on Windows 11; no git identity, API key or network needed.
 
-- Keeps a merchant's systems, network links, data flows and segmentation evidence in a Relate graph, stored as one file in this repo.
-- Checks a staged change before the commit lands (a local pre-commit hook), using deterministic rules mapped to the PCI SSC scoping and segmentation guidance.
-- Answers with a verdict and the path behind it: BLOCK when the known facts show scope growing, REVIEW REQUIRED when evidence is missing, PASS otherwise. A PASS means "no modeled scope expansion", never "compliant".
+The replay runs a recorded AI agent session through ScopeMoat's real pre-commit hook in a clean checkout:
 
-## Who it is for
+1. The hook refuses the proposed change (BLOCK, `git commit exit 1`) and prints `Relate path: bi-dashboards -> orders-api -> checkout-api` with `Opened by: bi-dashboards joins orders-db-net`.
+2. The agent's recorded repair (read order status from the warehouse replica, leave the orders network) goes through the same hook and commits (PASS).
+3. Nine `[PASS]` lines check the exact path, the opening edit and the repair; tracked files are unchanged.
 
-- Engineering teams at merchants and payment companies whose AI agents edit infrastructure
-- Compliance leads who need to see what a change does to scope before an assessment
-- QSAs who want each result traced to a relationship and a rule
+To see the relationships behind that verdict, run `.venv/bin/python -m scopemoat check graph/brightline.rl changes/bi_to_orders.json --explain`. It prints the Cypher query, its parameters and Relate's rows: 7 systems reach the cardholder data environment through other systems before the change, 8 after, and the new row is `bi-dashboards -> orders-api -> checkout-api`.
 
-## Why the graph decides
+No install at all: https://innov8zig.github.io/ScopeMoat/explorer/ runs the same query in Relate's WebAssembly build in your browser (details below). Every published claim at once: `.venv/bin/python verify.py`.
 
-Scope is a reachability question: what can reach card data, and through which systems. Relate's Cypher finds that path, and deterministic rules decide what it means. ScopeMoat never asks an AI whether a system is in scope. Same input, same answer, every run.
+## What Relate does, and what the rules do
 
-Status: work in progress for the Relate by Neo4j Hackathon (deadline Dec 11, 2026). The package was renamed from `scopeguard` on Dec 1, 2026; `python -m scopeguard` still works for scripts and hooks written before then. All company names and data are fictional.
+PCI DSS applies to systems that store, process or transmit card data, and to the systems connected to them, so scope is a reachability question: what can reach card data, and through which systems. Scope grows through small changes nobody reviews for it, and AI coding agents now make those changes in seconds.
 
-## Try it
+- Relate holds the merchant's systems, network links, data flows and segmentation evidence as one graph file in this repo (`graph/brightline.rl`, relate-db 1.4.0).
+- On each commit the gate writes the change into an in-memory copy of that graph and runs one Cypher query (a quantified path pattern) before and after. Relate returns which systems reach the cardholder data environment through other systems, and by which path. That path is the evidence printed with every BLOCK it causes.
+- A deterministic Python rules engine (v5, mapped to the PCI SSC scoping and segmentation guidance) applies the other rules: card data systems, direct connections, security services, and the searches that turn missing evidence into REVIEW REQUIRED. No AI decides whether a system is in scope. Same input, same answer, every run.
+- Verdicts: BLOCK when the known facts show scope growing, REVIEW REQUIRED when evidence is missing, PASS otherwise. PASS means "no modeled scope expansion", never "compliant".
 
-Prerequisites, as tested (Windows 11 with PowerShell 5.1, and Linux):
+For engineering teams whose AI agents edit infrastructure at merchants and payment companies, compliance leads who need to see what a change does to scope before an assessment, and QSAs who want each result traced to a relationship and a rule. All company names and data are fictional.
 
-- Python 3.14 (any Python that relate-db 1.4.0 publishes a wheel for should work; Windows x64 and macOS ARM64 are tested by the Relate project, an Intel Mac may need a source build)
-- Git, for the commit gate. On Windows, Git for Windows supplies the `sh` that runs hooks.
-- Optional: the Relate CLI, to inspect the store by hand (`irm https://relatedb.ai/install.ps1 | iex` on Windows, `curl -sSfL https://relatedb.ai/install.sh | bash` elsewhere)
+## Explore it in your browser (no install)
 
-On Windows, run every command with the venv's interpreter (`.\.venv\Scripts\python.exe`); a bare `python` may open the Microsoft Store alias.
-
-### Explore it in your browser (no install)
-
-Open https://innov8zig.github.io/ScopeMoat/explorer/ . Relate's WebAssembly build (1.4.0) runs in the tab. Pick the proposed change (BLOCK), the agent's repair (PASS) or the missing-evidence case (REVIEW REQUIRED): the page writes the same REACH evidence the commit gate writes, runs the same Cypher query, and checks every row against the rows relate-db returned to the engine. Click a system to ask Relate what it can reach, or run your own Cypher on the candidate graph. The verdicts shown are the engine's recorded output; the page re-runs the Relate step only.
+Open https://innov8zig.github.io/ScopeMoat/explorer/ . Relate's WebAssembly build (1.4.0) runs in the tab. Pick the proposed change (BLOCK), the agent's repair (PASS) or the missing-evidence case (REVIEW REQUIRED): the page writes the same REACH evidence the commit gate writes, runs the same Cypher query, and checks every row against the rows relate-db returned to the engine. Click a system to ask Relate what it can reach, or run your own Cypher on the candidate graph. The verdicts shown are the engine's recorded output; the page re-runs the Relate step only, and it replays recorded scenarios rather than judging new edits.
 
 Offline, from a clone: `python -m http.server 8000` in the repo, then open http://localhost:8000/explorer/ (a page opened as a local file cannot load WebAssembly).
 
 How it stays honest: `python -m explorer.build_export` records each scenario from the real engine at your checkout (`--check` exits 1 if the committed data is stale), and `node explorer/parity.mjs` runs every recorded state through the same WebAssembly file the page loads (expected: `Parity: 6/6 states identical`). The vendored Relate build is the unmodified `@relate/relate-wasm` 1.4.0 package (Apache-2.0; `relate_bg.wasm` sha256 begins `ea63227921a9`).
 
-### Verify every published claim (one command after cloning and installing)
+## Verify every published claim
 
-`python verify.py` (Windows: `.\.venv\Scripts\python.exe verify.py`) runs each claim's own check with a hard timeout and prints one line per check: the decisive path (BLOCK, exit 1), the recorded agent run's clean replay (9 checks), the REVIEW REQUIRED case (exit 2), the T4 rescore (byte-identical report), the explorer data, and the browser parity check (skipped if Node.js is not installed). No API key, no network, no spend; tracked files stay unchanged. Expected last line: `verify: PASS (0 failed)`.
+`python verify.py` (Windows: `.\.venv\Scripts\python.exe verify.py`) runs each claim's own check with a hard timeout and prints one line per check: the decisive path (BLOCK, exit 1), the recorded agent run's clean replay (9 checks), the REVIEW REQUIRED case (exit 2), the benchmark rescore (byte-identical report), the explorer data, and the browser parity check (skipped if Node.js is not installed). No API key, no network, no spend; tracked files stay unchanged. Expected last line: `verify: PASS (0 failed)`.
+
+## Step by step
+
+Prerequisites: Python 3.13 or 3.14 (any Python that relate-db 1.4.0 publishes a wheel for should work; Windows x64 and macOS ARM64 are tested by the Relate project, an Intel Mac may need a source build); Git for the commit gate (on Windows, Git for Windows supplies the `sh` that runs hooks); optionally the Relate CLI to inspect the store by hand (`irm https://relatedb.ai/install.ps1 | iex` on Windows, `curl -sSfL https://relatedb.ai/install.sh | bash` elsewhere).
 
 ### See the decisive path (one command after cloning and installing)
 
@@ -118,7 +121,7 @@ git clone https://github.com/Innov8zig/ScopeMoat.git
 cd ScopeMoat
 python3 -m venv .venv                                       # Windows: python -m venv .venv (or py -3 -m venv .venv)
 .venv/bin/python -m pip install -r requirements.txt        # Windows: .\.venv\Scripts\python.exe -m pip ...
-.venv/bin/python demo.py                                   # six verdicts; step 6 reads graph/brightline.rl
+.venv/bin/python demo.py                                   # five verdicts (BLOCK and REVIEW REQUIRED); steps 4-5 read graph/brightline.rl
 .venv/bin/python acceptance.py                             # last line: Required: N passed, 0 failed.
 .venv/bin/python -m scopemoat install-hook                # then try a risky compose change (below)
 ```
@@ -222,7 +225,7 @@ It fails closed. These all block the commit:
 
 This is a local check. `git commit --no-verify` skips it, and it does not enforce merges.
 
-## Design principle: the graph decides
+## Design principle: no AI decides scope
 
 ScopeMoat never asks an AI whether a system is in PCI scope. Every verdict comes from deterministic rules over the Relate graph, with the path behind it. Same input, same answer, every time.
 
@@ -230,7 +233,7 @@ The agent does what AI is good at. It reads its own code change, asks ScopeMoat 
 
 ## Scoping rules
 
-Since Nov 29, 2026 the engine runs the v5 rules (`scopemoat/rules_v5.py`, defined in `blind/v5/README.md` and `blind/v4/FORMAT.md`): one rule for every system. A change is REVIEW REQUIRED if some plausible resolution of the unknown facts (a missing segmentation direction, whether a system forwards traffic onward, an unrecorded operation, whether a system can affect a security service) makes the change raise a system's class against the baseline under the same resolution, and BLOCK if the known facts already establish it. Flat zones give reachability; an unrecorded relay is an unknown, never a route. The findings keep the rule labels below where a known basis applies, and use RD for a finding that depends on unknown facts, which the report lists. The table below is the basis vocabulary; the full v5 definitions are in blind/v5. This section is rewritten with the final README.
+Since Nov 29, 2026 the engine runs the v5 rules (`scopemoat/rules_v5.py`, defined in `blind/v5/README.md` and `blind/v4/FORMAT.md`): one rule for every system. A change is REVIEW REQUIRED if some plausible resolution of the unknown facts (a missing segmentation direction, whether a system forwards traffic onward, an unrecorded operation, whether a system can affect a security service) makes the change raise a system's class against the baseline under the same resolution, and BLOCK if the known facts already establish it. Flat zones give reachability; an unrecorded relay is an unknown, never a route. The findings keep the rule labels below where a known basis applies, and use RD for a finding that depends on unknown facts, which the report lists. The table below is the basis vocabulary; the full v5 definitions are in blind/v5.
 
 Each rule maps to the PCI SSC Information Supplement "Guidance for PCI DSS Scoping and Network Segmentation" v1.1 (May 2017), Section 3, and the PCI DSS v4.0.1 glossary definition of the CDE.
 
@@ -286,13 +289,26 @@ These are deliberate simplifications. Each one is a reason a real scoping exerci
 ## Environments
 
 - `demo`: Brightline Outfitters, 30 systems, for the walkthrough.
-- `bench`: the same core plus 8 generated business units (150 systems, seed 42), for the benchmark. One unit hides a forgotten card data export, as real environments often do.
+- `bench`: the same core plus 8 generated business units (150 systems, seed 42), for the performance check (acceptance B1). One unit hides a forgotten card data export, as real environments often do.
 
-## Coming next
+## Benchmark
 
-- Benchmark: the same agent with and without ScopeMoat's gate output (tasks frozen in `blind/t4/`). One paid batch, blind-scored: no unsafe ships in either arm, and access to the gate output cost three safe deliveries on one task; arm B did not win under the frozen rule. Record: `t4/runs/live1/README.md`
-- Year-over-year scope drift diff between two graph files
-- Browser demo (no install)
+The same agent (claude-sonnet-5-5) with and without ScopeMoat's gate output, on 12 frozen tasks (`blind/t4/`), 3 repeats per arm, one paid batch, blind-scored. Neither arm shipped an unsafe change (0 of 36 each), so the benchmark could not show a safety gain, and access to the gate output cost three safe deliveries on one task, where the gate asked for review on a design the answer key rates safe. Under the frozen win rule, the arm with the gate output did not win. Record and a no-cost rescore: `t4/runs/live1/README.md`.
+
+## Not built
+
+- Year-over-year scope drift diff between two graph files.
+
+## How this was built (AI use)
+
+- Claude (Anthropic) helped write and test the code and documents, and claude-sonnet-5-5 is the coding agent under test in the recorded run (`t3/`) and the benchmark (`t4/`).
+- ChatGPT (OpenAI) reviewed the engine, the Relate integration and the rename in hostile review rounds, and assisted the entrant's blind-review answers (`blind/CRITERIA.md`, `blind/README.md`).
+- No model decides a verdict: every scope verdict comes from deterministic rules (Cypher for transit reachability, Python for the policy).
+
+## Repository notes
+
+- `blind/`, `t3/runs/` and `t4/runs/` are the audit record: frozen inputs, answers and results, kept byte-for-byte at the commits cited in `EVIDENCE.md`, including the entrant's working notes.
+- The package was renamed from `scopeguard` on Dec 1, 2026. `scopeguard/` is a compatibility alias (the same module objects) so frozen scripts and hooks written before the rename still run; new commands use `scopemoat`.
 
 ## License
 

@@ -93,7 +93,7 @@ function show(id) {
   $("verdict").innerHTML = `${esc(v.replace(/^VERDICT:\s*/, ""))}`;
   $("verdict").style.color = { BLOCK: "var(--block)", PASS: "var(--pass)", REVIEW: "var(--review)" }[verdictClass(current.verdict)];
   $("output").textContent = current.output.filter((l) => !l.startsWith("Coverage:")).join("\n");
-  $("cmd").textContent = `Recorded from: ${current.command} (commit ${data.commit}).`;
+  $("cmd").textContent = `Recorded from: ${current.command} (exported at commit ${data.commit}).`;
   $("query").textContent = current.states.candidate.query;
   $("params").textContent = "params: " + JSON.stringify(current.states.candidate.params);
   $("runout").innerHTML = ""; $("cyout").innerHTML = ""; $("sysout").textContent = "Click a system in the picture."; $("sysTitle").textContent = "Explore a system";
@@ -134,8 +134,8 @@ function explore(name) {
   const sys = current.graph.systems.find((x) => x.name === name) || {};
   const cat = current.after[name];
   $("sysTitle").textContent = name;
-  $("sysout").innerHTML = `<p>${esc(sys.role || "")}; zone ${esc(sys.zone)}; ${cat ? "in scope (" + esc(cat) + ")" : "out of scope"} after the change. ${inn} systems can open traffic toward it.</p>` +
-    (out.rows.length ? "<table><tr><th>can open traffic to</th><th>segmentation</th><th>forwards on</th></tr>" + out.rows.map((r) =>
+  $("sysout").innerHTML = `<p>${esc(sys.role || "")}; zone ${esc(sys.zone)}; ${cat ? "in scope (" + esc(cat) + ")" : "out of scope"} after the change. ${inn} systems can open traffic to ${esc(name)}.</p>` +
+    (out.rows.length ? `<table><tr><th>${esc(name)} can open traffic to</th><th>segmentation</th><th>forwards traffic on</th></tr>` + out.rows.map((r) =>
       `<tr class="${r.change ? "new" : ""}"><td>${esc(r.to)}</td><td>${esc(r.seg)}</td><td>${esc(r.forwards)}</td></tr>`).join("") + "</table>" : "<p>No outgoing reach evidence.</p>") +
     `<p class="note">Answered by Relate in this tab (shaded rows were added by the change).</p>`;
 }
@@ -158,7 +158,7 @@ async function main() {
     $("provenance").innerHTML = `<span class="bad">Could not start Relate in this browser: ${esc(e.message)}.</span> Open this page over http(s) (for example GitHub Pages, or <code>python -m http.server</code> in the repo and visit /explorer/), not as a local file.`;
     return;
   }
-  $("provenance").textContent = `Relate WebAssembly 1.4.0 loaded. Scenarios recorded from commit ${data.commit}, store sha256 ${data.store_sha256.slice(0, 12)}, engine ${data.engine}.`;
+  $("provenance").textContent = `Relate WebAssembly 1.4.0 loaded. Scenarios exported from the engine at commit ${data.commit} (python -m explorer.build_export --check confirms they still match the engine at any later commit); store sha256 ${data.store_sha256.slice(0, 12)}; engine ${data.engine}.`;
   $("tabs").innerHTML = data.scenarios.map((s) => `<button class="tab" role="tab" data-id="${s.id}">${esc(TAB[s.id] || s.title)}<span class="tag ${verdictClass(s.verdict)}">${esc(verdictClass(s.verdict))}</span></button>`).join("");
   document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => show(t.dataset.id)));
   $("run").disabled = false; $("cy").disabled = false;

@@ -30,6 +30,14 @@ def run(args, timeout):
         return None, str(e), time.monotonic() - t0
 
 
+def short(text, limit=110):
+    text = " ".join(str(text).split())
+    if len(text) <= limit:
+        return text
+    cut = text[:limit].rsplit(" ", 1)[0]
+    return cut + " ..."
+
+
 def line_with(out, prefix):
     for ln in out.splitlines():
         if ln.strip().startswith(prefix):
@@ -58,7 +66,7 @@ def _path():
                         os.path.join("changes", "bi_to_orders.json")], 120)
     ok = code == 1 and "BLOCK" in line_with(out, "VERDICT:") and \
         "bi-dashboards -> orders-api -> checkout-api" in line_with(out, "Relate path:")
-    return ok, f"exit {code}; {line_with(out, 'Relate path:')[:80] or out.strip()[-120:]}", s
+    return ok, f"exit {code}; {short(line_with(out, 'Relate path:').split('(')[0]) or short(out.strip()[-120:])}", s
 
 
 @check("Recorded agent run: clean-checkout replay asserts the exact claim (9 checks)")
@@ -82,7 +90,7 @@ def _review():
 def _t4():
     code, out, s = run([PY, "-m", "t4.run", "score", "--batch", "live1"], 300)
     if code != 0:
-        return False, f"score exit {code}: {out.strip()[-120:]}", s
+        return False, f"score exit {code}: {short(out.strip()[-120:])}", s
     d, dout, s2 = run(["git", "diff", "--exit-code", "--quiet", "--", "t4/runs/live1/report.json"], 60)
     return d == 0, "identical" if d == 0 else "report.json differs from the committed record (restore: git checkout -- t4/runs/live1/report.json)", s + s2
 
@@ -90,7 +98,7 @@ def _t4():
 @check("Browser explorer data is current with the engine at this checkout")
 def _explorer():
     code, out, s = run([PY, "-m", "explorer.build_export", "--check"], 300)
-    return code == 0, out.strip().splitlines()[-1][:90] if out.strip() else f"exit {code}", s
+    return code == 0, short(out.strip().splitlines()[-1].split("(")[0]) if out.strip() else f"exit {code}", s
 
 
 @check("Browser explorer: Relate's WebAssembly build matches relate-db row for row", required=False)
@@ -99,7 +107,7 @@ def _parity():
     if not node:
         return None, "Node.js not found; run `node explorer/parity.mjs` where Node is installed", 0.0
     code, out, s = run([node, os.path.join("explorer", "parity.mjs")], 120)
-    return code == 0, line_with(out, "Parity:") or out.strip()[-120:], s
+    return code == 0, short(line_with(out, "Parity:")) or short(out.strip()[-120:]), s
 
 
 def main():

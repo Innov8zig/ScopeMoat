@@ -4,6 +4,8 @@ ScopeMoat keeps AI coding agents from silently expanding your PCI DSS scope.
 
 Who it is for: a platform engineer at a merchant or payment company whose team, and whose coding agents, edit deployment files. One extra network on one service can pull that service into PCI DSS scope. Once it is in scope, it carries PCI DSS requirements and gets assessed. ScopeMoat runs as a Git pre-commit hook: it refuses that commit and shows the path the edit opened.
 
+On the demo change below, a one-hop check and a plain reachability check both pass it; ScopeMoat blocks it, because the new path to checkout crosses a restricted hop that ScopeMoat's forwarding rule counts and Relate's query finds ([how that compares across 40 frozen cases](#compared-with-simpler-checks)). No install: open the [browser explorer](https://innov8zig.github.io/ScopeMoat/explorer/), where Relate's WebAssembly build runs the hook's own query. The demo video is linked from the Devpost page.
+
 ## The one change that matters
 
 Brightline (a fictional retailer) runs this `deploy/compose.yaml`. A teammate wants the BI dashboards to read order status, so they add one network to one service:
@@ -38,13 +40,25 @@ The graph also answers the reviewer's next question. All 7 transit paths into th
 
 ## Try it: about one minute from clone
 
-macOS or Linux (Python 3.13+, Git):
+Clone into an empty folder. Windows PowerShell (5.1 has no `&&`, so one command per line; tested on Windows 11):
+
+```
+git clone https://github.com/Innov8zig/ScopeMoat
+cd ScopeMoat
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m scopemoat install-hook
+```
+
+macOS or Linux (Python 3.13+, Git; Linux tested, macOS untested):
 
 ```
 git clone https://github.com/Innov8zig/ScopeMoat && cd ScopeMoat
 python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python -m scopemoat install-hook
 ```
+
+The steps below show the macOS and Linux form. On Windows, use `.\.venv\Scripts\python.exe` wherever they say `.venv/bin/python`, and run each command on its own line.
 
 1. Make the edit and try to commit it:
 
@@ -83,7 +97,8 @@ It exits 1 because the staged change is still a BLOCK. The row below is an excer
 3. Undo the edit, then replay the recorded agent repair through the same hook:
 
 ```
-git restore --staged deploy/compose.yaml && git restore deploy/compose.yaml
+git restore --staged deploy/compose.yaml
+git restore deploy/compose.yaml
 .venv/bin/python -m t3.clean_replay t3/runs/20261130T025027Z_bi_order_status/trace.json
 ```
 
@@ -128,11 +143,14 @@ relate --database reach.rl --read-only "$(cat queries/chokepoint.cypher)"
 
 Windows: `relate --database reach.rl --read-only (Get-Content queries\chokepoint.cypher -Raw)`; step 6: `relate --database graph\brightline.rl --read-only (Get-Content queries\card_data_reappears.cypher -Raw)`. Needs the Relate CLI 1.4.0 (`curl -sSfL https://relatedb.ai/install.sh | bash`; Windows: `irm https://relatedb.ai/install.ps1 | iex`); `graph/brightline.rl` is not modified, and `reach.rl` is git-ignored.
 
-During export, ScopeMoat writes the evidence the hook itself uses: for each direction of each link, its segmentation, operation and any recorded forwarding; which systems are CDE; and which systems other rules already place in scope, so they are not counted as transit sources. When you run the query, Relate finds every transit path over that evidence (2 to 31 hops) and the directed hop the paths share. Expected: 8 rows. The first (Relate CLI 1.4.0 output):
+During export, ScopeMoat writes the evidence the hook itself uses: for each direction of each link, its segmentation, operation and any recorded forwarding; which systems are CDE; and which systems other rules already place in scope, so they are not counted as transit sources. When you run the query, Relate finds every transit path over that evidence (2 to 31 hops) and the directed hop the paths share. Expected: 8 rows. In a terminal the Relate CLI 1.4.0 prints a table; the first row (columns trimmed):
 
 ```
-{"hop":"orders-api->checkout-api","seg":"restricted","relay":"unrecorded","source_systems":7,"paths_through":7,"total_paths":7,"sources":["crm","customer-db","erp","fraud-scoring","fulfillment","orders-db","refund-service"]}
+| hop                        | seg          | relay        | source_systems | paths_through | total_paths | sources                                                                                      |
+| "orders-api->checkout-api" | "restricted" | "unrecorded" | 7              | 7             | 7           | ["crm", "customer-db", "erp", "fraud-scoring", "fulfillment", "orders-db", "refund-service"] |
 ```
+
+When its output is piped, the CLI prints one JSON object per row instead.
 
 The other 7 rows are each source system's own first hop into orders-api, one path each. All 7 transit paths this query returns cross the shared hop. After the BI edit there are 8 (step 2), and BI's path crosses the same hop.
 
@@ -171,6 +189,8 @@ Expected, one row:
  Checkout sends the card number to the vault, which hands tokens to everything downstream. The full number leaves the vault again in exactly one documented flow: dispute handling. ScopeMoat already classifies chargeback-tool as CDE (rule R1: it stores card data). This query reads the stored graph directly, with no ScopeMoat code involved.
 
 ## What Relate decides, and what Python decides
+
+The two things only the graph form makes inspectable in this demo: the `changes` column of Relate's row, which names the edit that opened the path (step 2), and the shared-hop query, which shows that every transit path into the CDE crosses one unrecorded fact (step 5). Both run with Relate's own CLI on files in this repo.
 
 | Decision in this demo | Who makes it today |
 |---|---|

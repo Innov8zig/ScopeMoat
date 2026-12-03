@@ -23,8 +23,8 @@ services:
   bi-dashboards:
     image: brightline/bi:5.3
     environment:
-      ORDER_STATUS_SOURCE: orders-api
-    networks: [bi-net, orders-db-net]
+      ORDER_STATUS_SOURCE: data-warehouse
+    networks: [bi-net]
   ml-notebooks:
     image: brightline/notebooks:0.9
     networks: [ml-net]

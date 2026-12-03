@@ -17,7 +17,7 @@ flowchart LR
   linkStyle 0 stroke:#d62728,stroke-width:3px
 ```
 
-The change in the demo: one new network attachment gives the BI dashboards a path to the checkout API, which would pull them into PCI scope. Relate's Cypher finds that path, the rules turn it into BLOCK, and Git's pre-commit hook refuses the commit.
+A proposed network attachment opens a modeled path from BI to the checkout API. Relate finds the transit path, ScopeMoat identifies the attachment, and the installed hook rejects the commit. The same hook accepts the recorded warehouse repair.
 
 ## Try it: the whole story in three commands
 
@@ -303,6 +303,7 @@ The same agent (claude-sonnet-5-5) with and without ScopeMoat's gate output, on 
 
 - Claude (Anthropic) helped write and test the code and documents, and claude-sonnet-5-5 is the coding agent under test in the recorded run (`t3/`) and the benchmark (`t4/`).
 - ChatGPT (OpenAI) reviewed the engine, the Relate integration and the rename in hostile review rounds, and assisted the entrant's blind-review answers (`blind/CRITERIA.md`, `blind/README.md`).
+- Codex (OpenAI) independently re-ran the benchmark scorer's freeze candidates during the T4 freeze review, alongside the entrant, before the scorer was frozen.
 - No model decides a verdict: every scope verdict comes from deterministic rules (Cypher for transit reachability, Python for the policy).
 
 ## Repository notes

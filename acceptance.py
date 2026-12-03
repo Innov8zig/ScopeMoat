@@ -602,6 +602,56 @@ try:
     check("G5 renaming the baseline store: REVIEW REQUIRED (rename detection cannot hide it)",
           code == 2 and "this commit changes graph/brightline.rl" in out, f"exit {code}")
 
+    # N: the configuration Compose actually uses must be deploy/compose.yaml alone (hostile review, Dec 2, 2026).
+    def _put(r, rel, text):
+        full = os.path.join(r.dir, *rel.split("/"))
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        r.git("add", rel)
+
+    _OVR = "services:\n  bi-dashboards:\n    networks: [bi-net, orders-db-net]\n"
+    ov = Repo(); repos.append(ov)
+    _put(ov, "deploy/compose.override.yaml", _OVR)
+    code, out = ov.gate()
+    ov.git("config", "core.hooksPath", ".git/hooks")
+    subprocess.run([sys.executable, "-m", "scopemoat", "install-hook"], cwd=ov.dir, capture_output=True,
+                   env=dict(os.environ, PYTHONPATH=HERE))
+    hook = ov.git(*GIT_ID, "commit", "-q", "-m", "override")
+    check("N1 a staged compose.override.yaml (Compose merges it automatically) that puts BI on the orders network: "
+          "REVIEW REQUIRED naming the file, and the hook refuses the commit (was a false PASS)",
+          code == 2 and "deploy/compose.override.yaml" in out and "VERDICT:  PASS" not in out
+          and hook.returncode != 0, f"gate exit {code}; hook commit exit {hook.returncode}")
+
+    oc = Repo(); repos.append(oc)
+    _put(oc, "deploy/compose.override.yaml", _OVR)
+    oc.git(*GIT_ID, "commit", "-q", "--no-verify", "-m", "override committed past the hook")
+    oc.stage(BASE_COMPOSE.replace("brightline/bi:5.3", "brightline/bi:5.4"))  # image-only change
+    code, out = oc.gate()
+    check("N2 an override already committed with --no-verify is still caught on the next, unrelated commit",
+          code == 2 and "deploy/compose.override.yaml" in out, f"exit {code}")
+
+    oe = Repo(); repos.append(oe)
+    _put(oe, "deploy/.env", "COMPOSE_FILE=compose.yaml:extra.yaml\n")
+    code, out = oe.gate()
+    check("N3 a deploy/.env (it can set COMPOSE_FILE) makes the configuration unmodeled: REVIEW REQUIRED",
+          code == 2 and "deploy/.env" in out, f"exit {code}")
+
+    od = Repo(); repos.append(od)
+    _put(od, "docker-compose.yml", _OVR)
+    code, out = od.gate()
+    check("N4 a compose file elsewhere in the repository (root docker-compose.yml): REVIEW REQUIRED",
+          code == 2 and "docker-compose.yml" in out, f"exit {code}")
+
+    orm = Repo(); repos.append(orm)
+    _put(orm, "deploy/compose.override.yaml", _OVR)
+    orm.git(*GIT_ID, "commit", "-q", "--no-verify", "-m", "override")
+    orm.git("rm", "-q", "deploy/compose.override.yaml")
+    orm.stage(BASE_COMPOSE.replace("brightline/bi:5.3", "brightline/bi:5.4"))
+    code, out = orm.gate()
+    check("N5 removing the override restores normal judging: the harmless image change PASSes",
+          code == 0 and "VERDICT:  PASS" in out, f"exit {code}")
+
     bad_store = os.path.join(GATE_DIR, "invalid.rl")
     store.build(bad_store)
     _b = relate.connect(bad_store)

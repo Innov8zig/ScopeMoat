@@ -18,12 +18,20 @@ What is checked:
     the store records stays until the store itself is updated.
   - Services the model does not know, and compose settings outside the
     supported subset (see compose.py), are REVIEW REQUIRED.
+  - deploy/compose.yaml must be the whole configuration Docker Compose uses.
+    If the staged tree holds any other file under deploy/ (an override such as
+    compose.override.yaml, which Compose merges automatically, a .env that can
+    set COMPOSE_FILE, a second compose file) or a compose-named file anywhere
+    else in the repository, the effective configuration is not the one judged:
+    REVIEW REQUIRED, naming the files. Checked on every commit, not only when
+    such a file is staged, so a file committed with --no-verify is still caught.
 
 Exit codes match `check`: 0 PASS, 1 BLOCK, 2 REVIEW REQUIRED, 3 ERROR. The hook
 lets the commit through only on 0. This is a local check: `git commit
 --no-verify` skips it, and nothing here enforces merges.
 """
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -35,6 +43,9 @@ COMPOSE = "deploy/compose.yaml"
 STORE = "graph/brightline.rl"
 HOOK_MARK = "# scopemoat pre-commit hook"
 LEGACY_HOOK_MARKS = ("# scopeguard pre-commit hook",)  # hooks installed before the rename; safe to replace
+
+
+_COMPOSE_NAME = re.compile(r"(docker-)?compose([._-][^/]*)?\.ya?ml")
 
 
 class GitError(RuntimeError):
@@ -50,6 +61,18 @@ def _git(args, cwd, binary=False):
 
 def _exists(spec, cwd):
     return subprocess.run(["git", "cat-file", "-e", spec], cwd=cwd, capture_output=True).returncode == 0
+
+
+def other_compose_files(root):
+    """Files in the staged tree (the index) that Docker Compose could also read besides deploy/compose.yaml."""
+    found = []
+    for path in filter(None, _git(["ls-files", "-z", "--cached"], root).split("\0")):
+        if path == COMPOSE:
+            continue
+        low = path.lower()
+        if low.startswith("deploy/") or _COMPOSE_NAME.fullmatch(low.rsplit("/", 1)[-1]):
+            found.append(path)
+    return sorted(found)
 
 
 def _overlay_head(conn, head_links):
@@ -237,6 +260,13 @@ def run(cwd=".", out=print, explain=False, picture=None):
         _label(out, PREFLIGHT)
         return _review(out, f"this commit changes {STORE}",
                        ["a change to the baseline itself needs human review; commit it on its own"])
+    others = other_compose_files(root)
+    if others:
+        _label(out, PREFLIGHT)
+        return _review(out, f"the configuration Docker Compose uses is not only {COMPOSE}",
+                       [f"{p}: Compose can merge or take settings from this file (override files are merged "
+                        f"automatically; a .env can set COMPOSE_FILE), and ScopeMoat judges {COMPOSE} only"
+                        for p in others])
     # Every commit is judged against a validated baseline: the store and compose.yaml at HEAD.
     # There is no fast path: a commit that touches neither file still validates both.
     if not _exists("HEAD", root):

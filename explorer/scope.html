@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>ScopeMoat explorer: Relate computes the scope in your browser</title>
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#d5dae0; --bg:#fbfbfa; --card:#fff; --pass:#067647; --block:#b42318;
+          --cde:#fbe2d8; --other:#fff4d6; --unres:#eef2f6; --accent:#1f4fbf; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  header, main, footer { max-width:1240px; margin:0 auto; padding:0 28px; }
+  header { padding-top:20px; }
+  header h1 { margin:0 0 4px; font-size:24px; }
+  header p { margin:4px 0; color:var(--muted); max-width:1000px; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; margin:14px 0; }
+  .tab { border:1px solid var(--line); background:var(--card); padding:8px 14px; border-radius:8px; cursor:pointer; font:inherit; text-align:left; }
+  .tab[aria-selected="true"] { border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink); }
+  .grid { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:16px; }
+  @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:16px; }
+  .card h2 { font-size:15px; margin:0 0 8px; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { text-align:left; padding:4px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  td.CDE { background:var(--cde); } td.other { background:var(--other); } td.unres { background:var(--unres); }
+  .ok { color:var(--pass); font-weight:600; } .bad { color:var(--block); font-weight:600; }
+  .note { font-size:13px; color:var(--muted); }
+  .big { font-size:17px; font-weight:600; margin:0 0 6px; }
+  pre { background:#f3f4f6; border-radius:8px; padding:10px; overflow:auto; font:12px/1.45 ui-monospace,Consolas,monospace; white-space:pre-wrap; margin:4px 0 10px; }
+  details summary { cursor:pointer; }
+  a { color:var(--accent); }
+  footer { color:var(--muted); font-size:13px; padding-bottom:30px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Relate computes the scope, in your browser</h1>
+  <p>The commit gate asks Relate one question: which systems reach card data through other systems. This page goes further. It loads the systems, data flows and per-direction link evidence into Relate's WebAssembly build (1.4.0), runs the Cypher implementation of the scoping rules here in this tab, and compares every in-scope class with the Python rules the gate ships. No install, no account, no API key.</p>
+  <p class="note"><a href="./">Back to the commit gate explorer</a> · Query plan: <code>experiments/relate_classes.py</code> · Same comparison in Node: <code>node explorer/classes_parity.mjs</code></p>
+  <p id="provenance" class="note">Loading Relate...</p>
+</header>
+<main>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="card"><p class="big" id="summary"></p><p class="note" id="source"></p></div>
+  <div class="grid">
+    <div class="card">
+      <h2>Each rule, as Relate answered it here</h2>
+      <div id="steps"></div>
+      <p class="note">Unresolved (the systems that would be in scope if every unrecorded fact were open) comes from the Python rules: Relate 1.4.0 answers path patterns by enumerating trails, and that worst-case search exceeds two million trails on Brightline, so it is not asked of Relate.</p>
+    </div>
+    <div class="card">
+      <h2>Every system: Relate (this tab) vs the Python rules</h2>
+      <div id="table"></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>The queries (exactly as the plan runs them)</h2>
+    <div id="queries"></div>
+  </div>
+</main>
+<footer>
+  Brightline is fictional. The Google PCI on GKE blueprint states are ScopeMoat's reconstruction of a public reference architecture (labels and sources: experiments/w3_gke/LABELS.md); no real data. ScopeMoat is a scoping aid, judged only on the modeled systems, links, data flows and security services; not a QSA assessment and never "compliant". The gate's verdicts still come from the Python rules; this page is a second implementation that checks them. Reproduce: <code>python -m explorer.build_classes --check</code> and <code>node explorer/classes_parity.mjs</code>. Relate is Apache-2.0 (relatedb/relate); ScopeMoat is not affiliated with or endorsed by Neo4j.
+</footer>
+<script type="module" src="scope.js"></script>
+</body>
+</html>

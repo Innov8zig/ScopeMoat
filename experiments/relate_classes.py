@@ -48,32 +48,53 @@ class Unavailable(RuntimeError):
     """Relate could not answer within the search-size guard."""
 
 
+def inputs(m):
+    """Everything the queries read, as plain JSON-ready data (also exported for the browser explorer)."""
+    return {
+        "systems": [{"name": n, "zone": z or "", "pan": n in m.pan} for n, z in sorted(m.zone.items())],
+        "flows": [{"s": f["source"], "t": f["target"], "d": f["data"]} for f in m.flows],
+        "secures": [{"a": a, "b": b} for a, b in m.secures],
+        "rows": reach.evidence(m),
+        "policy": m.policy,
+        "max_hops": max(1, len(m.zone)),
+    }
+
+
+LOAD = [
+    ("UNWIND $systems AS n CREATE (:System {name: n.name, zone: n.zone, pan: n.pan})", "systems"),
+    ("UNWIND $flows AS f MATCH (a:System {name: f.s}), (b:System {name: f.t}) "
+     "CREATE (a)-[:SENDS {data: f.d, self: f.s = f.t}]->(b)", "flows"),
+    ("UNWIND $secures AS p MATCH (a:System {name: p.a}), (b:System {name: p.b}) CREATE (a)-[:SECURES]->(b)", "secures"),
+    ("UNWIND $rows AS r MATCH (a:System {name: r.x}), (b:System {name: r.y}) "
+     "CREATE (a)-[:REACH {rid: r.rid, seg: r.seg, op: r.op, relay: r.relay, ops: r.ops, change: r.change}]->(b)", "rows"),
+]
+MARK_CDE = "MATCH (s:System) SET s.reach_cde = s.name IN $cde"
+
+
+def plan():
+    """The query plan, in order. scopemoat/explorer runs these exact strings in Relate's WebAssembly build."""
+    return {"load": [{"query": q, "param": k} for q, k in LOAD], "r1": R1_QUERY, "open_to_chd": OPEN_TO_CHD_QUERY,
+            "r2c": R2C_QUERY, "r3": R3_QUERY, "mark_cde": MARK_CDE, "path": reach.PATH_QUERY,
+            "eligible": list(reach.ELIGIBLE)}
+
+
 def known_scope(m):
     """{'cde': set, 'other': set, 'transit': {system: path}} on recorded facts, computed by Relate queries."""
-    rows = reach.evidence(m)
+    data = inputs(m)
     c = relate.connect(":memory:")
     try:
-        c.execute("UNWIND $ns AS n CREATE (:System {name: n.name, zone: n.zone, pan: n.pan})",
-                  {"ns": [{"name": n, "zone": z or "", "pan": n in m.pan} for n, z in sorted(m.zone.items())]})
-        c.execute("UNWIND $fs AS f MATCH (a:System {name: f.s}), (b:System {name: f.t}) "
-                  "CREATE (a)-[:SENDS {data: f.d, self: f.s = f.t}]->(b)",
-                  {"fs": [{"s": f["source"], "t": f["target"], "d": f["data"]} for f in m.flows]})
-        c.execute("UNWIND $ps AS p MATCH (a:System {name: p.a}), (b:System {name: p.b}) CREATE (a)-[:SECURES]->(b)",
-                  {"ps": [{"a": a, "b": b} for a, b in m.secures]})
-        c.execute("UNWIND $rows AS r MATCH (a:System {name: r.x}), (b:System {name: r.y}) "
-                  "CREATE (a)-[:REACH {rid: r.rid, seg: r.seg, op: r.op, relay: r.relay, ops: r.ops, change: r.change}]->(b)",
-                  {"rows": rows})
+        for q, k in LOAD:
+            c.execute(q, {k: data[k]})
         chd = {r["system"] for r in c.execute(R1_QUERY)}
         cde = chd | {r["system"] for r in c.execute(OPEN_TO_CHD_QUERY, {"chd": sorted(chd)})}
         other = {r["system"] for r in c.execute(R2C_QUERY, {"cde": sorted(cde)})}
         other |= {r["system"] for r in c.execute(R3_QUERY, {"cde": sorted(cde), "scope": sorted(cde | other)})}
         skip = sorted(cde | other)
-        max_hops = max(1, len(m.zone))
-        if reach.search_size(rows, cde, skip, m.policy, max_hops) > reach.SEARCH_CAP:
+        if reach.search_size(data["rows"], cde, skip, m.policy, data["max_hops"]) > reach.SEARCH_CAP:
             raise Unavailable("transit search above the search-size guard")
-        c.execute("MATCH (s:System) SET s.reach_cde = s.name IN $cde", {"cde": sorted(cde)})
-        transit = {r["system"]: r["path"] for r in c.execute(reach.PATH_QUERY % {"max_hops": max_hops},
-                   {"eligible": reach.ELIGIBLE, "policy": m.policy, "skip": skip})}
+        c.execute(MARK_CDE, {"cde": sorted(cde)})
+        transit = {r["system"]: r["path"] for r in c.execute(reach.PATH_QUERY % {"max_hops": data["max_hops"]},
+                   {"eligible": list(reach.ELIGIBLE), "policy": m.policy, "skip": skip})}
         return {"cde": cde, "other": other | set(transit), "transit": transit}
     finally:
         c.close()

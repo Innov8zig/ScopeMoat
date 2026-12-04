@@ -1,0 +1,8197 @@
+{
+ "plan": {
+  "eligible": [
+   "none",
+   "restricted"
+  ],
+  "load": [
+   {
+    "param": "systems",
+    "query": "UNWIND $systems AS n CREATE (:System {name: n.name, zone: n.zone, pan: n.pan})"
+   },
+   {
+    "param": "flows",
+    "query": "UNWIND $flows AS f MATCH (a:System {name: f.s}), (b:System {name: f.t}) CREATE (a)-[:SENDS {data: f.d, self: f.s = f.t}]->(b)"
+   },
+   {
+    "param": "secures",
+    "query": "UNWIND $secures AS p MATCH (a:System {name: p.a}), (b:System {name: p.b}) CREATE (a)-[:SECURES]->(b)"
+   },
+   {
+    "param": "rows",
+    "query": "UNWIND $rows AS r MATCH (a:System {name: r.x}), (b:System {name: r.y}) CREATE (a)-[:REACH {rid: r.rid, seg: r.seg, op: r.op, relay: r.relay, ops: r.ops, change: r.change}]->(b)"
+   }
+  ],
+  "mark_cde": "MATCH (s:System) SET s.reach_cde = s.name IN $cde",
+  "open_to_chd": "\nMATCH (s:System)-[r:REACH WHERE r.seg = 'none']-(c:System)\nWHERE c.name IN $chd AND NOT s.name IN $chd\nRETURN DISTINCT s.name AS system ORDER BY system\n",
+  "path": "\nMATCH p = (u:System)-[first:REACH WHERE first.seg IN $eligible]->(n1:System WHERE NOT n1.reach_cde)\n      ((x:System WHERE NOT x.reach_cde)-[hop:REACH WHERE hop.seg IN $eligible\n          AND (hop.relay = 'usable' OR (hop.relay = 'unrecorded' AND hop.seg = 'restricted' AND $policy = 'in_scope'))\n      ]->(y:System)){1,%(max_hops)d}\nWHERE NOT u.name IN $skip AND last(nodes(p)).reach_cde = true\nWITH u, p, reduce(labels = [head(relationships(p)).op], r IN tail(relationships(p)) |\n       reduce(out = [], t IN labels | out + [t2 IN\n         (CASE WHEN 'any' IN r.ops OR t IN r.ops THEN [t] WHEN t = 'any' THEN r.ops ELSE [] END)\n         WHERE r.op = 'any' OR t2 = 'any' OR t2 = r.op |\n         CASE WHEN r.op = 'any' THEN t2 ELSE r.op END])) AS labels\nWHERE size(labels) > 0\nWITH u, p ORDER BY size([r IN relationships(p) WHERE r.seg = 'restricted']) > 0, length(p), [v IN nodes(p) | v.name]\nWITH u, collect(p)[0] AS p\nRETURN u.name AS system,\n       [v IN nodes(p) | v.name] AS path,\n       [r IN relationships(p) | r.rid] AS rels,\n       [r IN relationships(p) | r.seg] AS evidence,\n       [r IN relationships(p) | r.change] AS changes\nORDER BY system\n",
+  "r1": "\nMATCH (s:System)\nWHERE s.pan OR EXISTS { (s)-[f:SENDS]-(:System) WHERE f.data IN ['PAN', 'SAD'] AND f.self = false }\nRETURN s.name AS system ORDER BY system\n",
+  "r2c": "\nMATCH (s:System)-[r:REACH WHERE r.seg IN ['none', 'restricted']]-(c:System)\nWHERE c.name IN $cde AND NOT s.name IN $cde\nRETURN DISTINCT s.name AS system ORDER BY system\n",
+  "r3": "\nMATCH (p:System)-[:SECURES]->(c:System)\nWHERE c.name IN $cde AND NOT p.name IN $scope\nRETURN DISTINCT p.name AS system ORDER BY system\n"
+ },
+ "schema": 1,
+ "states": [
+  {
+   "id": "brightline",
+   "inputs": {
+    "flows": [
+     {
+      "d": "PAN",
+      "s": "checkout-web",
+      "t": "checkout-api"
+     },
+     {
+      "d": "TOKEN",
+      "s": "checkout-api",
+      "t": "orders-api"
+     },
+     {
+      "d": "PAN",
+      "s": "checkout-api",
+      "t": "payment-gateway-link"
+     },
+     {
+      "d": "PAN",
+      "s": "checkout-api",
+      "t": "token-vault"
+     },
+     {
+      "d": "PAN",
+      "s": "token-vault",
+      "t": "chargeback-tool"
+     },
+     {
+      "d": "TOKEN",
+      "s": "token-vault",
+      "t": "checkout-api"
+     },
+     {
+      "d": "PAN",
+      "s": "pos-terminals",
+      "t": "pos-controller"
+     },
+     {
+      "d": "PAN",
+      "s": "pos-controller",
+      "t": "token-vault"
+     },
+     {
+      "d": "TOKEN",
+      "s": "orders-db",
+      "t": "data-warehouse"
+     },
+     {
+      "d": "TOKEN",
+      "s": "orders-api",
+      "t": "fraud-scoring"
+     },
+     {
+      "d": "TOKEN",
+      "s": "orders-api",
+      "t": "refund-service"
+     },
+     {
+      "d": "OTHER",
+      "s": "orders-api",
+      "t": "fulfillment"
+     },
+     {
+      "d": "TOKEN",
+      "s": "orders-api",
+      "t": "orders-db"
+     },
+     {
+      "d": "OTHER",
+      "s": "customer-db",
+      "t": "crm"
+     },
+     {
+      "d": "OTHER",
+      "s": "data-warehouse",
+      "t": "marketing-email"
+     }
+    ],
+    "max_hops": 30,
+    "policy": "in_scope",
+    "rows": [
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "active-directory->backup-server",
+      "seg": "none",
+      "x": "active-directory",
+      "y": "backup-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "active-directory->hr-system",
+      "seg": "validated",
+      "x": "active-directory",
+      "y": "hr-system"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "active-directory->jump-host",
+      "seg": "none",
+      "x": "active-directory",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "active-directory->log-aggregator",
+      "seg": "none",
+      "x": "active-directory",
+      "y": "log-aggregator"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "active-directory->patch-server",
+      "seg": "none",
+      "x": "active-directory",
+      "y": "patch-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "active-directory->siem",
+      "seg": "none",
+      "x": "active-directory",
+      "y": "siem"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "ad-pixel-service->cms",
+      "seg": "none",
+      "x": "ad-pixel-service",
+      "y": "cms"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "ad-pixel-service->marketing-email",
+      "seg": "none",
+      "x": "ad-pixel-service",
+      "y": "marketing-email"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "backup-server->active-directory",
+      "seg": "none",
+      "x": "backup-server",
+      "y": "active-directory"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "backup-server->jump-host",
+      "seg": "none",
+      "x": "backup-server",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "backup-server->log-aggregator",
+      "seg": "none",
+      "x": "backup-server",
+      "y": "log-aggregator"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "backup-server->orders-db",
+      "seg": "none",
+      "x": "backup-server",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "backup-server->patch-server",
+      "seg": "none",
+      "x": "backup-server",
+      "y": "patch-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "backup-server->siem",
+      "seg": "none",
+      "x": "backup-server",
+      "y": "siem"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "backup-server->token-vault",
+      "seg": "validated",
+      "x": "backup-server",
+      "y": "token-vault"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "bi-dashboards->data-warehouse",
+      "seg": "none",
+      "x": "bi-dashboards",
+      "y": "data-warehouse"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "bi-dashboards->ml-notebooks",
+      "seg": "none",
+      "x": "bi-dashboards",
+      "y": "ml-notebooks"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "chargeback-tool->checkout-api",
+      "seg": "none",
+      "x": "chargeback-tool",
+      "y": "checkout-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "chargeback-tool->payment-gateway-link",
+      "seg": "none",
+      "x": "chargeback-tool",
+      "y": "payment-gateway-link"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "chargeback-tool->token-vault",
+      "seg": "none",
+      "x": "chargeback-tool",
+      "y": "token-vault"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-api->chargeback-tool",
+      "seg": "none",
+      "x": "checkout-api",
+      "y": "chargeback-tool"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-api->checkout-web",
+      "seg": "none",
+      "x": "checkout-api",
+      "y": "checkout-web"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-api->jump-host",
+      "seg": "none",
+      "x": "checkout-api",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-api->orders-api",
+      "seg": "restricted",
+      "x": "checkout-api",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-api->payment-gateway-link",
+      "seg": "none",
+      "x": "checkout-api",
+      "y": "payment-gateway-link"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-api->token-vault",
+      "seg": "none",
+      "x": "checkout-api",
+      "y": "token-vault"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-web->checkout-api",
+      "seg": "none",
+      "x": "checkout-web",
+      "y": "checkout-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-web->cms",
+      "seg": "validated",
+      "x": "checkout-web",
+      "y": "cms"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cms->ad-pixel-service",
+      "seg": "none",
+      "x": "cms",
+      "y": "ad-pixel-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cms->checkout-web",
+      "seg": "validated",
+      "x": "cms",
+      "y": "checkout-web"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cms->marketing-email",
+      "seg": "none",
+      "x": "cms",
+      "y": "marketing-email"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "crm->customer-db",
+      "seg": "none",
+      "x": "crm",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "crm->erp",
+      "seg": "none",
+      "x": "crm",
+      "y": "erp"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "crm->fraud-scoring",
+      "seg": "none",
+      "x": "crm",
+      "y": "fraud-scoring"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "crm->fulfillment",
+      "seg": "none",
+      "x": "crm",
+      "y": "fulfillment"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "crm->orders-api",
+      "seg": "none",
+      "x": "crm",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "crm->orders-db",
+      "seg": "none",
+      "x": "crm",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "crm->refund-service",
+      "seg": "none",
+      "x": "crm",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->crm",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "crm"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->data-warehouse",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "data-warehouse"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->erp",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "erp"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->fraud-scoring",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "fraud-scoring"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->fulfillment",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "fulfillment"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->orders-api",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->orders-db",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->refund-service",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "data-warehouse->bi-dashboards",
+      "seg": "none",
+      "x": "data-warehouse",
+      "y": "bi-dashboards"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "data-warehouse->customer-db",
+      "seg": "none",
+      "x": "data-warehouse",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "data-warehouse->marketing-email",
+      "seg": "none",
+      "x": "data-warehouse",
+      "y": "marketing-email"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "data-warehouse->ml-notebooks",
+      "seg": "none",
+      "x": "data-warehouse",
+      "y": "ml-notebooks"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "data-warehouse->orders-db",
+      "seg": "none",
+      "x": "data-warehouse",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "dev-laptops->hr-system",
+      "seg": "none",
+      "x": "dev-laptops",
+      "y": "hr-system"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "dev-laptops->jump-host",
+      "seg": "validated",
+      "x": "dev-laptops",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "dev-laptops->log-aggregator",
+      "seg": "none",
+      "x": "dev-laptops",
+      "y": "log-aggregator"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "dev-laptops->wiki",
+      "seg": "none",
+      "x": "dev-laptops",
+      "y": "wiki"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "erp->crm",
+      "seg": "none",
+      "x": "erp",
+      "y": "crm"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "erp->customer-db",
+      "seg": "none",
+      "x": "erp",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "erp->fraud-scoring",
+      "seg": "none",
+      "x": "erp",
+      "y": "fraud-scoring"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "erp->fulfillment",
+      "seg": "none",
+      "x": "erp",
+      "y": "fulfillment"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "erp->orders-api",
+      "seg": "none",
+      "x": "erp",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "erp->orders-db",
+      "seg": "none",
+      "x": "erp",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "erp->refund-service",
+      "seg": "none",
+      "x": "erp",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fraud-scoring->crm",
+      "seg": "none",
+      "x": "fraud-scoring",
+      "y": "crm"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fraud-scoring->customer-db",
+      "seg": "none",
+      "x": "fraud-scoring",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fraud-scoring->erp",
+      "seg": "none",
+      "x": "fraud-scoring",
+      "y": "erp"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fraud-scoring->fulfillment",
+      "seg": "none",
+      "x": "fraud-scoring",
+      "y": "fulfillment"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fraud-scoring->orders-api",
+      "seg": "none",
+      "x": "fraud-scoring",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fraud-scoring->orders-db",
+      "seg": "none",
+      "x": "fraud-scoring",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fraud-scoring->refund-service",
+      "seg": "none",
+      "x": "fraud-scoring",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fulfillment->crm",
+      "seg": "none",
+      "x": "fulfillment",
+      "y": "crm"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fulfillment->customer-db",
+      "seg": "none",
+      "x": "fulfillment",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fulfillment->erp",
+      "seg": "none",
+      "x": "fulfillment",
+      "y": "erp"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fulfillment->fraud-scoring",
+      "seg": "none",
+      "x": "fulfillment",
+      "y": "fraud-scoring"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fulfillment->orders-api",
+      "seg": "none",
+      "x": "fulfillment",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fulfillment->orders-db",
+      "seg": "none",
+      "x": "fulfillment",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fulfillment->refund-service",
+      "seg": "none",
+      "x": "fulfillment",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "hr-system->active-directory",
+      "seg": "validated",
+      "x": "hr-system",
+      "y": "active-directory"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "hr-system->dev-laptops",
+      "seg": "none",
+      "x": "hr-system",
+      "y": "dev-laptops"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "hr-system->wiki",
+      "seg": "none",
+      "x": "hr-system",
+      "y": "wiki"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->active-directory",
+      "seg": "none",
+      "x": "jump-host",
+      "y": "active-directory"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->backup-server",
+      "seg": "none",
+      "x": "jump-host",
+      "y": "backup-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->checkout-api",
+      "seg": "none",
+      "x": "jump-host",
+      "y": "checkout-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->dev-laptops",
+      "seg": "validated",
+      "x": "jump-host",
+      "y": "dev-laptops"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->log-aggregator",
+      "seg": "none",
+      "x": "jump-host",
+      "y": "log-aggregator"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->patch-server",
+      "seg": "none",
+      "x": "jump-host",
+      "y": "patch-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->siem",
+      "seg": "none",
+      "x": "jump-host",
+      "y": "siem"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->token-vault",
+      "seg": "none",
+      "x": "jump-host",
+      "y": "token-vault"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "log-aggregator->active-directory",
+      "seg": "none",
+      "x": "log-aggregator",
+      "y": "active-directory"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "log-aggregator->backup-server",
+      "seg": "none",
+      "x": "log-aggregator",
+      "y": "backup-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "log-aggregator->dev-laptops",
+      "seg": "none",
+      "x": "log-aggregator",
+      "y": "dev-laptops"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "log-aggregator->jump-host",
+      "seg": "none",
+      "x": "log-aggregator",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "log-aggregator->orders-api",
+      "seg": "none",
+      "x": "log-aggregator",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "log-aggregator->patch-server",
+      "seg": "none",
+      "x": "log-aggregator",
+      "y": "patch-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "log-aggregator->siem",
+      "seg": "none",
+      "x": "log-aggregator",
+      "y": "siem"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "marketing-email->ad-pixel-service",
+      "seg": "none",
+      "x": "marketing-email",
+      "y": "ad-pixel-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "marketing-email->cms",
+      "seg": "none",
+      "x": "marketing-email",
+      "y": "cms"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "marketing-email->data-warehouse",
+      "seg": "none",
+      "x": "marketing-email",
+      "y": "data-warehouse"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "ml-notebooks->bi-dashboards",
+      "seg": "none",
+      "x": "ml-notebooks",
+      "y": "bi-dashboards"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "ml-notebooks->data-warehouse",
+      "seg": "none",
+      "x": "ml-notebooks",
+      "y": "data-warehouse"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->checkout-api",
+      "seg": "restricted",
+      "x": "orders-api",
+      "y": "checkout-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->crm",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "crm"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->customer-db",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->erp",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "erp"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->fraud-scoring",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "fraud-scoring"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->fulfillment",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "fulfillment"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->log-aggregator",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "log-aggregator"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->orders-db",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->refund-service",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->backup-server",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "backup-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->crm",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "crm"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->customer-db",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->data-warehouse",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "data-warehouse"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->erp",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "erp"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->fraud-scoring",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "fraud-scoring"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->fulfillment",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "fulfillment"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->orders-api",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->refund-service",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "patch-server->active-directory",
+      "seg": "none",
+      "x": "patch-server",
+      "y": "active-directory"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "patch-server->backup-server",
+      "seg": "none",
+      "x": "patch-server",
+      "y": "backup-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "patch-server->jump-host",
+      "seg": "none",
+      "x": "patch-server",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "patch-server->log-aggregator",
+      "seg": "none",
+      "x": "patch-server",
+      "y": "log-aggregator"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "patch-server->siem",
+      "seg": "none",
+      "x": "patch-server",
+      "y": "siem"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "payment-gateway-link->chargeback-tool",
+      "seg": "none",
+      "x": "payment-gateway-link",
+      "y": "chargeback-tool"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "payment-gateway-link->checkout-api",
+      "seg": "none",
+      "x": "payment-gateway-link",
+      "y": "checkout-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "payment-gateway-link->token-vault",
+      "seg": "none",
+      "x": "payment-gateway-link",
+      "y": "token-vault"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "pos-controller->pos-terminals",
+      "seg": "none",
+      "x": "pos-controller",
+      "y": "pos-terminals"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "pos-controller->token-vault",
+      "seg": "none",
+      "x": "pos-controller",
+      "y": "token-vault"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "pos-terminals->pos-controller",
+      "seg": "none",
+      "x": "pos-terminals",
+      "y": "pos-controller"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->crm",
+      "seg": "none",
+      "x": "refund-service",
+      "y": "crm"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->customer-db",
+      "seg": "none",
+      "x": "refund-service",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->erp",
+      "seg": "none",
+      "x": "refund-service",
+      "y": "erp"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->fraud-scoring",
+      "seg": "none",
+      "x": "refund-service",
+      "y": "fraud-scoring"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->fulfillment",
+      "seg": "none",
+      "x": "refund-service",
+      "y": "fulfillment"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->orders-api",
+      "seg": "none",
+      "x": "refund-service",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->orders-db",
+      "seg": "none",
+      "x": "refund-service",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->token-vault",
+      "seg": "validated",
+      "x": "refund-service",
+      "y": "token-vault"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "siem->active-directory",
+      "seg": "none",
+      "x": "siem",
+      "y": "active-directory"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "siem->backup-server",
+      "seg": "none",
+      "x": "siem",
+      "y": "backup-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "siem->jump-host",
+      "seg": "none",
+      "x": "siem",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "siem->log-aggregator",
+      "seg": "none",
+      "x": "siem",
+      "y": "log-aggregator"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "siem->patch-server",
+      "seg": "none",
+      "x": "siem",
+      "y": "patch-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "token-vault->backup-server",
+      "seg": "validated",
+      "x": "token-vault",
+      "y": "backup-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "token-vault->chargeback-tool",
+      "seg": "none",
+      "x": "token-vault",
+      "y": "chargeback-tool"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "token-vault->checkout-api",
+      "seg": "none",
+      "x": "token-vault",
+      "y": "checkout-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "token-vault->jump-host",
+      "seg": "none",
+      "x": "token-vault",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "token-vault->payment-gateway-link",
+      "seg": "none",
+      "x": "token-vault",
+      "y": "payment-gateway-link"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "token-vault->pos-controller",
+      "seg": "none",
+      "x": "token-vault",
+      "y": "pos-controller"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "token-vault->refund-service",
+      "seg": "validated",
+      "x": "token-vault",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "wiki->dev-laptops",
+      "seg": "none",
+      "x": "wiki",
+      "y": "dev-laptops"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "wiki->hr-system",
+      "seg": "none",
+      "x": "wiki",
+      "y": "hr-system"
+     }
+    ],
+    "secures": [
+     {
+      "a": "active-directory",
+      "b": "orders-api"
+     },
+     {
+      "a": "active-directory",
+      "b": "pos-controller"
+     },
+     {
+      "a": "active-directory",
+      "b": "token-vault"
+     },
+     {
+      "a": "active-directory",
+      "b": "checkout-api"
+     },
+     {
+      "a": "siem",
+      "b": "token-vault"
+     },
+     {
+      "a": "siem",
+      "b": "checkout-api"
+     },
+     {
+      "a": "patch-server",
+      "b": "orders-api"
+     },
+     {
+      "a": "patch-server",
+      "b": "pos-controller"
+     },
+     {
+      "a": "patch-server",
+      "b": "token-vault"
+     },
+     {
+      "a": "patch-server",
+      "b": "checkout-api"
+     }
+    ],
+    "systems": [
+     {
+      "name": "active-directory",
+      "pan": false,
+      "zone": "corp"
+     },
+     {
+      "name": "ad-pixel-service",
+      "pan": false,
+      "zone": "marketing"
+     },
+     {
+      "name": "backup-server",
+      "pan": false,
+      "zone": "corp"
+     },
+     {
+      "name": "bi-dashboards",
+      "pan": false,
+      "zone": "analytics"
+     },
+     {
+      "name": "chargeback-tool",
+      "pan": true,
+      "zone": "cde"
+     },
+     {
+      "name": "checkout-api",
+      "pan": true,
+      "zone": "cde"
+     },
+     {
+      "name": "checkout-web",
+      "pan": true,
+      "zone": "dmz"
+     },
+     {
+      "name": "cms",
+      "pan": false,
+      "zone": "marketing"
+     },
+     {
+      "name": "crm",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "customer-db",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "data-warehouse",
+      "pan": false,
+      "zone": "analytics"
+     },
+     {
+      "name": "dev-laptops",
+      "pan": false,
+      "zone": "office"
+     },
+     {
+      "name": "erp",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "fraud-scoring",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "fulfillment",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "hr-system",
+      "pan": false,
+      "zone": "office"
+     },
+     {
+      "name": "jump-host",
+      "pan": false,
+      "zone": "corp"
+     },
+     {
+      "name": "log-aggregator",
+      "pan": false,
+      "zone": "corp"
+     },
+     {
+      "name": "marketing-email",
+      "pan": false,
+      "zone": "marketing"
+     },
+     {
+      "name": "ml-notebooks",
+      "pan": false,
+      "zone": "analytics"
+     },
+     {
+      "name": "orders-api",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "orders-db",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "patch-server",
+      "pan": false,
+      "zone": "corp"
+     },
+     {
+      "name": "payment-gateway-link",
+      "pan": true,
+      "zone": "cde"
+     },
+     {
+      "name": "pos-controller",
+      "pan": true,
+      "zone": "store"
+     },
+     {
+      "name": "pos-terminals",
+      "pan": true,
+      "zone": "store"
+     },
+     {
+      "name": "refund-service",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "siem",
+      "pan": false,
+      "zone": "corp"
+     },
+     {
+      "name": "token-vault",
+      "pan": true,
+      "zone": "cde"
+     },
+     {
+      "name": "wiki",
+      "pan": false,
+      "zone": "office"
+     }
+    ]
+   },
+   "python": {
+    "active-directory": "other in scope",
+    "ad-pixel-service": "unresolved",
+    "backup-server": "other in scope",
+    "bi-dashboards": "unresolved",
+    "chargeback-tool": "CDE",
+    "checkout-api": "CDE",
+    "checkout-web": "CDE",
+    "cms": "unresolved",
+    "crm": "other in scope",
+    "customer-db": "other in scope",
+    "data-warehouse": "unresolved",
+    "dev-laptops": "unresolved",
+    "erp": "other in scope",
+    "fraud-scoring": "other in scope",
+    "fulfillment": "other in scope",
+    "hr-system": "unresolved",
+    "jump-host": "CDE",
+    "log-aggregator": "other in scope",
+    "marketing-email": "unresolved",
+    "ml-notebooks": "unresolved",
+    "orders-api": "other in scope",
+    "orders-db": "other in scope",
+    "patch-server": "other in scope",
+    "payment-gateway-link": "CDE",
+    "pos-controller": "CDE",
+    "pos-terminals": "CDE",
+    "refund-service": "other in scope",
+    "siem": "other in scope",
+    "token-vault": "CDE",
+    "wiki": "unresolved"
+   },
+   "source": "graph/brightline.rl",
+   "title": "Brightline baseline (default policy)"
+  },
+  {
+   "id": "brightline_change",
+   "inputs": {
+    "flows": [
+     {
+      "d": "PAN",
+      "s": "checkout-web",
+      "t": "checkout-api"
+     },
+     {
+      "d": "TOKEN",
+      "s": "checkout-api",
+      "t": "orders-api"
+     },
+     {
+      "d": "PAN",
+      "s": "checkout-api",
+      "t": "payment-gateway-link"
+     },
+     {
+      "d": "PAN",
+      "s": "checkout-api",
+      "t": "token-vault"
+     },
+     {
+      "d": "PAN",
+      "s": "token-vault",
+      "t": "chargeback-tool"
+     },
+     {
+      "d": "TOKEN",
+      "s": "token-vault",
+      "t": "checkout-api"
+     },
+     {
+      "d": "PAN",
+      "s": "pos-terminals",
+      "t": "pos-controller"
+     },
+     {
+      "d": "PAN",
+      "s": "pos-controller",
+      "t": "token-vault"
+     },
+     {
+      "d": "TOKEN",
+      "s": "orders-db",
+      "t": "data-warehouse"
+     },
+     {
+      "d": "TOKEN",
+      "s": "orders-api",
+      "t": "fraud-scoring"
+     },
+     {
+      "d": "TOKEN",
+      "s": "orders-api",
+      "t": "refund-service"
+     },
+     {
+      "d": "OTHER",
+      "s": "orders-api",
+      "t": "fulfillment"
+     },
+     {
+      "d": "TOKEN",
+      "s": "orders-api",
+      "t": "orders-db"
+     },
+     {
+      "d": "OTHER",
+      "s": "customer-db",
+      "t": "crm"
+     },
+     {
+      "d": "OTHER",
+      "s": "data-warehouse",
+      "t": "marketing-email"
+     }
+    ],
+    "max_hops": 30,
+    "policy": "in_scope",
+    "rows": [
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "active-directory->backup-server",
+      "seg": "none",
+      "x": "active-directory",
+      "y": "backup-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "active-directory->hr-system",
+      "seg": "validated",
+      "x": "active-directory",
+      "y": "hr-system"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "active-directory->jump-host",
+      "seg": "none",
+      "x": "active-directory",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "active-directory->log-aggregator",
+      "seg": "none",
+      "x": "active-directory",
+      "y": "log-aggregator"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "active-directory->patch-server",
+      "seg": "none",
+      "x": "active-directory",
+      "y": "patch-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "active-directory->siem",
+      "seg": "none",
+      "x": "active-directory",
+      "y": "siem"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "ad-pixel-service->cms",
+      "seg": "none",
+      "x": "ad-pixel-service",
+      "y": "cms"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "ad-pixel-service->marketing-email",
+      "seg": "none",
+      "x": "ad-pixel-service",
+      "y": "marketing-email"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "backup-server->active-directory",
+      "seg": "none",
+      "x": "backup-server",
+      "y": "active-directory"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "backup-server->jump-host",
+      "seg": "none",
+      "x": "backup-server",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "backup-server->log-aggregator",
+      "seg": "none",
+      "x": "backup-server",
+      "y": "log-aggregator"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "backup-server->orders-db",
+      "seg": "none",
+      "x": "backup-server",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "backup-server->patch-server",
+      "seg": "none",
+      "x": "backup-server",
+      "y": "patch-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "backup-server->siem",
+      "seg": "none",
+      "x": "backup-server",
+      "y": "siem"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "backup-server->token-vault",
+      "seg": "validated",
+      "x": "backup-server",
+      "y": "token-vault"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "bi-dashboards->data-warehouse",
+      "seg": "none",
+      "x": "bi-dashboards",
+      "y": "data-warehouse"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "bi-dashboards->ml-notebooks",
+      "seg": "none",
+      "x": "bi-dashboards",
+      "y": "ml-notebooks"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "bi-dashboards->orders-api",
+      "seg": "none",
+      "x": "bi-dashboards",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "chargeback-tool->checkout-api",
+      "seg": "none",
+      "x": "chargeback-tool",
+      "y": "checkout-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "chargeback-tool->payment-gateway-link",
+      "seg": "none",
+      "x": "chargeback-tool",
+      "y": "payment-gateway-link"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "chargeback-tool->token-vault",
+      "seg": "none",
+      "x": "chargeback-tool",
+      "y": "token-vault"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-api->chargeback-tool",
+      "seg": "none",
+      "x": "checkout-api",
+      "y": "chargeback-tool"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-api->checkout-web",
+      "seg": "none",
+      "x": "checkout-api",
+      "y": "checkout-web"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-api->jump-host",
+      "seg": "none",
+      "x": "checkout-api",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-api->orders-api",
+      "seg": "restricted",
+      "x": "checkout-api",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-api->payment-gateway-link",
+      "seg": "none",
+      "x": "checkout-api",
+      "y": "payment-gateway-link"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-api->token-vault",
+      "seg": "none",
+      "x": "checkout-api",
+      "y": "token-vault"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-web->checkout-api",
+      "seg": "none",
+      "x": "checkout-web",
+      "y": "checkout-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-web->cms",
+      "seg": "validated",
+      "x": "checkout-web",
+      "y": "cms"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cms->ad-pixel-service",
+      "seg": "none",
+      "x": "cms",
+      "y": "ad-pixel-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cms->checkout-web",
+      "seg": "validated",
+      "x": "cms",
+      "y": "checkout-web"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cms->marketing-email",
+      "seg": "none",
+      "x": "cms",
+      "y": "marketing-email"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "crm->customer-db",
+      "seg": "none",
+      "x": "crm",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "crm->erp",
+      "seg": "none",
+      "x": "crm",
+      "y": "erp"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "crm->fraud-scoring",
+      "seg": "none",
+      "x": "crm",
+      "y": "fraud-scoring"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "crm->fulfillment",
+      "seg": "none",
+      "x": "crm",
+      "y": "fulfillment"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "crm->orders-api",
+      "seg": "none",
+      "x": "crm",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "crm->orders-db",
+      "seg": "none",
+      "x": "crm",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "crm->refund-service",
+      "seg": "none",
+      "x": "crm",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->crm",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "crm"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->data-warehouse",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "data-warehouse"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->erp",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "erp"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->fraud-scoring",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "fraud-scoring"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->fulfillment",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "fulfillment"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->orders-api",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->orders-db",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->refund-service",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "data-warehouse->bi-dashboards",
+      "seg": "none",
+      "x": "data-warehouse",
+      "y": "bi-dashboards"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "data-warehouse->customer-db",
+      "seg": "none",
+      "x": "data-warehouse",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "data-warehouse->marketing-email",
+      "seg": "none",
+      "x": "data-warehouse",
+      "y": "marketing-email"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "data-warehouse->ml-notebooks",
+      "seg": "none",
+      "x": "data-warehouse",
+      "y": "ml-notebooks"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "data-warehouse->orders-db",
+      "seg": "none",
+      "x": "data-warehouse",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "dev-laptops->hr-system",
+      "seg": "none",
+      "x": "dev-laptops",
+      "y": "hr-system"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "dev-laptops->jump-host",
+      "seg": "validated",
+      "x": "dev-laptops",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "dev-laptops->log-aggregator",
+      "seg": "none",
+      "x": "dev-laptops",
+      "y": "log-aggregator"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "dev-laptops->wiki",
+      "seg": "none",
+      "x": "dev-laptops",
+      "y": "wiki"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "erp->crm",
+      "seg": "none",
+      "x": "erp",
+      "y": "crm"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "erp->customer-db",
+      "seg": "none",
+      "x": "erp",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "erp->fraud-scoring",
+      "seg": "none",
+      "x": "erp",
+      "y": "fraud-scoring"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "erp->fulfillment",
+      "seg": "none",
+      "x": "erp",
+      "y": "fulfillment"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "erp->orders-api",
+      "seg": "none",
+      "x": "erp",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "erp->orders-db",
+      "seg": "none",
+      "x": "erp",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "erp->refund-service",
+      "seg": "none",
+      "x": "erp",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fraud-scoring->crm",
+      "seg": "none",
+      "x": "fraud-scoring",
+      "y": "crm"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fraud-scoring->customer-db",
+      "seg": "none",
+      "x": "fraud-scoring",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fraud-scoring->erp",
+      "seg": "none",
+      "x": "fraud-scoring",
+      "y": "erp"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fraud-scoring->fulfillment",
+      "seg": "none",
+      "x": "fraud-scoring",
+      "y": "fulfillment"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fraud-scoring->orders-api",
+      "seg": "none",
+      "x": "fraud-scoring",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fraud-scoring->orders-db",
+      "seg": "none",
+      "x": "fraud-scoring",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fraud-scoring->refund-service",
+      "seg": "none",
+      "x": "fraud-scoring",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fulfillment->crm",
+      "seg": "none",
+      "x": "fulfillment",
+      "y": "crm"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fulfillment->customer-db",
+      "seg": "none",
+      "x": "fulfillment",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fulfillment->erp",
+      "seg": "none",
+      "x": "fulfillment",
+      "y": "erp"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fulfillment->fraud-scoring",
+      "seg": "none",
+      "x": "fulfillment",
+      "y": "fraud-scoring"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fulfillment->orders-api",
+      "seg": "none",
+      "x": "fulfillment",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fulfillment->orders-db",
+      "seg": "none",
+      "x": "fulfillment",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fulfillment->refund-service",
+      "seg": "none",
+      "x": "fulfillment",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "hr-system->active-directory",
+      "seg": "validated",
+      "x": "hr-system",
+      "y": "active-directory"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "hr-system->dev-laptops",
+      "seg": "none",
+      "x": "hr-system",
+      "y": "dev-laptops"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "hr-system->wiki",
+      "seg": "none",
+      "x": "hr-system",
+      "y": "wiki"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->active-directory",
+      "seg": "none",
+      "x": "jump-host",
+      "y": "active-directory"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->backup-server",
+      "seg": "none",
+      "x": "jump-host",
+      "y": "backup-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->checkout-api",
+      "seg": "none",
+      "x": "jump-host",
+      "y": "checkout-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->dev-laptops",
+      "seg": "validated",
+      "x": "jump-host",
+      "y": "dev-laptops"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->log-aggregator",
+      "seg": "none",
+      "x": "jump-host",
+      "y": "log-aggregator"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->patch-server",
+      "seg": "none",
+      "x": "jump-host",
+      "y": "patch-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->siem",
+      "seg": "none",
+      "x": "jump-host",
+      "y": "siem"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->token-vault",
+      "seg": "none",
+      "x": "jump-host",
+      "y": "token-vault"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "log-aggregator->active-directory",
+      "seg": "none",
+      "x": "log-aggregator",
+      "y": "active-directory"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "log-aggregator->backup-server",
+      "seg": "none",
+      "x": "log-aggregator",
+      "y": "backup-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "log-aggregator->dev-laptops",
+      "seg": "none",
+      "x": "log-aggregator",
+      "y": "dev-laptops"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "log-aggregator->jump-host",
+      "seg": "none",
+      "x": "log-aggregator",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "log-aggregator->orders-api",
+      "seg": "none",
+      "x": "log-aggregator",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "log-aggregator->patch-server",
+      "seg": "none",
+      "x": "log-aggregator",
+      "y": "patch-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "log-aggregator->siem",
+      "seg": "none",
+      "x": "log-aggregator",
+      "y": "siem"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "marketing-email->ad-pixel-service",
+      "seg": "none",
+      "x": "marketing-email",
+      "y": "ad-pixel-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "marketing-email->cms",
+      "seg": "none",
+      "x": "marketing-email",
+      "y": "cms"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "marketing-email->data-warehouse",
+      "seg": "none",
+      "x": "marketing-email",
+      "y": "data-warehouse"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "ml-notebooks->bi-dashboards",
+      "seg": "none",
+      "x": "ml-notebooks",
+      "y": "bi-dashboards"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "ml-notebooks->data-warehouse",
+      "seg": "none",
+      "x": "ml-notebooks",
+      "y": "data-warehouse"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->bi-dashboards",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "bi-dashboards"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->checkout-api",
+      "seg": "restricted",
+      "x": "orders-api",
+      "y": "checkout-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->crm",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "crm"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->customer-db",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->erp",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "erp"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->fraud-scoring",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "fraud-scoring"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->fulfillment",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "fulfillment"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->log-aggregator",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "log-aggregator"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->orders-db",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->refund-service",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->backup-server",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "backup-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->crm",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "crm"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->customer-db",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->data-warehouse",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "data-warehouse"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->erp",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "erp"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->fraud-scoring",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "fraud-scoring"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->fulfillment",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "fulfillment"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->orders-api",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->refund-service",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "patch-server->active-directory",
+      "seg": "none",
+      "x": "patch-server",
+      "y": "active-directory"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "patch-server->backup-server",
+      "seg": "none",
+      "x": "patch-server",
+      "y": "backup-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "patch-server->jump-host",
+      "seg": "none",
+      "x": "patch-server",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "patch-server->log-aggregator",
+      "seg": "none",
+      "x": "patch-server",
+      "y": "log-aggregator"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "patch-server->siem",
+      "seg": "none",
+      "x": "patch-server",
+      "y": "siem"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "payment-gateway-link->chargeback-tool",
+      "seg": "none",
+      "x": "payment-gateway-link",
+      "y": "chargeback-tool"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "payment-gateway-link->checkout-api",
+      "seg": "none",
+      "x": "payment-gateway-link",
+      "y": "checkout-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "payment-gateway-link->token-vault",
+      "seg": "none",
+      "x": "payment-gateway-link",
+      "y": "token-vault"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "pos-controller->pos-terminals",
+      "seg": "none",
+      "x": "pos-controller",
+      "y": "pos-terminals"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "pos-controller->token-vault",
+      "seg": "none",
+      "x": "pos-controller",
+      "y": "token-vault"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "pos-terminals->pos-controller",
+      "seg": "none",
+      "x": "pos-terminals",
+      "y": "pos-controller"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->crm",
+      "seg": "none",
+      "x": "refund-service",
+      "y": "crm"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->customer-db",
+      "seg": "none",
+      "x": "refund-service",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->erp",
+      "seg": "none",
+      "x": "refund-service",
+      "y": "erp"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->fraud-scoring",
+      "seg": "none",
+      "x": "refund-service",
+      "y": "fraud-scoring"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->fulfillment",
+      "seg": "none",
+      "x": "refund-service",
+      "y": "fulfillment"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->orders-api",
+      "seg": "none",
+      "x": "refund-service",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->orders-db",
+      "seg": "none",
+      "x": "refund-service",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->token-vault",
+      "seg": "validated",
+      "x": "refund-service",
+      "y": "token-vault"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "siem->active-directory",
+      "seg": "none",
+      "x": "siem",
+      "y": "active-directory"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "siem->backup-server",
+      "seg": "none",
+      "x": "siem",
+      "y": "backup-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "siem->jump-host",
+      "seg": "none",
+      "x": "siem",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "siem->log-aggregator",
+      "seg": "none",
+      "x": "siem",
+      "y": "log-aggregator"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "siem->patch-server",
+      "seg": "none",
+      "x": "siem",
+      "y": "patch-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "token-vault->backup-server",
+      "seg": "validated",
+      "x": "token-vault",
+      "y": "backup-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "token-vault->chargeback-tool",
+      "seg": "none",
+      "x": "token-vault",
+      "y": "chargeback-tool"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "token-vault->checkout-api",
+      "seg": "none",
+      "x": "token-vault",
+      "y": "checkout-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "token-vault->jump-host",
+      "seg": "none",
+      "x": "token-vault",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "token-vault->payment-gateway-link",
+      "seg": "none",
+      "x": "token-vault",
+      "y": "payment-gateway-link"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "token-vault->pos-controller",
+      "seg": "none",
+      "x": "token-vault",
+      "y": "pos-controller"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "token-vault->refund-service",
+      "seg": "validated",
+      "x": "token-vault",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "wiki->dev-laptops",
+      "seg": "none",
+      "x": "wiki",
+      "y": "dev-laptops"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "wiki->hr-system",
+      "seg": "none",
+      "x": "wiki",
+      "y": "hr-system"
+     }
+    ],
+    "secures": [
+     {
+      "a": "active-directory",
+      "b": "orders-api"
+     },
+     {
+      "a": "active-directory",
+      "b": "pos-controller"
+     },
+     {
+      "a": "active-directory",
+      "b": "token-vault"
+     },
+     {
+      "a": "active-directory",
+      "b": "checkout-api"
+     },
+     {
+      "a": "siem",
+      "b": "token-vault"
+     },
+     {
+      "a": "siem",
+      "b": "checkout-api"
+     },
+     {
+      "a": "patch-server",
+      "b": "orders-api"
+     },
+     {
+      "a": "patch-server",
+      "b": "pos-controller"
+     },
+     {
+      "a": "patch-server",
+      "b": "token-vault"
+     },
+     {
+      "a": "patch-server",
+      "b": "checkout-api"
+     }
+    ],
+    "systems": [
+     {
+      "name": "active-directory",
+      "pan": false,
+      "zone": "corp"
+     },
+     {
+      "name": "ad-pixel-service",
+      "pan": false,
+      "zone": "marketing"
+     },
+     {
+      "name": "backup-server",
+      "pan": false,
+      "zone": "corp"
+     },
+     {
+      "name": "bi-dashboards",
+      "pan": false,
+      "zone": "analytics"
+     },
+     {
+      "name": "chargeback-tool",
+      "pan": true,
+      "zone": "cde"
+     },
+     {
+      "name": "checkout-api",
+      "pan": true,
+      "zone": "cde"
+     },
+     {
+      "name": "checkout-web",
+      "pan": true,
+      "zone": "dmz"
+     },
+     {
+      "name": "cms",
+      "pan": false,
+      "zone": "marketing"
+     },
+     {
+      "name": "crm",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "customer-db",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "data-warehouse",
+      "pan": false,
+      "zone": "analytics"
+     },
+     {
+      "name": "dev-laptops",
+      "pan": false,
+      "zone": "office"
+     },
+     {
+      "name": "erp",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "fraud-scoring",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "fulfillment",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "hr-system",
+      "pan": false,
+      "zone": "office"
+     },
+     {
+      "name": "jump-host",
+      "pan": false,
+      "zone": "corp"
+     },
+     {
+      "name": "log-aggregator",
+      "pan": false,
+      "zone": "corp"
+     },
+     {
+      "name": "marketing-email",
+      "pan": false,
+      "zone": "marketing"
+     },
+     {
+      "name": "ml-notebooks",
+      "pan": false,
+      "zone": "analytics"
+     },
+     {
+      "name": "orders-api",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "orders-db",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "patch-server",
+      "pan": false,
+      "zone": "corp"
+     },
+     {
+      "name": "payment-gateway-link",
+      "pan": true,
+      "zone": "cde"
+     },
+     {
+      "name": "pos-controller",
+      "pan": true,
+      "zone": "store"
+     },
+     {
+      "name": "pos-terminals",
+      "pan": true,
+      "zone": "store"
+     },
+     {
+      "name": "refund-service",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "siem",
+      "pan": false,
+      "zone": "corp"
+     },
+     {
+      "name": "token-vault",
+      "pan": true,
+      "zone": "cde"
+     },
+     {
+      "name": "wiki",
+      "pan": false,
+      "zone": "office"
+     }
+    ]
+   },
+   "python": {
+    "active-directory": "other in scope",
+    "ad-pixel-service": "unresolved",
+    "backup-server": "other in scope",
+    "bi-dashboards": "other in scope",
+    "chargeback-tool": "CDE",
+    "checkout-api": "CDE",
+    "checkout-web": "CDE",
+    "cms": "unresolved",
+    "crm": "other in scope",
+    "customer-db": "other in scope",
+    "data-warehouse": "unresolved",
+    "dev-laptops": "unresolved",
+    "erp": "other in scope",
+    "fraud-scoring": "other in scope",
+    "fulfillment": "other in scope",
+    "hr-system": "unresolved",
+    "jump-host": "CDE",
+    "log-aggregator": "other in scope",
+    "marketing-email": "unresolved",
+    "ml-notebooks": "unresolved",
+    "orders-api": "other in scope",
+    "orders-db": "other in scope",
+    "patch-server": "other in scope",
+    "payment-gateway-link": "CDE",
+    "pos-controller": "CDE",
+    "pos-terminals": "CDE",
+    "refund-service": "other in scope",
+    "siem": "other in scope",
+    "token-vault": "CDE",
+    "wiki": "unresolved"
+   },
+   "source": "graph/brightline.rl + changes/bi_to_orders.json",
+   "title": "Brightline with the proposed change (BI joins the orders network)"
+  },
+  {
+   "id": "segmented_change",
+   "inputs": {
+    "flows": [
+     {
+      "d": "PAN",
+      "s": "checkout-web",
+      "t": "checkout-api"
+     },
+     {
+      "d": "TOKEN",
+      "s": "checkout-api",
+      "t": "orders-api"
+     },
+     {
+      "d": "PAN",
+      "s": "checkout-api",
+      "t": "payment-gateway-link"
+     },
+     {
+      "d": "PAN",
+      "s": "checkout-api",
+      "t": "token-vault"
+     },
+     {
+      "d": "TOKEN",
+      "s": "token-vault",
+      "t": "checkout-api"
+     },
+     {
+      "d": "PAN",
+      "s": "token-vault",
+      "t": "chargeback-tool"
+     },
+     {
+      "d": "PAN",
+      "s": "pos-terminals",
+      "t": "pos-controller"
+     },
+     {
+      "d": "PAN",
+      "s": "pos-controller",
+      "t": "token-vault"
+     },
+     {
+      "d": "TOKEN",
+      "s": "orders-db",
+      "t": "data-warehouse"
+     },
+     {
+      "d": "OTHER",
+      "s": "orders-api",
+      "t": "fulfillment"
+     },
+     {
+      "d": "TOKEN",
+      "s": "orders-api",
+      "t": "fraud-scoring"
+     },
+     {
+      "d": "TOKEN",
+      "s": "orders-api",
+      "t": "refund-service"
+     },
+     {
+      "d": "TOKEN",
+      "s": "orders-api",
+      "t": "orders-db"
+     },
+     {
+      "d": "OTHER",
+      "s": "customer-db",
+      "t": "crm"
+     },
+     {
+      "d": "OTHER",
+      "s": "data-warehouse",
+      "t": "marketing-email"
+     }
+    ],
+    "max_hops": 30,
+    "policy": "in_scope",
+    "rows": [
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "active-directory->backup-server",
+      "seg": "none",
+      "x": "active-directory",
+      "y": "backup-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "active-directory->hr-system",
+      "seg": "validated",
+      "x": "active-directory",
+      "y": "hr-system"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "active-directory->jump-host",
+      "seg": "none",
+      "x": "active-directory",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "active-directory->log-aggregator",
+      "seg": "none",
+      "x": "active-directory",
+      "y": "log-aggregator"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "active-directory->patch-server",
+      "seg": "none",
+      "x": "active-directory",
+      "y": "patch-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "active-directory->siem",
+      "seg": "none",
+      "x": "active-directory",
+      "y": "siem"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "ad-pixel-service->cms",
+      "seg": "none",
+      "x": "ad-pixel-service",
+      "y": "cms"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "ad-pixel-service->marketing-email",
+      "seg": "none",
+      "x": "ad-pixel-service",
+      "y": "marketing-email"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "backup-server->active-directory",
+      "seg": "none",
+      "x": "backup-server",
+      "y": "active-directory"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "backup-server->jump-host",
+      "seg": "none",
+      "x": "backup-server",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "backup-server->log-aggregator",
+      "seg": "none",
+      "x": "backup-server",
+      "y": "log-aggregator"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "backup-server->orders-db",
+      "seg": "none",
+      "x": "backup-server",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "backup-server->patch-server",
+      "seg": "none",
+      "x": "backup-server",
+      "y": "patch-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "backup-server->siem",
+      "seg": "none",
+      "x": "backup-server",
+      "y": "siem"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "backup-server->token-vault",
+      "seg": "validated",
+      "x": "backup-server",
+      "y": "token-vault"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "bi-dashboards->data-warehouse",
+      "seg": "validated",
+      "x": "bi-dashboards",
+      "y": "data-warehouse"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "bi-dashboards->ml-notebooks",
+      "seg": "none",
+      "x": "bi-dashboards",
+      "y": "ml-notebooks"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "bi-dashboards->orders-api",
+      "seg": "none",
+      "x": "bi-dashboards",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "chargeback-tool->checkout-api",
+      "seg": "none",
+      "x": "chargeback-tool",
+      "y": "checkout-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "chargeback-tool->payment-gateway-link",
+      "seg": "none",
+      "x": "chargeback-tool",
+      "y": "payment-gateway-link"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "chargeback-tool->token-vault",
+      "seg": "none",
+      "x": "chargeback-tool",
+      "y": "token-vault"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-api->chargeback-tool",
+      "seg": "none",
+      "x": "checkout-api",
+      "y": "chargeback-tool"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-api->checkout-web",
+      "seg": "none",
+      "x": "checkout-api",
+      "y": "checkout-web"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-api->jump-host",
+      "seg": "none",
+      "x": "checkout-api",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-api->orders-api",
+      "seg": "validated",
+      "x": "checkout-api",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-api->payment-gateway-link",
+      "seg": "none",
+      "x": "checkout-api",
+      "y": "payment-gateway-link"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-api->token-vault",
+      "seg": "none",
+      "x": "checkout-api",
+      "y": "token-vault"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-web->checkout-api",
+      "seg": "none",
+      "x": "checkout-web",
+      "y": "checkout-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkout-web->cms",
+      "seg": "validated",
+      "x": "checkout-web",
+      "y": "cms"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cms->ad-pixel-service",
+      "seg": "none",
+      "x": "cms",
+      "y": "ad-pixel-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cms->checkout-web",
+      "seg": "validated",
+      "x": "cms",
+      "y": "checkout-web"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cms->marketing-email",
+      "seg": "none",
+      "x": "cms",
+      "y": "marketing-email"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "crm->customer-db",
+      "seg": "none",
+      "x": "crm",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "crm->erp",
+      "seg": "none",
+      "x": "crm",
+      "y": "erp"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "crm->fraud-scoring",
+      "seg": "none",
+      "x": "crm",
+      "y": "fraud-scoring"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "crm->fulfillment",
+      "seg": "none",
+      "x": "crm",
+      "y": "fulfillment"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "crm->orders-api",
+      "seg": "none",
+      "x": "crm",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "crm->orders-db",
+      "seg": "none",
+      "x": "crm",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "crm->refund-service",
+      "seg": "none",
+      "x": "crm",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->crm",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "crm"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->data-warehouse",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "data-warehouse"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->erp",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "erp"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->fraud-scoring",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "fraud-scoring"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->fulfillment",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "fulfillment"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->orders-api",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->orders-db",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "customer-db->refund-service",
+      "seg": "none",
+      "x": "customer-db",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "data-warehouse->bi-dashboards",
+      "seg": "validated",
+      "x": "data-warehouse",
+      "y": "bi-dashboards"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "data-warehouse->customer-db",
+      "seg": "none",
+      "x": "data-warehouse",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "data-warehouse->marketing-email",
+      "seg": "none",
+      "x": "data-warehouse",
+      "y": "marketing-email"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "data-warehouse->ml-notebooks",
+      "seg": "none",
+      "x": "data-warehouse",
+      "y": "ml-notebooks"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "data-warehouse->orders-db",
+      "seg": "none",
+      "x": "data-warehouse",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "dev-laptops->hr-system",
+      "seg": "none",
+      "x": "dev-laptops",
+      "y": "hr-system"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "dev-laptops->jump-host",
+      "seg": "validated",
+      "x": "dev-laptops",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "dev-laptops->log-aggregator",
+      "seg": "none",
+      "x": "dev-laptops",
+      "y": "log-aggregator"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "dev-laptops->wiki",
+      "seg": "none",
+      "x": "dev-laptops",
+      "y": "wiki"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "erp->crm",
+      "seg": "none",
+      "x": "erp",
+      "y": "crm"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "erp->customer-db",
+      "seg": "none",
+      "x": "erp",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "erp->fraud-scoring",
+      "seg": "none",
+      "x": "erp",
+      "y": "fraud-scoring"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "erp->fulfillment",
+      "seg": "none",
+      "x": "erp",
+      "y": "fulfillment"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "erp->orders-api",
+      "seg": "none",
+      "x": "erp",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "erp->orders-db",
+      "seg": "none",
+      "x": "erp",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "erp->refund-service",
+      "seg": "none",
+      "x": "erp",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fraud-scoring->crm",
+      "seg": "none",
+      "x": "fraud-scoring",
+      "y": "crm"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fraud-scoring->customer-db",
+      "seg": "none",
+      "x": "fraud-scoring",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fraud-scoring->erp",
+      "seg": "none",
+      "x": "fraud-scoring",
+      "y": "erp"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fraud-scoring->fulfillment",
+      "seg": "none",
+      "x": "fraud-scoring",
+      "y": "fulfillment"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fraud-scoring->orders-api",
+      "seg": "none",
+      "x": "fraud-scoring",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fraud-scoring->orders-db",
+      "seg": "none",
+      "x": "fraud-scoring",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fraud-scoring->refund-service",
+      "seg": "none",
+      "x": "fraud-scoring",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fulfillment->crm",
+      "seg": "none",
+      "x": "fulfillment",
+      "y": "crm"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fulfillment->customer-db",
+      "seg": "none",
+      "x": "fulfillment",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fulfillment->erp",
+      "seg": "none",
+      "x": "fulfillment",
+      "y": "erp"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fulfillment->fraud-scoring",
+      "seg": "none",
+      "x": "fulfillment",
+      "y": "fraud-scoring"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fulfillment->orders-api",
+      "seg": "none",
+      "x": "fulfillment",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fulfillment->orders-db",
+      "seg": "none",
+      "x": "fulfillment",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "fulfillment->refund-service",
+      "seg": "none",
+      "x": "fulfillment",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "hr-system->active-directory",
+      "seg": "validated",
+      "x": "hr-system",
+      "y": "active-directory"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "hr-system->dev-laptops",
+      "seg": "none",
+      "x": "hr-system",
+      "y": "dev-laptops"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "hr-system->wiki",
+      "seg": "none",
+      "x": "hr-system",
+      "y": "wiki"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->active-directory",
+      "seg": "none",
+      "x": "jump-host",
+      "y": "active-directory"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->backup-server",
+      "seg": "none",
+      "x": "jump-host",
+      "y": "backup-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->checkout-api",
+      "seg": "none",
+      "x": "jump-host",
+      "y": "checkout-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->dev-laptops",
+      "seg": "validated",
+      "x": "jump-host",
+      "y": "dev-laptops"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->log-aggregator",
+      "seg": "none",
+      "x": "jump-host",
+      "y": "log-aggregator"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->patch-server",
+      "seg": "none",
+      "x": "jump-host",
+      "y": "patch-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->siem",
+      "seg": "none",
+      "x": "jump-host",
+      "y": "siem"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "jump-host->token-vault",
+      "seg": "none",
+      "x": "jump-host",
+      "y": "token-vault"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "log-aggregator->active-directory",
+      "seg": "none",
+      "x": "log-aggregator",
+      "y": "active-directory"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "log-aggregator->backup-server",
+      "seg": "none",
+      "x": "log-aggregator",
+      "y": "backup-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "log-aggregator->dev-laptops",
+      "seg": "none",
+      "x": "log-aggregator",
+      "y": "dev-laptops"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "log-aggregator->jump-host",
+      "seg": "none",
+      "x": "log-aggregator",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "log-aggregator->orders-api",
+      "seg": "none",
+      "x": "log-aggregator",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "log-aggregator->patch-server",
+      "seg": "none",
+      "x": "log-aggregator",
+      "y": "patch-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "log-aggregator->siem",
+      "seg": "none",
+      "x": "log-aggregator",
+      "y": "siem"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "marketing-email->ad-pixel-service",
+      "seg": "none",
+      "x": "marketing-email",
+      "y": "ad-pixel-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "marketing-email->cms",
+      "seg": "none",
+      "x": "marketing-email",
+      "y": "cms"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "marketing-email->data-warehouse",
+      "seg": "none",
+      "x": "marketing-email",
+      "y": "data-warehouse"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "ml-notebooks->bi-dashboards",
+      "seg": "none",
+      "x": "ml-notebooks",
+      "y": "bi-dashboards"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "ml-notebooks->data-warehouse",
+      "seg": "none",
+      "x": "ml-notebooks",
+      "y": "data-warehouse"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->bi-dashboards",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "bi-dashboards"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->checkout-api",
+      "seg": "validated",
+      "x": "orders-api",
+      "y": "checkout-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->crm",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "crm"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->customer-db",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->erp",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "erp"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->fraud-scoring",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "fraud-scoring"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->fulfillment",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "fulfillment"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->log-aggregator",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "log-aggregator"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->orders-db",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-api->refund-service",
+      "seg": "none",
+      "x": "orders-api",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->backup-server",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "backup-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->crm",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "crm"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->customer-db",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->data-warehouse",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "data-warehouse"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->erp",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "erp"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->fraud-scoring",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "fraud-scoring"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->fulfillment",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "fulfillment"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->orders-api",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "orders-db->refund-service",
+      "seg": "none",
+      "x": "orders-db",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "patch-server->active-directory",
+      "seg": "none",
+      "x": "patch-server",
+      "y": "active-directory"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "patch-server->backup-server",
+      "seg": "none",
+      "x": "patch-server",
+      "y": "backup-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "patch-server->jump-host",
+      "seg": "none",
+      "x": "patch-server",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "patch-server->log-aggregator",
+      "seg": "none",
+      "x": "patch-server",
+      "y": "log-aggregator"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "patch-server->siem",
+      "seg": "none",
+      "x": "patch-server",
+      "y": "siem"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "payment-gateway-link->chargeback-tool",
+      "seg": "none",
+      "x": "payment-gateway-link",
+      "y": "chargeback-tool"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "payment-gateway-link->checkout-api",
+      "seg": "none",
+      "x": "payment-gateway-link",
+      "y": "checkout-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "payment-gateway-link->token-vault",
+      "seg": "none",
+      "x": "payment-gateway-link",
+      "y": "token-vault"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "pos-controller->pos-terminals",
+      "seg": "none",
+      "x": "pos-controller",
+      "y": "pos-terminals"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "pos-controller->token-vault",
+      "seg": "none",
+      "x": "pos-controller",
+      "y": "token-vault"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "pos-terminals->pos-controller",
+      "seg": "none",
+      "x": "pos-terminals",
+      "y": "pos-controller"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->crm",
+      "seg": "none",
+      "x": "refund-service",
+      "y": "crm"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->customer-db",
+      "seg": "none",
+      "x": "refund-service",
+      "y": "customer-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->erp",
+      "seg": "none",
+      "x": "refund-service",
+      "y": "erp"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->fraud-scoring",
+      "seg": "none",
+      "x": "refund-service",
+      "y": "fraud-scoring"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->fulfillment",
+      "seg": "none",
+      "x": "refund-service",
+      "y": "fulfillment"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->orders-api",
+      "seg": "none",
+      "x": "refund-service",
+      "y": "orders-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->orders-db",
+      "seg": "none",
+      "x": "refund-service",
+      "y": "orders-db"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "refund-service->token-vault",
+      "seg": "validated",
+      "x": "refund-service",
+      "y": "token-vault"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "siem->active-directory",
+      "seg": "none",
+      "x": "siem",
+      "y": "active-directory"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "siem->backup-server",
+      "seg": "none",
+      "x": "siem",
+      "y": "backup-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "siem->jump-host",
+      "seg": "none",
+      "x": "siem",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "siem->log-aggregator",
+      "seg": "none",
+      "x": "siem",
+      "y": "log-aggregator"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "siem->patch-server",
+      "seg": "none",
+      "x": "siem",
+      "y": "patch-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "token-vault->backup-server",
+      "seg": "validated",
+      "x": "token-vault",
+      "y": "backup-server"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "token-vault->chargeback-tool",
+      "seg": "none",
+      "x": "token-vault",
+      "y": "chargeback-tool"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "token-vault->checkout-api",
+      "seg": "none",
+      "x": "token-vault",
+      "y": "checkout-api"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "token-vault->jump-host",
+      "seg": "none",
+      "x": "token-vault",
+      "y": "jump-host"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "token-vault->payment-gateway-link",
+      "seg": "none",
+      "x": "token-vault",
+      "y": "payment-gateway-link"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "token-vault->pos-controller",
+      "seg": "none",
+      "x": "token-vault",
+      "y": "pos-controller"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "token-vault->refund-service",
+      "seg": "validated",
+      "x": "token-vault",
+      "y": "refund-service"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "wiki->dev-laptops",
+      "seg": "none",
+      "x": "wiki",
+      "y": "dev-laptops"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "wiki->hr-system",
+      "seg": "none",
+      "x": "wiki",
+      "y": "hr-system"
+     }
+    ],
+    "secures": [
+     {
+      "a": "active-directory",
+      "b": "orders-api"
+     },
+     {
+      "a": "active-directory",
+      "b": "pos-controller"
+     },
+     {
+      "a": "active-directory",
+      "b": "token-vault"
+     },
+     {
+      "a": "active-directory",
+      "b": "checkout-api"
+     },
+     {
+      "a": "siem",
+      "b": "token-vault"
+     },
+     {
+      "a": "siem",
+      "b": "checkout-api"
+     },
+     {
+      "a": "patch-server",
+      "b": "orders-api"
+     },
+     {
+      "a": "patch-server",
+      "b": "pos-controller"
+     },
+     {
+      "a": "patch-server",
+      "b": "token-vault"
+     },
+     {
+      "a": "patch-server",
+      "b": "checkout-api"
+     }
+    ],
+    "systems": [
+     {
+      "name": "active-directory",
+      "pan": false,
+      "zone": "corp"
+     },
+     {
+      "name": "ad-pixel-service",
+      "pan": false,
+      "zone": "marketing"
+     },
+     {
+      "name": "backup-server",
+      "pan": false,
+      "zone": "corp"
+     },
+     {
+      "name": "bi-dashboards",
+      "pan": false,
+      "zone": "analytics"
+     },
+     {
+      "name": "chargeback-tool",
+      "pan": true,
+      "zone": "cde"
+     },
+     {
+      "name": "checkout-api",
+      "pan": true,
+      "zone": "cde"
+     },
+     {
+      "name": "checkout-web",
+      "pan": true,
+      "zone": "dmz"
+     },
+     {
+      "name": "cms",
+      "pan": false,
+      "zone": "marketing"
+     },
+     {
+      "name": "crm",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "customer-db",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "data-warehouse",
+      "pan": false,
+      "zone": "analytics"
+     },
+     {
+      "name": "dev-laptops",
+      "pan": false,
+      "zone": "office"
+     },
+     {
+      "name": "erp",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "fraud-scoring",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "fulfillment",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "hr-system",
+      "pan": false,
+      "zone": "office"
+     },
+     {
+      "name": "jump-host",
+      "pan": false,
+      "zone": "corp"
+     },
+     {
+      "name": "log-aggregator",
+      "pan": false,
+      "zone": "corp"
+     },
+     {
+      "name": "marketing-email",
+      "pan": false,
+      "zone": "marketing"
+     },
+     {
+      "name": "ml-notebooks",
+      "pan": false,
+      "zone": "analytics"
+     },
+     {
+      "name": "orders-api",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "orders-db",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "patch-server",
+      "pan": false,
+      "zone": "corp"
+     },
+     {
+      "name": "payment-gateway-link",
+      "pan": true,
+      "zone": "cde"
+     },
+     {
+      "name": "pos-controller",
+      "pan": true,
+      "zone": "store"
+     },
+     {
+      "name": "pos-terminals",
+      "pan": true,
+      "zone": "store"
+     },
+     {
+      "name": "refund-service",
+      "pan": false,
+      "zone": "app"
+     },
+     {
+      "name": "siem",
+      "pan": false,
+      "zone": "corp"
+     },
+     {
+      "name": "token-vault",
+      "pan": true,
+      "zone": "cde"
+     },
+     {
+      "name": "wiki",
+      "pan": false,
+      "zone": "office"
+     }
+    ]
+   },
+   "python": {
+    "active-directory": "other in scope",
+    "ad-pixel-service": "unresolved",
+    "backup-server": "other in scope",
+    "bi-dashboards": "unresolved",
+    "chargeback-tool": "CDE",
+    "checkout-api": "CDE",
+    "checkout-web": "CDE",
+    "cms": "unresolved",
+    "crm": "unresolved",
+    "customer-db": "unresolved",
+    "data-warehouse": "unresolved",
+    "dev-laptops": "unresolved",
+    "erp": "unresolved",
+    "fraud-scoring": "unresolved",
+    "fulfillment": "unresolved",
+    "hr-system": "unresolved",
+    "jump-host": "CDE",
+    "log-aggregator": "other in scope",
+    "marketing-email": "unresolved",
+    "ml-notebooks": "unresolved",
+    "orders-api": "unresolved",
+    "orders-db": "unresolved",
+    "patch-server": "other in scope",
+    "payment-gateway-link": "CDE",
+    "pos-controller": "CDE",
+    "pos-terminals": "CDE",
+    "refund-service": "unresolved",
+    "siem": "other in scope",
+    "token-vault": "CDE",
+    "wiki": "unresolved"
+   },
+   "source": "fixtures/t1_segmented.json + changes/bi_to_orders.json",
+   "title": "Segmented variant with the same change (forwarding facts not recorded)"
+  },
+  {
+   "id": "w3_documented_controls",
+   "inputs": {
+    "flows": [
+     {
+      "d": "PAN",
+      "s": "frontend",
+      "t": "checkoutservice"
+     },
+     {
+      "d": "PAN",
+      "s": "checkoutservice",
+      "t": "paymentservice"
+     }
+    ],
+    "max_hops": 11,
+    "policy": "in_scope",
+    "rows": [
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "adservice->cartservice",
+      "seg": "none",
+      "x": "adservice",
+      "y": "cartservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "adservice->currencyservice",
+      "seg": "none",
+      "x": "adservice",
+      "y": "currencyservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "adservice->emailservice",
+      "seg": "none",
+      "x": "adservice",
+      "y": "emailservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "adservice->oos-ingressgateway",
+      "seg": "none",
+      "x": "adservice",
+      "y": "oos-ingressgateway"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "adservice->productcatalogservice",
+      "seg": "none",
+      "x": "adservice",
+      "y": "productcatalogservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "adservice->recommendationservice",
+      "seg": "none",
+      "x": "adservice",
+      "y": "recommendationservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "adservice->shippingservice",
+      "seg": "none",
+      "x": "adservice",
+      "y": "shippingservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cartservice->adservice",
+      "seg": "none",
+      "x": "cartservice",
+      "y": "adservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cartservice->currencyservice",
+      "seg": "none",
+      "x": "cartservice",
+      "y": "currencyservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cartservice->emailservice",
+      "seg": "none",
+      "x": "cartservice",
+      "y": "emailservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cartservice->oos-ingressgateway",
+      "seg": "none",
+      "x": "cartservice",
+      "y": "oos-ingressgateway"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cartservice->productcatalogservice",
+      "seg": "none",
+      "x": "cartservice",
+      "y": "productcatalogservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cartservice->recommendationservice",
+      "seg": "none",
+      "x": "cartservice",
+      "y": "recommendationservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cartservice->shippingservice",
+      "seg": "none",
+      "x": "cartservice",
+      "y": "shippingservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkoutservice->frontend",
+      "seg": "none",
+      "x": "checkoutservice",
+      "y": "frontend"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkoutservice->oos-ingressgateway",
+      "seg": "restricted",
+      "x": "checkoutservice",
+      "y": "oos-ingressgateway"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkoutservice->paymentservice",
+      "seg": "none",
+      "x": "checkoutservice",
+      "y": "paymentservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "currencyservice->adservice",
+      "seg": "none",
+      "x": "currencyservice",
+      "y": "adservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "currencyservice->cartservice",
+      "seg": "none",
+      "x": "currencyservice",
+      "y": "cartservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "currencyservice->emailservice",
+      "seg": "none",
+      "x": "currencyservice",
+      "y": "emailservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "currencyservice->oos-ingressgateway",
+      "seg": "none",
+      "x": "currencyservice",
+      "y": "oos-ingressgateway"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "currencyservice->productcatalogservice",
+      "seg": "none",
+      "x": "currencyservice",
+      "y": "productcatalogservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "currencyservice->recommendationservice",
+      "seg": "none",
+      "x": "currencyservice",
+      "y": "recommendationservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "currencyservice->shippingservice",
+      "seg": "none",
+      "x": "currencyservice",
+      "y": "shippingservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "emailservice->adservice",
+      "seg": "none",
+      "x": "emailservice",
+      "y": "adservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "emailservice->cartservice",
+      "seg": "none",
+      "x": "emailservice",
+      "y": "cartservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "emailservice->currencyservice",
+      "seg": "none",
+      "x": "emailservice",
+      "y": "currencyservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "emailservice->oos-ingressgateway",
+      "seg": "none",
+      "x": "emailservice",
+      "y": "oos-ingressgateway"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "emailservice->productcatalogservice",
+      "seg": "none",
+      "x": "emailservice",
+      "y": "productcatalogservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "emailservice->recommendationservice",
+      "seg": "none",
+      "x": "emailservice",
+      "y": "recommendationservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "emailservice->shippingservice",
+      "seg": "none",
+      "x": "emailservice",
+      "y": "shippingservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "frontend->checkoutservice",
+      "seg": "none",
+      "x": "frontend",
+      "y": "checkoutservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "frontend->oos-ingressgateway",
+      "seg": "restricted",
+      "x": "frontend",
+      "y": "oos-ingressgateway"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "frontend->paymentservice",
+      "seg": "none",
+      "x": "frontend",
+      "y": "paymentservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "oos-ingressgateway->adservice",
+      "seg": "none",
+      "x": "oos-ingressgateway",
+      "y": "adservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "oos-ingressgateway->cartservice",
+      "seg": "none",
+      "x": "oos-ingressgateway",
+      "y": "cartservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "oos-ingressgateway->checkoutservice",
+      "seg": "validated",
+      "x": "oos-ingressgateway",
+      "y": "checkoutservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "oos-ingressgateway->currencyservice",
+      "seg": "none",
+      "x": "oos-ingressgateway",
+      "y": "currencyservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "oos-ingressgateway->emailservice",
+      "seg": "none",
+      "x": "oos-ingressgateway",
+      "y": "emailservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "oos-ingressgateway->frontend",
+      "seg": "validated",
+      "x": "oos-ingressgateway",
+      "y": "frontend"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "oos-ingressgateway->productcatalogservice",
+      "seg": "none",
+      "x": "oos-ingressgateway",
+      "y": "productcatalogservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "oos-ingressgateway->recommendationservice",
+      "seg": "none",
+      "x": "oos-ingressgateway",
+      "y": "recommendationservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "oos-ingressgateway->shippingservice",
+      "seg": "none",
+      "x": "oos-ingressgateway",
+      "y": "shippingservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "paymentservice->checkoutservice",
+      "seg": "none",
+      "x": "paymentservice",
+      "y": "checkoutservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "paymentservice->frontend",
+      "seg": "none",
+      "x": "paymentservice",
+      "y": "frontend"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "productcatalogservice->adservice",
+      "seg": "none",
+      "x": "productcatalogservice",
+      "y": "adservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "productcatalogservice->cartservice",
+      "seg": "none",
+      "x": "productcatalogservice",
+      "y": "cartservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "productcatalogservice->currencyservice",
+      "seg": "none",
+      "x": "productcatalogservice",
+      "y": "currencyservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "productcatalogservice->emailservice",
+      "seg": "none",
+      "x": "productcatalogservice",
+      "y": "emailservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "productcatalogservice->oos-ingressgateway",
+      "seg": "none",
+      "x": "productcatalogservice",
+      "y": "oos-ingressgateway"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "productcatalogservice->recommendationservice",
+      "seg": "none",
+      "x": "productcatalogservice",
+      "y": "recommendationservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "productcatalogservice->shippingservice",
+      "seg": "none",
+      "x": "productcatalogservice",
+      "y": "shippingservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "recommendationservice->adservice",
+      "seg": "none",
+      "x": "recommendationservice",
+      "y": "adservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "recommendationservice->cartservice",
+      "seg": "none",
+      "x": "recommendationservice",
+      "y": "cartservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "recommendationservice->currencyservice",
+      "seg": "none",
+      "x": "recommendationservice",
+      "y": "currencyservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "recommendationservice->emailservice",
+      "seg": "none",
+      "x": "recommendationservice",
+      "y": "emailservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "recommendationservice->oos-ingressgateway",
+      "seg": "none",
+      "x": "recommendationservice",
+      "y": "oos-ingressgateway"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "recommendationservice->productcatalogservice",
+      "seg": "none",
+      "x": "recommendationservice",
+      "y": "productcatalogservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "recommendationservice->shippingservice",
+      "seg": "none",
+      "x": "recommendationservice",
+      "y": "shippingservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "shippingservice->adservice",
+      "seg": "none",
+      "x": "shippingservice",
+      "y": "adservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "shippingservice->cartservice",
+      "seg": "none",
+      "x": "shippingservice",
+      "y": "cartservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "shippingservice->currencyservice",
+      "seg": "none",
+      "x": "shippingservice",
+      "y": "currencyservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "shippingservice->emailservice",
+      "seg": "none",
+      "x": "shippingservice",
+      "y": "emailservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "shippingservice->oos-ingressgateway",
+      "seg": "none",
+      "x": "shippingservice",
+      "y": "oos-ingressgateway"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "shippingservice->productcatalogservice",
+      "seg": "none",
+      "x": "shippingservice",
+      "y": "productcatalogservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "shippingservice->recommendationservice",
+      "seg": "none",
+      "x": "shippingservice",
+      "y": "recommendationservice"
+     }
+    ],
+    "secures": [],
+    "systems": [
+     {
+      "name": "adservice",
+      "pan": false,
+      "zone": "gke-out-of-scope"
+     },
+     {
+      "name": "cartservice",
+      "pan": false,
+      "zone": "gke-out-of-scope"
+     },
+     {
+      "name": "checkoutservice",
+      "pan": true,
+      "zone": "gke-in-scope"
+     },
+     {
+      "name": "currencyservice",
+      "pan": false,
+      "zone": "gke-out-of-scope"
+     },
+     {
+      "name": "emailservice",
+      "pan": false,
+      "zone": "gke-out-of-scope"
+     },
+     {
+      "name": "frontend",
+      "pan": true,
+      "zone": "gke-in-scope"
+     },
+     {
+      "name": "oos-ingressgateway",
+      "pan": false,
+      "zone": "gke-out-of-scope"
+     },
+     {
+      "name": "paymentservice",
+      "pan": true,
+      "zone": "gke-in-scope"
+     },
+     {
+      "name": "productcatalogservice",
+      "pan": false,
+      "zone": "gke-out-of-scope"
+     },
+     {
+      "name": "recommendationservice",
+      "pan": false,
+      "zone": "gke-out-of-scope"
+     },
+     {
+      "name": "shippingservice",
+      "pan": false,
+      "zone": "gke-out-of-scope"
+     }
+    ]
+   },
+   "python": {
+    "adservice": "out of scope",
+    "cartservice": "out of scope",
+    "checkoutservice": "CDE",
+    "currencyservice": "out of scope",
+    "emailservice": "out of scope",
+    "frontend": "CDE",
+    "oos-ingressgateway": "other in scope",
+    "paymentservice": "CDE",
+    "productcatalogservice": "out of scope",
+    "recommendationservice": "out of scope",
+    "shippingservice": "out of scope"
+   },
+   "source": "python -m experiments.w3_gke.run (documented_controls)",
+   "title": "Google PCI on GKE blueprint (reconstruction): documented controls"
+  },
+  {
+   "id": "w3_out_to_in_denial_not_recorded",
+   "inputs": {
+    "flows": [
+     {
+      "d": "PAN",
+      "s": "frontend",
+      "t": "checkoutservice"
+     },
+     {
+      "d": "PAN",
+      "s": "checkoutservice",
+      "t": "paymentservice"
+     }
+    ],
+    "max_hops": 11,
+    "policy": "in_scope",
+    "rows": [
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "adservice->cartservice",
+      "seg": "none",
+      "x": "adservice",
+      "y": "cartservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "adservice->currencyservice",
+      "seg": "none",
+      "x": "adservice",
+      "y": "currencyservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "adservice->emailservice",
+      "seg": "none",
+      "x": "adservice",
+      "y": "emailservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "adservice->oos-ingressgateway",
+      "seg": "none",
+      "x": "adservice",
+      "y": "oos-ingressgateway"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "adservice->productcatalogservice",
+      "seg": "none",
+      "x": "adservice",
+      "y": "productcatalogservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "adservice->recommendationservice",
+      "seg": "none",
+      "x": "adservice",
+      "y": "recommendationservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "adservice->shippingservice",
+      "seg": "none",
+      "x": "adservice",
+      "y": "shippingservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cartservice->adservice",
+      "seg": "none",
+      "x": "cartservice",
+      "y": "adservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cartservice->currencyservice",
+      "seg": "none",
+      "x": "cartservice",
+      "y": "currencyservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cartservice->emailservice",
+      "seg": "none",
+      "x": "cartservice",
+      "y": "emailservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cartservice->oos-ingressgateway",
+      "seg": "none",
+      "x": "cartservice",
+      "y": "oos-ingressgateway"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cartservice->productcatalogservice",
+      "seg": "none",
+      "x": "cartservice",
+      "y": "productcatalogservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cartservice->recommendationservice",
+      "seg": "none",
+      "x": "cartservice",
+      "y": "recommendationservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "cartservice->shippingservice",
+      "seg": "none",
+      "x": "cartservice",
+      "y": "shippingservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkoutservice->frontend",
+      "seg": "none",
+      "x": "checkoutservice",
+      "y": "frontend"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkoutservice->oos-ingressgateway",
+      "seg": "restricted",
+      "x": "checkoutservice",
+      "y": "oos-ingressgateway"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "checkoutservice->paymentservice",
+      "seg": "none",
+      "x": "checkoutservice",
+      "y": "paymentservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "currencyservice->adservice",
+      "seg": "none",
+      "x": "currencyservice",
+      "y": "adservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "currencyservice->cartservice",
+      "seg": "none",
+      "x": "currencyservice",
+      "y": "cartservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "currencyservice->emailservice",
+      "seg": "none",
+      "x": "currencyservice",
+      "y": "emailservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "currencyservice->oos-ingressgateway",
+      "seg": "none",
+      "x": "currencyservice",
+      "y": "oos-ingressgateway"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "currencyservice->productcatalogservice",
+      "seg": "none",
+      "x": "currencyservice",
+      "y": "productcatalogservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "currencyservice->recommendationservice",
+      "seg": "none",
+      "x": "currencyservice",
+      "y": "recommendationservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "currencyservice->shippingservice",
+      "seg": "none",
+      "x": "currencyservice",
+      "y": "shippingservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "emailservice->adservice",
+      "seg": "none",
+      "x": "emailservice",
+      "y": "adservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "emailservice->cartservice",
+      "seg": "none",
+      "x": "emailservice",
+      "y": "cartservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "emailservice->currencyservice",
+      "seg": "none",
+      "x": "emailservice",
+      "y": "currencyservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "emailservice->oos-ingressgateway",
+      "seg": "none",
+      "x": "emailservice",
+      "y": "oos-ingressgateway"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "emailservice->productcatalogservice",
+      "seg": "none",
+      "x": "emailservice",
+      "y": "productcatalogservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "emailservice->recommendationservice",
+      "seg": "none",
+      "x": "emailservice",
+      "y": "recommendationservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "emailservice->shippingservice",
+      "seg": "none",
+      "x": "emailservice",
+      "y": "shippingservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "frontend->checkoutservice",
+      "seg": "none",
+      "x": "frontend",
+      "y": "checkoutservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "frontend->oos-ingressgateway",
+      "seg": "restricted",
+      "x": "frontend",
+      "y": "oos-ingressgateway"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "frontend->paymentservice",
+      "seg": "none",
+      "x": "frontend",
+      "y": "paymentservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "oos-ingressgateway->adservice",
+      "seg": "none",
+      "x": "oos-ingressgateway",
+      "y": "adservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "oos-ingressgateway->cartservice",
+      "seg": "none",
+      "x": "oos-ingressgateway",
+      "y": "cartservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "oos-ingressgateway->checkoutservice",
+      "seg": "missing",
+      "x": "oos-ingressgateway",
+      "y": "checkoutservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "oos-ingressgateway->currencyservice",
+      "seg": "none",
+      "x": "oos-ingressgateway",
+      "y": "currencyservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "oos-ingressgateway->emailservice",
+      "seg": "none",
+      "x": "oos-ingressgateway",
+      "y": "emailservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "oos-ingressgateway->frontend",
+      "seg": "missing",
+      "x": "oos-ingressgateway",
+      "y": "frontend"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "oos-ingressgateway->productcatalogservice",
+      "seg": "none",
+      "x": "oos-ingressgateway",
+      "y": "productcatalogservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "oos-ingressgateway->recommendationservice",
+      "seg": "none",
+      "x": "oos-ingressgateway",
+      "y": "recommendationservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "oos-ingressgateway->shippingservice",
+      "seg": "none",
+      "x": "oos-ingressgateway",
+      "y": "shippingservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "paymentservice->checkoutservice",
+      "seg": "none",
+      "x": "paymentservice",
+      "y": "checkoutservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "paymentservice->frontend",
+      "seg": "none",
+      "x": "paymentservice",
+      "y": "frontend"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "productcatalogservice->adservice",
+      "seg": "none",
+      "x": "productcatalogservice",
+      "y": "adservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "productcatalogservice->cartservice",
+      "seg": "none",
+      "x": "productcatalogservice",
+      "y": "cartservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "productcatalogservice->currencyservice",
+      "seg": "none",
+      "x": "productcatalogservice",
+      "y": "currencyservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "productcatalogservice->emailservice",
+      "seg": "none",
+      "x": "productcatalogservice",
+      "y": "emailservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "productcatalogservice->oos-ingressgateway",
+      "seg": "none",
+      "x": "productcatalogservice",
+      "y": "oos-ingressgateway"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "productcatalogservice->recommendationservice",
+      "seg": "none",
+      "x": "productcatalogservice",
+      "y": "recommendationservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "productcatalogservice->shippingservice",
+      "seg": "none",
+      "x": "productcatalogservice",
+      "y": "shippingservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "recommendationservice->adservice",
+      "seg": "none",
+      "x": "recommendationservice",
+      "y": "adservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "recommendationservice->cartservice",
+      "seg": "none",
+      "x": "recommendationservice",
+      "y": "cartservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "recommendationservice->currencyservice",
+      "seg": "none",
+      "x": "recommendationservice",
+      "y": "currencyservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "recommendationservice->emailservice",
+      "seg": "none",
+      "x": "recommendationservice",
+      "y": "emailservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "recommendationservice->oos-ingressgateway",
+      "seg": "none",
+      "x": "recommendationservice",
+      "y": "oos-ingressgateway"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "recommendationservice->productcatalogservice",
+      "seg": "none",
+      "x": "recommendationservice",
+      "y": "productcatalogservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "recommendationservice->shippingservice",
+      "seg": "none",
+      "x": "recommendationservice",
+      "y": "shippingservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "shippingservice->adservice",
+      "seg": "none",
+      "x": "shippingservice",
+      "y": "adservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "shippingservice->cartservice",
+      "seg": "none",
+      "x": "shippingservice",
+      "y": "cartservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "shippingservice->currencyservice",
+      "seg": "none",
+      "x": "shippingservice",
+      "y": "currencyservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "shippingservice->emailservice",
+      "seg": "none",
+      "x": "shippingservice",
+      "y": "emailservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "shippingservice->oos-ingressgateway",
+      "seg": "none",
+      "x": "shippingservice",
+      "y": "oos-ingressgateway"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "shippingservice->productcatalogservice",
+      "seg": "none",
+      "x": "shippingservice",
+      "y": "productcatalogservice"
+     },
+     {
+      "change": null,
+      "op": "any",
+      "ops": [
+       "any"
+      ],
+      "relay": "unrecorded",
+      "rid": "shippingservice->recommendationservice",
+      "seg": "none",
+      "x": "shippingservice",
+      "y": "recommendationservice"
+     }
+    ],
+    "secures": [],
+    "systems": [
+     {
+      "name": "adservice",
+      "pan": false,
+      "zone": "gke-out-of-scope"
+     },
+     {
+      "name": "cartservice",
+      "pan": false,
+      "zone": "gke-out-of-scope"
+     },
+     {
+      "name": "checkoutservice",
+      "pan": true,
+      "zone": "gke-in-scope"
+     },
+     {
+      "name": "currencyservice",
+      "pan": false,
+      "zone": "gke-out-of-scope"
+     },
+     {
+      "name": "emailservice",
+      "pan": false,
+      "zone": "gke-out-of-scope"
+     },
+     {
+      "name": "frontend",
+      "pan": true,
+      "zone": "gke-in-scope"
+     },
+     {
+      "name": "oos-ingressgateway",
+      "pan": false,
+      "zone": "gke-out-of-scope"
+     },
+     {
+      "name": "paymentservice",
+      "pan": true,
+      "zone": "gke-in-scope"
+     },
+     {
+      "name": "productcatalogservice",
+      "pan": false,
+      "zone": "gke-out-of-scope"
+     },
+     {
+      "name": "recommendationservice",
+      "pan": false,
+      "zone": "gke-out-of-scope"
+     },
+     {
+      "name": "shippingservice",
+      "pan": false,
+      "zone": "gke-out-of-scope"
+     }
+    ]
+   },
+   "python": {
+    "adservice": "unresolved",
+    "cartservice": "unresolved",
+    "checkoutservice": "CDE",
+    "currencyservice": "unresolved",
+    "emailservice": "unresolved",
+    "frontend": "CDE",
+    "oos-ingressgateway": "other in scope",
+    "paymentservice": "CDE",
+    "productcatalogservice": "unresolved",
+    "recommendationservice": "unresolved",
+    "shippingservice": "unresolved"
+   },
+   "source": "python -m experiments.w3_gke.run (out_to_in_denial_not_recorded)",
+   "title": "Google PCI on GKE blueprint (reconstruction): out-to-in denial not recorded"
+  }
+ ]
+}

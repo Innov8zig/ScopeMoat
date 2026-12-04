@@ -134,6 +134,21 @@ def _parity():
     return code == 0, short(line_with(out, "Parity:")) or short(out.strip()[-120:]), s
 
 
+@check("Browser scope page: its data is current with the engine at this checkout")
+def _classes_data():
+    code, out, s = run([PY, "-m", "explorer.build_classes", "--check"], 300)
+    return code == 0, short(out.strip().splitlines()[-1]) if out.strip() else f"exit {code}", s
+
+
+@check("Browser scope page: Relate's WebAssembly build computes the same in-scope classes as the Python rules", required=False)
+def _classes_wasm():
+    node = shutil.which("node")
+    if not node:
+        return None, "Node.js not found; run `node explorer/classes_parity.mjs` where Node is installed", 0.0
+    code, out, s = run([node, os.path.join("explorer", "classes_parity.mjs")], 120)
+    return code == 0, short(line_with(out, "Scope parity:")) or short(out.strip()[-120:]), s
+
+
 @check("Relate's own MCP server serves the store read-only (rejects a write, store unchanged)", required=False)
 def _relate_mcp():
     if not shutil.which("relate"):

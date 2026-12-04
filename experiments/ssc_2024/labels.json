@@ -71,7 +71,8 @@
    },
    "judgment": [
     "CDE chosen because the bucket stores account data (PCI SSC 2017 v1.1 CDE definition); the 2024 text says 'in-scope' without naming the category."
-   ]
+   ],
+   "checked_against_official_copy": "2026-12-04, Daniel (screenshot of official copy): page 33, storage-bucket and service-assessment statements match"
   },
   "E5_mesh_authz": {
    "section": "9.2.6 Service-Mesh Policy Configuration (authorization policy)",

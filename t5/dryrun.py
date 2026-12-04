@@ -71,7 +71,7 @@ def main():
     checks.append(('D12 a reply cut off at the output cap is recorded as truncated', rc_cut['truncated'] and not rc_cut['answer']))
     from t5 import prompts as _P
     checks.append(('D17 prompt defines CDE membership (C1a, C1b, C1c) and the C6b default (amendment 5)',
-                   all(k in _P.SYSTEM for k in ('C1b, C1c:', 'This does not chain', 'Restricted hops (C6b)'))))
+                   all(k in _P.SYSTEM for k in ('C1b, C1c:', 'This does not chain', 'Restricted hops (C6b)', 'it is narrowed, not blocked'))))
     checks.append(('D13 output cap is 12000 tokens (amendment 5; was 4096)', K2.MAX_TOKENS == 12000))
     f02 = F.build(*next((x['spec'], x['case']) for x in states if x['id'] == 'C02'))
     checks.append(('D14 a flow the change adds shows its transfer direction as added by the change (amendment 2)',

@@ -106,3 +106,12 @@ tokens on thinking and returned no answer. Fixes: the prompt quotes C1a, C1b, C1
 applies them; MAX_TOKENS rises to 12000 (the per-run cap of $0.60 is unchanged). Pilot3 (C01, P01a) checks the
 fixes before `fri4`. No case, label or decision rule changes.
 
+## Amendment 6 (Dec 4, 2026, 10:40 PT, after pilot3, before any scored run)
+Pilot3 (C01, P01a; both arms): amendment 5 works. Both arms answered C01 BLOCK, citing jump-host as a C1b
+member, and nothing was truncated. P01a: arm B answered BLOCK (correct); arm A answered REVIEW. It treated the
+new open link's operation as a claim and was unsure whether open traffic crosses orders-api's token-api link.
+The prompt's operations rule said a tokens-only link blocks reports, but not what happens to open traffic. The
+engine narrows it: "any" crossing a token-api link continues as token-api (rules_v5._meet). One sentence now
+says so, and also that an added link with no named operation carries "any". The text is the same for both arms,
+and no mechanics change, so `fri4` runs next without another pilot. No case, label or decision rule changes.
+

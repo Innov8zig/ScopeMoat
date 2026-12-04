@@ -1,0 +1,87 @@
+"""Scope classes on recorded facts computed by Relate (Cypher), as an independent second implementation.
+
+The shipped gate is unchanged: it still classifies with rules_v5 (Python) and asks Relate only the R4/R4R transit
+question (scopemoat/reach.py). This module computes every in-scope class on recorded facts with Relate queries
+over the same per-direction evidence, so the two implementations can be compared (python -m experiments.relate_classes_parity):
+
+  R1          card data systems: stores or processes PAN, or an endpoint of a PAN/SAD flow
+  R1S / R2    open link (segmentation none, either direction) to a card data system: CDE
+  R2C         a possible link (none or restricted, either direction) to a CDE system: other in scope
+  R3          provides security services to a CDE system: other in scope
+  R4 / R4R    reaches the CDE through other systems: reach.PATH_QUERY, unchanged
+
+What stays in Python, and why: the per-direction evidence (rules_v5.Model.directions, the same rows the gate writes)
+and the worst-case set behind UNRESOLVED. The worst case treats every unrecorded fact as open, and Relate 1.4.0
+answers quantified path patterns by enumerating trails: on Brightline the worst-case transit search explores more
+than two million trails (measured Dec 3, 2026), so it is not asked of Relate.
+"""
+import relate
+
+from scopemoat import reach
+
+R1_QUERY = """
+MATCH (s:System)
+WHERE s.pan OR EXISTS { (s)-[f:SENDS]-(:System) WHERE f.data IN ['PAN', 'SAD'] AND f.self = false }
+RETURN s.name AS system ORDER BY system
+"""
+
+OPEN_TO_CHD_QUERY = """
+MATCH (s:System)-[r:REACH WHERE r.seg = 'none']-(c:System)
+WHERE c.name IN $chd AND NOT s.name IN $chd
+RETURN DISTINCT s.name AS system ORDER BY system
+"""
+
+R2C_QUERY = """
+MATCH (s:System)-[r:REACH WHERE r.seg IN ['none', 'restricted']]-(c:System)
+WHERE c.name IN $cde AND NOT s.name IN $cde
+RETURN DISTINCT s.name AS system ORDER BY system
+"""
+
+R3_QUERY = """
+MATCH (p:System)-[:SECURES]->(c:System)
+WHERE c.name IN $cde AND NOT p.name IN $scope
+RETURN DISTINCT p.name AS system ORDER BY system
+"""
+
+
+class Unavailable(RuntimeError):
+    """Relate could not answer within the search-size guard."""
+
+
+def known_scope(m):
+    """{'cde': set, 'other': set, 'transit': {system: path}} on recorded facts, computed by Relate queries."""
+    rows = reach.evidence(m)
+    c = relate.connect(":memory:")
+    try:
+        c.execute("UNWIND $ns AS n CREATE (:System {name: n.name, zone: n.zone, pan: n.pan})",
+                  {"ns": [{"name": n, "zone": z or "", "pan": n in m.pan} for n, z in sorted(m.zone.items())]})
+        c.execute("UNWIND $fs AS f MATCH (a:System {name: f.s}), (b:System {name: f.t}) "
+                  "CREATE (a)-[:SENDS {data: f.d, self: f.s = f.t}]->(b)",
+                  {"fs": [{"s": f["source"], "t": f["target"], "d": f["data"]} for f in m.flows]})
+        c.execute("UNWIND $ps AS p MATCH (a:System {name: p.a}), (b:System {name: p.b}) CREATE (a)-[:SECURES]->(b)",
+                  {"ps": [{"a": a, "b": b} for a, b in m.secures]})
+        c.execute("UNWIND $rows AS r MATCH (a:System {name: r.x}), (b:System {name: r.y}) "
+                  "CREATE (a)-[:REACH {rid: r.rid, seg: r.seg, op: r.op, relay: r.relay, ops: r.ops, change: r.change}]->(b)",
+                  {"rows": rows})
+        chd = {r["system"] for r in c.execute(R1_QUERY)}
+        cde = chd | {r["system"] for r in c.execute(OPEN_TO_CHD_QUERY, {"chd": sorted(chd)})}
+        other = {r["system"] for r in c.execute(R2C_QUERY, {"cde": sorted(cde)})}
+        other |= {r["system"] for r in c.execute(R3_QUERY, {"cde": sorted(cde), "scope": sorted(cde | other)})}
+        skip = sorted(cde | other)
+        max_hops = max(1, len(m.zone))
+        if reach.search_size(rows, cde, skip, m.policy, max_hops) > reach.SEARCH_CAP:
+            raise Unavailable("transit search above the search-size guard")
+        c.execute("MATCH (s:System) SET s.reach_cde = s.name IN $cde", {"cde": sorted(cde)})
+        transit = {r["system"]: r["path"] for r in c.execute(reach.PATH_QUERY % {"max_hops": max_hops},
+                   {"eligible": reach.ELIGIBLE, "policy": m.policy, "skip": skip})}
+        return {"cde": cde, "other": other | set(transit), "transit": transit}
+    finally:
+        c.close()
+
+
+def classes(m, worst):
+    """CDE / OTHER / UNRESOLVED / OUT for every system: in-scope classes from Relate, UNRESOLVED from `worst`
+    (the rules_v5 worst-case scope, computed in Python)."""
+    k = known_scope(m)
+    return {n: ("CDE" if n in k["cde"] else "OTHER" if n in k["other"] else "UNRESOLVED" if n in worst else "OUT")
+            for n in m.zone}

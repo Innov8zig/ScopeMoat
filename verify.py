@@ -113,6 +113,12 @@ def _baselines():
     return code == 0 and same, f"exit {code}; {'identical' if same else 'DIFFERENT'} ({len(a.get('rows', []))} cases)", s
 
 
+@check("Relate queries reproduce every in-scope class the Python rules compute (second implementation)")
+def _relate_classes():
+    code, out, s = run([PY, "-m", "experiments.relate_classes_parity"], 600)
+    return code == 0, short(line_with(out, "states identical") or out.strip()[-120:]), s
+
+
 @check("Browser explorer data is current with the engine at this checkout")
 def _explorer():
     code, out, s = run([PY, "-m", "explorer.build_export", "--check"], 300)
@@ -143,7 +149,7 @@ def main():
         failed += 1
         print("[FAIL] Tracked files changed during verification: " + "; ".join(after))
     print(f"verify: {'PASS' if not failed else 'FAIL'} ({failed} failed). Scoping aid on the modeled graph only, "
-          "not a QSA assessment; all data fictional.")
+          "not a QSA assessment; Brightline data fictional.")
     return 0 if not failed else 1
 
 

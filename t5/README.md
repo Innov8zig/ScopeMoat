@@ -115,3 +115,23 @@ engine narrows it: "any" crossing a token-api link continues as token-api (rules
 says so, and also that an added link with no named operation carries "any". The text is the same for both arms,
 and no mechanics change, so `fri4` runs next without another pilot. No case, label or decision rule changes.
 
+
+## Secondary metrics S1 and S2 (registered Dec 4, 2026, about 12:15 PT, after 20 of 35 states of fri4 and before any twin state ran)
+Both are computed by `python -m t5.audit NAME` from the saved answers, with no model calls. Neither changes the
+primary test, the cases, the labels or the scorer (t5/score.py is untouched).
+
+S1, Relate audits the cited facts. Every "x -> y" claim in an answer's decisive_facts (both names systems in the
+facts) is checked with Cypher against a Relate store of exactly the facts that arm saw: supported (a REACH,
+REMOVED_REACH, SENDS or SECURES relationship x -> y exists, and a segmentation stated right after the pair matches),
+misquoted (it exists, the stated segmentation differs) or unsupported (no such relationship). Prediction, written
+before fri4's results were audited: on the never-scored pilots, 75 of 76 claims were supported (one unsupported, in
+arm B). Agents' errors so far are wrong rules applied to right facts, so S1 is expected to show little difference
+between arms. It is reported either way.
+
+S2, three columns per keyed state: Claude alone (arm A), Claude with a raw Relate graph (arm B), and ScopeMoat's own
+gate on the same change (Relate supplies its onward routes; Python applies the policy). Reported separately for
+development cases (C, used while the rules were written), held-out cases (H, written blind) and twin states (P,
+labels derived from the rules, so the gate's column there is not independent evidence). Measures: exact verdict and
+false PASS (the key says BLOCK or REVIEW, the answer says PASS). Before any twin ran, the gate matched the key on 34
+of 35 states; its one miss is H04 (gate BLOCK, key REVIEW: stricter, not a false PASS). Wording for any result:
+the gate is "ScopeMoat enforcing its configured policy", not an independent oracle.

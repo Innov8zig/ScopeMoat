@@ -41,7 +41,8 @@
    "judgment": [
     "The de-scoped VPC's out-of-scope status is a required design condition, not a fixed label. Modeled as the condition met.",
     "pci-shared stands in for the 'PCI-designated' connected-to systems the example names generically."
-   ]
+   ],
+   "checked_against_official_copy": "2026-12-04, Daniel: pages 31-32 and both statements match the official PCI SSC copy"
   },
   "E3_serverless": {
    "section": "3 (serverless example)",

@@ -22,7 +22,8 @@
    "judgment": [
     "Out of scope only if traffic through the proxy carries no account data; the SSC says this 'should be verified'. Modeled as verified.",
     "Mapping choice: the proxy terminates connections, recorded as not forwarding non-CDE traffic into the CDE (relay none). The SSC does not use ScopeMoat's forwarding terms."
-   ]
+   ],
+   "checked_against_official_copy": "2026-12-04, Daniel: pages 30-31, proxy in scope and non-CDE out of scope statements match the official PCI SSC copy"
   },
   "E2_managed_proxy": {
    "section": "9.2.2 Managed Proxy",

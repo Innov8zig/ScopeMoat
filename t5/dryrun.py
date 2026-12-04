@@ -20,7 +20,7 @@ class Fake:
         if body.get('tools') and len(msgs) == 1:
             return {'stop_reason': 'tool_use', 'usage': {'input_tokens': 1, 'output_tokens': 1}, 'content': [
                 {'type': 'tool_use', 'id': 't1', 'name': 'read_cypher', 'input': {'query':
-                 "MATCH p = (s:System)-[:REACH {added_by_change: 'yes'}]->(t:System) RETURN s.name AS s, t.name AS t LIMIT 5"}}]}
+                 "MATCH p = (s:System)-[:REACH {added_by_change: true}]->(t:System) RETURN s.name AS s, t.name AS t LIMIT 5"}}]}
         return {'stop_reason': 'end_turn', 'usage': {'input_tokens': 1, 'output_tokens': 1}, 'content': [
             {'type': 'text', 'text': json.dumps({'verdict': 'REVIEW', 'enters_cde': [], 'enters_other': [], 'review': [],
                                                  'decisive_facts': ['x -> y'], 'reason': 'scripted'})}]}

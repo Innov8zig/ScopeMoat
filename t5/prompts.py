@@ -42,7 +42,7 @@ Classification
 Gate (R-D)
 - BLOCK: a system enters best-case scope or moves into the CDE.
 - REVIEW: a system X is "materially affected": there is a single unresolved fact (one missing direction, one unknown relay, or one unresolved security impact) such that resolving it puts X in best-case scope after the change but not before. The reason names X, what X can now reach (by role), and that fact. Each endpoint of a new link is tested on its own: one, both or neither can be flagged.
-- A change cannot grant itself segmentation, direction or relay evidence: such claims are treated as missing.
+- A change cannot grant itself segmentation, direction or relay evidence: such claims are treated as missing. (Precisely, as the engine's README states it: only the baseline can record validated or restricted segmentation; a proposed change that claims either on a link it adds is treated as missing. A link a change adds as open, segmentation none, is simply open.)
 - PASS otherwise.
 - A change with both expansion and reduction is BLOCK.
 
@@ -52,13 +52,15 @@ Return REVIEW if there is a plausible resolution of the relevant evidence under 
 
 v5 refinements: Operations are labels that narrow along a route. An open link carries "any"; a relay that forwards only "reports" narrows it to reports; a link that carries only "tokens" blocks reports. A change that claims an operation for its new link is not evidence, so that link's operation is treated as unknown. Forwarding is one unknown per ingress-relay-egress step. SAD is account data: a SAD flow makes both ends CDE, like PAN. Unknowns are facts: a direction with missing segmentation evidence, whether a system forwards traffic onward, and whether a system can affect the security services a provider gives the CDE.
 
+Before answering, check every path and fact your verdict depends on against the facts (and, if you have a query tool, with it).
+
 Answer with exactly one JSON object and nothing else:
 {"verdict": "BLOCK" | "REVIEW" | "PASS",
  "enters_cde": [systems], "enters_other": [systems], "review": [systems that enter only under an unknown],
  "decisive_facts": ["from -> to: the fact your verdict depends on, as written in the facts", ...],
  "reason": "one or two sentences"}"""
 
-TOOL_NOTE = """You also have a tool, read_cypher, that runs one read-only Cypher query on a Relate graph holding exactly the facts above: (:System {name, zone, handles_card_data}) nodes; [:REACH {segmentation, operation, forwards_onward, forwards_ops, added_by_change}] relationships, one per direction; [:SENDS {data, added_by_change}]; [:SECURES]; [:REMOVED_REACH {segmentation, operation}] for evidence the change removes (not a route after the change). Quantified path patterns work, for example MATCH p = (s:System {name: 'x'})-[:REACH]->{1,6}(c:System {handles_card_data: true}) RETURN p LIMIT 5. Use it as much as helps; the answer format is unchanged."""
+TOOL_NOTE = """You also have a tool, read_cypher, that runs one read-only Cypher query on a Relate graph holding exactly the facts above: (:System {name, zone, handles_card_data}) nodes; [:REACH {segmentation, operation, forwards_onward, forwards_ops, added_by_change}] relationships, one per direction; [:SENDS {data, added_by_change}]; [:SECURES]; [:REMOVED_REACH {segmentation, operation}] for evidence the change removes (not a route after the change). added_by_change is a boolean. Quantified path patterns work, for example MATCH p = (s:System {name: 'x'})-[:REACH]->{1,6}(c:System {handles_card_data: true}) RETURN p LIMIT 5. Bounded patterns from a named system run fast; an open-ended pattern over all systems can time out. Use it as much as helps; the answer format is unchanged."""
 
 
 def user(facts_text, tool):

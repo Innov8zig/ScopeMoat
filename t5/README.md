@@ -84,3 +84,13 @@ twin pairs and for the singles, the scorer counts items B got right and A got wr
 exact two-sided sign test (McNemar's exact test) on those discordant items. H1 counts as supported only if B leads on
 pairs and p < 0.10; anything else is reported as no demonstrated difference, with the counts. With 11 pairs and one
 repeat the test has little power; that limit is stated with the result.
+
+## Amendment 4 (Dec 4, 2026, 09:15 PT, after pilot1, before any scored run)
+Pilot1 transcripts (C01, C02, H04, P01b, P08b; both arms) showed: no malformed or truncated answers; C02 now
+answered REVIEW as the key says. Two harness defects: (1) the facts labeled every proposed segmentation
+"claimed", and agents in C01 and P01b applied the claim rule to an open link (the rule covers only validated
+or restricted claims); (2) added_by_change was a string in Relate, and an agent's boolean filter missed it.
+Fixes: the change lists "segmentation: none" (not "claimed"); the prompt adds the README's precise wording of the
+claim rule; added_by_change is a boolean in Relate. Arm B used the tool in 2 of 5 states, so both arms now get
+the same instruction to check every path and fact their verdict depends on (arm A against the table, arm B also
+with the tool). A second pilot (pilot2: C01, P01b, P02b) checks the fixes before `fri4`.

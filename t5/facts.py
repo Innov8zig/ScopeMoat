@@ -1,7 +1,7 @@
 """The facts every arm gets: the baseline and the proposed change as written, never a derived path or verdict.
 
 Rows are the per-direction link evidence the gate's own query reads (scopemoat/reach.evidence), for the
-baseline with the proposed change applied exactly as written (a claimed segmentation is shown as claimed;
+baseline with the proposed change applied exactly as written (a proposed segmentation is shown as proposed;
 whether a claim counts is for the policy text to say). Rows the change adds or widens carry
 added_by_change = yes. Systems carry zone and whether they store or process card numbers; data flows and
 security services are listed as recorded.
@@ -17,10 +17,10 @@ from scopemoat import rules_v5 as V
 RELATE_LOAD = [
     "UNWIND $systems AS n CREATE (:System {name: n.name, zone: n.zone, handles_card_data: n.pan})",
     "UNWIND $flows AS f MATCH (a:System {name: f.s}), (b:System {name: f.t}) "
-    "CREATE (a)-[:SENDS {data: f.d, added_by_change: f.added}]->(b)",
+    "CREATE (a)-[:SENDS {data: f.d, added_by_change: f.added = 'yes'}]->(b)",
     "UNWIND $secures AS p MATCH (a:System {name: p.a}), (b:System {name: p.b}) CREATE (a)-[:SECURES]->(b)",
     "UNWIND $rows AS r MATCH (a:System {name: r.x}), (b:System {name: r.y}) "
-    "CREATE (a)-[:REACH {segmentation: r.seg, operation: r.op, forwards_onward: r.relay, forwards_ops: r.relay_ops, added_by_change: r.added}]->(b)",
+    "CREATE (a)-[:REACH {segmentation: r.seg, operation: r.op, forwards_onward: r.relay, forwards_ops: r.relay_ops, added_by_change: r.added = 'yes'}]->(b)",
     "UNWIND $removed AS r MATCH (a:System {name: r.x}), (b:System {name: r.y}) "
     "CREATE (a)-[:REMOVED_REACH {segmentation: r.seg, operation: r.op}]->(b)",
 ]
@@ -72,7 +72,7 @@ def build(spec, case):
 def text(f):
     out = ["PROPOSED CHANGE (as written by its author):", f"  {f['change'].get('description', '')}"]
     for o in f['change']['ops']:
-        extra = f", segmentation claimed: {o['segmentation']}" if 'segmentation' in o else ''
+        extra = f", segmentation: {o['segmentation']}" if 'segmentation' in o else ''
         extra += f", data: {o['data']}" if 'data' in o else ''
         out.append(f"  {o['op']} {o['rel']} {o['source']} -- {o['target']}{extra}")
     out += ["", f"POLICY FOR RESTRICTED HOPS: {f['policy']}", "",

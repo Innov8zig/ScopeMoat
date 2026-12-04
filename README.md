@@ -6,6 +6,14 @@ Who it is for: a platform engineer at a merchant or payment company whose team, 
 
 On the demo change below, a one-hop check and a plain reachability check both pass it; ScopeMoat's default policy blocks it, because the edit opens a potential path to checkout across a restricted hop that the default policy treats as traversable, and Relate's query finds that path. Under the stricter `review` policy the same change is REVIEW REQUIRED, naming the one fact to verify. Across 40 frozen cases with an answer key the entrant wrote before scoring, ScopeMoat passed none of the changes the key blocks or holds for review; a one-hop check passed 15 and plain reachability 16. The trade: three over-cautious REVIEWs ([details](#compared-with-simpler-checks)). No install: see it in a real pull request, [#1](https://github.com/Innov8zig/ScopeMoat/pull/1), where the same gate fails the proposed change with the potential path and the fact to verify, and passes the repair pushed to the same pull request; or open the [browser explorer](https://innov8zig.github.io/ScopeMoat/explorer/), where Relate's WebAssembly build runs the hook's own query. The demo video is linked from the Devpost page.
 
+## For judges: three ways in, shortest first
+
+1. One click: [pull request #1](https://github.com/Innov8zig/ScopeMoat/pull/1). The GitHub Actions check fails the proposed change with the potential path, the edit that opened it and the fact to verify, then passes the repair pushed to the same pull request.
+2. No install: the [browser explorer](https://innov8zig.github.io/ScopeMoat/explorer/) reruns the hook's Cypher in Relate's WebAssembly build and checks every row against the engine. Try your own query in its "Try your own Cypher" box.
+3. About a minute from clone: [Try it](#try-it-about-one-minute-from-clone-once-python-313-is-installed), steps 1 to 3 (Git refuses the edit, the query behind it, the recorded repair passes), then steps 4 to 6 for the graph questions. `python verify.py` re-checks every published claim.
+
+Contents: [The one change that matters](#the-one-change-that-matters) · [How it uses Relate](#how-it-uses-relate) · [Try it](#try-it-about-one-minute-from-clone-once-python-313-is-installed) · [What Relate decides](#what-relate-decides-and-what-python-decides) · [Evidence](#evidence-with-both-outcomes) · [Pull request check](#pull-request-check-github-actions) · [Scoping rules](#scoping-rules) · [Limitations](#limitations) · [Beyond Brightline](#beyond-brightline-googles-pci-on-gke-blueprint) · [Benchmark](#benchmark) · [Compared with simpler checks](#compared-with-simpler-checks) · [Repository map](#repository-notes)
+
 ## The one change that matters
 
 Brightline (a fictional retailer) runs this `deploy/compose.yaml`. A teammate wants the BI dashboards to read order status, so they add one network to one service:
@@ -99,11 +107,10 @@ Labels in the output: `[R4R]` and the other R codes are rule IDs from [Scoping r
 .venv/bin/python -m scopemoat gate --explain
 ```
 
-It exits 1 because the staged change is still a BLOCK. The row below is an excerpt; the real output also carries a `rels` field. It prints the Cypher query and Relate's rows before the change (7 systems reach the CDE through other systems) and after (8). The new row:
+It exits 1 because the staged change is still a BLOCK. It prints the Cypher query and Relate's rows before the change (7 systems reach the CDE through other systems) and after (8). The new row, as printed (keys in alphabetical order):
 
 ```
-{"system": "bi-dashboards", "path": ["bi-dashboards", "orders-api", "checkout-api"],
- "evidence": ["none", "restricted"], "changes": [["bi-dashboards", "orders-api"], null]}
+{"changes": [["bi-dashboards", "orders-api"], null], "evidence": ["none", "restricted"], "path": ["bi-dashboards", "orders-api", "checkout-api"], "rels": ["bi-dashboards->orders-api", "orders-api->checkout-api"], "system": "bi-dashboards"}
 ```
 
 `changes` marks the first hop as the link this edit added. That is where "Opened by" comes from. The query is `PATH_QUERY` in `scopemoat/reach.py`.
@@ -125,7 +132,7 @@ This is a release replay of a recorded agent run (claude-sonnet-5-5, Nov 29, 202
 +    networks: [bi-net]
 ```
 
-The repair reads order status from the warehouse replica that BI already reaches, instead of joining the orders network. BI returns to its pre-edit class, UNRESOLVED: an open question about forwarding on its existing warehouse route, explained in step 4. The hook therefore passes the repair as no modeled scope expansion. A simulated feature check confirms BI still does its job: `simulated read: bi-dashboards -> data-warehouse -> orders-db: order 1001 is 'shipped' (seeded 'shipped') (simulated, not a container run)`. The replay ends with nine `[PASS]` checks: the exact path, the exact opening edit, BLOCK then PASS, the feature read, and an unchanged tree.
+The repair reads order status from the warehouse replica that BI already reaches, instead of joining the orders network. BI returns to its pre-edit class, UNRESOLVED: an open question about forwarding on its existing warehouse route, explained in step 4. The hook therefore passes the repair as no modeled scope expansion. A simulated feature check confirms BI still does its job: `simulated read: bi-dashboards -> data-warehouse -> orders-db: order 1001 is 'shipped' (seeded 'shipped') (simulated, not a container run)`. The replay ends with nine `[PASS]` checks: refused, accepted, the feature read, an unchanged tree, every verdict from the committed engine, and four claim checks (the exact path, the exact opening edit, BLOCK then PASS, the warehouse source). The replay prints the verdicts, not BI's class; acceptance check C3 pins the class.
 
 Windows (PowerShell): use `py -3 -m venv .venv` and `.\.venv\Scripts\python.exe` in place of `.venv/bin/python` (the step 1 edit is the same Python one-liner). For step 3 use `git restore --staged deploy\compose.yaml; git restore deploy\compose.yaml`.
 
@@ -146,7 +153,7 @@ Is that rule tuned to make the demo pass? Run the same change against a store bu
 .venv/bin/python -m scopemoat check review.rl changes/bi_to_orders.json
 ```
 
-Expected (exit 2): `REVIEW REQUIRED: 1 system(s) gain access whose effect on the CDE depends on unresolved evidence`, naming one fact: whether orders-api forwards traffic from bi-dashboards on to checkout-api. In plain words, the missing fact is: can orders-api relay BI-originated traffic to checkout-api over the restricted link? The change does not pass under either setting. The setting decides only whether that one unrecorded fact is presumed (BLOCK) or must be established first (REVIEW), and it is the same hop step 5 ranks first. The message's "could go from OUT to OTHER" compares classes on recorded facts alone: on those, BI is out of scope before the edit and in scope after it; counting the unrecorded facts on its warehouse route, it was already UNRESOLVED, as above. `review.rl` is a new, git-ignored file; `graph/brightline.rl` is not touched. Acceptance check C4 pins this result.
+Expected (exit 2): `REVIEW REQUIRED: 1 system(s) gain access whose effect on the CDE depends on unresolved evidence`, naming one fact: whether orders-api forwards traffic from bi-dashboards on to checkout-api. In plain words, the missing fact is: can orders-api relay BI-originated traffic to checkout-api over the restricted link? The change does not pass under either setting. The setting decides only whether that one unrecorded fact is presumed (BLOCK) or must be established first (REVIEW), and it is the same hop step 5 ranks first. The message's "could go from OUT to OTHER" compares classes on recorded facts alone: on those, BI is out of scope before the edit and in scope after it; counting the unrecorded facts on its warehouse route, it was already UNRESOLVED, as above. The output's "Before: 8 CDE, 6 other in scope" is lower than the 13 in step 1 because this store presumes nothing about restricted hops, so only the six systems placed by direct rules count; its "could also raise 15 system(s)" lists the other systems outside scope that reach BI. `review.rl` is a new, git-ignored file; `graph/brightline.rl` is not touched. Acceptance check C4 pins this result.
 
 5. Which unresolved forwarding fact should a reviewer verify first? Steps 5 and 6 use the Relate CLI 1.4.0: install it first (`curl -sSfL https://relatedb.ai/install.sh | bash`; Windows: `irm https://relatedb.ai/install.ps1 | iex`), open a new terminal, and check `relate --version`. Export the pre-edit Brightline snapshot as a Relate file, then ask Relate's own CLI:
 
@@ -156,6 +163,14 @@ relate --database reach.rl --read-only "$(cat queries/chokepoint.cypher)"
 ```
 
 Windows: `relate --database reach.rl --read-only (Get-Content queries\chokepoint.cypher -Raw)`; step 6: `relate --database graph\brightline.rl --read-only (Get-Content queries\card_data_reappears.cypher -Raw)`.  `graph/brightline.rl` is not modified, and `reach.rl` is git-ignored.
+
+No Relate CLI? The same query runs through the Python binding you already installed, with the same 8 rows:
+
+```
+.venv/bin/python -c "import relate; c=relate.connect('reach.rl', read_only=True); [print(r) for r in c.execute(open('queries/chokepoint.cypher').read())]"
+```
+
+The export prints "14 already in scope by other rules": the 8 CDE systems plus the 6 systems direct rules place in scope, which the query skips as transit sources. The 13 OTHER in the what-if below are those 6 plus the 7 transit systems.
 
 During export, ScopeMoat writes the evidence the hook itself uses: for each direction of each link, its segmentation, operation and any recorded forwarding; which systems are CDE; and which systems other rules already place in scope, so they are not counted as transit sources. When you run the query, Relate finds every transit path over that evidence (2 to 31 hops) and the directed hop the paths share. Expected: 8 rows. In a terminal the Relate CLI 1.4.0 prints a table; the first row (columns trimmed):
 
@@ -200,6 +215,8 @@ Expected: one row. In a terminal the CLI prints it as a table with the columns `
 ```
 {"vault":"token-vault","reappears_in":"chargeback-tool","role":"dispute handling, reads PAN","zone":"cde"}
 ```
+
+No Relate CLI? `.venv/bin/python -c "import relate; c=relate.connect('graph/brightline.rl', read_only=True); [print(r) for r in c.execute(open('queries/card_data_reappears.cypher').read())]"` prints the same row.
  Checkout sends the card number to the vault, and the vault returns a token to checkout, which passes tokens on. On the recorded flows, the full number leaves the vault again in exactly one: dispute handling. The query reads recorded data flows; it does not discover undocumented ones. ScopeMoat already classifies chargeback-tool as CDE (rule R1: it stores card data). This query reads the stored graph directly, with no ScopeMoat code involved.
 
 ## What Relate decides, and what Python decides
@@ -537,6 +554,8 @@ On 40 frozen cases ScopeMoat never passed a change the answer key blocks or hold
 - No model decides a verdict: Relate finds transit paths over hops ScopeMoat's rules mark as able to carry traffic onward, and Python applies the scoping policy.
 
 ## Repository notes
+
+Map: `scopemoat/` the engine, gate and CLI · `graph/brightline.rl` the Relate store (single file) · `queries/` the published Cypher · `deploy/compose.yaml` the file the gate checks · `changes/` and `fixtures/` change files and alternate baselines · `explorer/` the browser explorer (Relate WebAssembly) · `.github/workflows/` and `ci/` the pull request check · `experiments/` the Relate ablation and W3 · `t3/` the recorded agent run and its replay · `t4/` the agent benchmark · `blind/` the frozen comparison with simpler checks · `perf/` the search-size measurements · `verify.py` every published claim · `acceptance.py` the full check suite.
 
 - `blind/`, `t3/runs/` and `t4/runs/` are the audit record: frozen inputs, answers and results, kept byte-for-byte at the commits cited in `EVIDENCE.md`, including the entrant's working notes.
 - The package was renamed from `scopeguard` on Dec 1, 2026. `scopeguard/` is a compatibility alias (the same module objects) so frozen scripts and hooks written before the rename still run; new commands use `scopemoat`.

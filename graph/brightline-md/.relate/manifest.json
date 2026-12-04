@@ -1,0 +1,299 @@
+{
+  "codec": "markdown",
+  "checkpoint_lsn": 87,
+  "commit_ts": 87,
+  "value_encoding": 2,
+  "next_node_id": 31,
+  "next_rel_id": 56,
+  "indexes": [],
+  "constraints": [],
+  "theater": {
+    "databases": {
+      "neo4j": [
+        25,
+        false
+      ],
+      "system": [
+        25,
+        false
+      ],
+      "system_ontologies": [
+        25,
+        false
+      ]
+    },
+    "index_details": {},
+    "index_options": {},
+    "graph_types": {},
+    "current_graph_type": {
+      "node_types": [],
+      "edge_types": [],
+      "constraints": [],
+      "drop_constraint_names": []
+    },
+    "derived_constraints": {}
+  },
+  "read_only": false,
+  "learned": {
+    "keys": {
+      "Baseline": "name",
+      "System": "name"
+    },
+    "rel_types": [
+      "CONNECTS_TO",
+      "SECURES",
+      "SENDS"
+    ],
+    "raw_files": [],
+    "folded_keys": []
+  },
+  "embeddings": {},
+  "files": {
+    "Baseline/brightline.md": {
+      "len": 196,
+      "crc": 210160975,
+      "mtime": 1796398095477345400
+    },
+    "System/active-directory.md": {
+      "len": 268,
+      "crc": 2353729842,
+      "mtime": 1796398095482353700
+    },
+    "System/ad-pixel-service.md": {
+      "len": 140,
+      "crc": 277075896,
+      "mtime": 1796398095485352000
+    },
+    "System/backup-server.md": {
+      "len": 269,
+      "crc": 2731904695,
+      "mtime": 1796398095488351300
+    },
+    "System/bi-dashboards.md": {
+      "len": 143,
+      "crc": 3204420183,
+      "mtime": 1796398095490351300
+    },
+    "System/chargeback-tool.md": {
+      "len": 218,
+      "crc": 2639947086,
+      "mtime": 1796398095493865800
+    },
+    "System/checkout-api.md": {
+      "len": 503,
+      "crc": 535337889,
+      "mtime": 1796398095495872400
+    },
+    "System/checkout-web.md": {
+      "len": 272,
+      "crc": 1307459271,
+      "mtime": 1796398095498871100
+    },
+    "System/cms.md": {
+      "len": 207,
+      "crc": 2703571393,
+      "mtime": 1796398095501455700
+    },
+    "System/crm.md": {
+      "len": 127,
+      "crc": 80820594,
+      "mtime": 1796398095504463200
+    },
+    "System/customer-db.md": {
+      "len": 312,
+      "crc": 2203644815,
+      "mtime": 1796398095506462700
+    },
+    "System/data-warehouse.md": {
+      "len": 407,
+      "crc": 3348296146,
+      "mtime": 1796398095510974800
+    },
+    "System/dev-laptops.md": {
+      "len": 278,
+      "crc": 3597589005,
+      "mtime": 1796398095512974900
+    },
+    "System/erp.md": {
+      "len": 201,
+      "crc": 2297524730,
+      "mtime": 1796398095515980500
+    },
+    "System/fraud-scoring.md": {
+      "len": 141,
+      "crc": 4087257317,
+      "mtime": 1796398095518981500
+    },
+    "System/fulfillment.md": {
+      "len": 137,
+      "crc": 4120371151,
+      "mtime": 1796398095520981800
+    },
+    "System/hr-system.md": {
+      "len": 213,
+      "crc": 2612416629,
+      "mtime": 1796398095523980100
+    },
+    "System/jump-host.md": {
+      "len": 261,
+      "crc": 336781212,
+      "mtime": 1796398095529491100
+    },
+    "System/log-aggregator.md": {
+      "len": 209,
+      "crc": 1197096822,
+      "mtime": 1796398095531490300
+    },
+    "System/marketing-email.md": {
+      "len": 218,
+      "crc": 3886685126,
+      "mtime": 1796398095534491900
+    },
+    "System/ml-notebooks.md": {
+      "len": 144,
+      "crc": 3342393748,
+      "mtime": 1796398095537491200
+    },
+    "System/orders-api.md": {
+      "len": 671,
+      "crc": 3935421442,
+      "mtime": 1796398095539491300
+    },
+    "System/orders-db.md": {
+      "len": 279,
+      "crc": 1997979372,
+      "mtime": 1796398095544494500
+    },
+    "System/patch-server.md": {
+      "len": 264,
+      "crc": 613209231,
+      "mtime": 1796398095547496100
+    },
+    "System/payment-gateway-link.md": {
+      "len": 148,
+      "crc": 781265480,
+      "mtime": 1796398095550491100
+    },
+    "System/pos-controller.md": {
+      "len": 274,
+      "crc": 4262211938,
+      "mtime": 1796398095552491800
+    },
+    "System/pos-terminals.md": {
+      "len": 278,
+      "crc": 1499392903,
+      "mtime": 1796398095555492200
+    },
+    "System/refund-service.md": {
+      "len": 219,
+      "crc": 3672332896,
+      "mtime": 1796398095557491400
+    },
+    "System/siem.md": {
+      "len": 200,
+      "crc": 1141849605,
+      "mtime": 1796398095561499100
+    },
+    "System/token-vault.md": {
+      "len": 262,
+      "crc": 1100326190,
+      "mtime": 1796398095563497800
+    },
+    "System/wiki.md": {
+      "len": 197,
+      "crc": 228885129,
+      "mtime": 1796398095566500500
+    }
+  },
+  "node_ids": {
+    "Baseline/brightline": 30,
+    "System/active-directory": 7,
+    "System/ad-pixel-service": 25,
+    "System/backup-server": 12,
+    "System/bi-dashboards": 22,
+    "System/chargeback-tool": 6,
+    "System/checkout-api": 1,
+    "System/checkout-web": 0,
+    "System/cms": 26,
+    "System/crm": 16,
+    "System/customer-db": 15,
+    "System/data-warehouse": 21,
+    "System/dev-laptops": 29,
+    "System/erp": 18,
+    "System/fraud-scoring": 20,
+    "System/fulfillment": 17,
+    "System/hr-system": 27,
+    "System/jump-host": 11,
+    "System/log-aggregator": 10,
+    "System/marketing-email": 24,
+    "System/ml-notebooks": 23,
+    "System/orders-api": 14,
+    "System/orders-db": 13,
+    "System/patch-server": 9,
+    "System/payment-gateway-link": 3,
+    "System/pos-controller": 5,
+    "System/pos-terminals": 4,
+    "System/refund-service": 19,
+    "System/siem": 8,
+    "System/token-vault": 2,
+    "System/wiki": 28
+  },
+  "rel_ids": {
+    "System/active-directory\u0001SECURES\u0001System/checkout-api\u0001{}": 46,
+    "System/active-directory\u0001SECURES\u0001System/orders-api\u0001{}": 54,
+    "System/active-directory\u0001SECURES\u0001System/pos-controller\u0001{}": 48,
+    "System/active-directory\u0001SECURES\u0001System/token-vault\u0001{}": 47,
+    "System/backup-server\u0001CONNECTS_TO\u0001System/orders-db\u0001{\"segmentation\":\"none\"}": 26,
+    "System/backup-server\u0001CONNECTS_TO\u0001System/token-vault\u0001{\"segmentation\":\"validated\"}": 27,
+    "System/chargeback-tool\u0001CONNECTS_TO\u0001System/token-vault\u0001{\"segmentation\":\"none\"}": 5,
+    "System/checkout-api\u0001CONNECTS_TO\u0001System/orders-api\u0001{\"segmentation\":\"restricted\"}": 9,
+    "System/checkout-api\u0001CONNECTS_TO\u0001System/payment-gateway-link\u0001{\"segmentation\":\"none\"}": 2,
+    "System/checkout-api\u0001CONNECTS_TO\u0001System/token-vault\u0001{\"segmentation\":\"none\"}": 1,
+    "System/checkout-api\u0001SENDS\u0001System/orders-api\u0001{\"data\":\"TOKEN\"}": 38,
+    "System/checkout-api\u0001SENDS\u0001System/payment-gateway-link\u0001{\"data\":\"PAN\"}": 33,
+    "System/checkout-api\u0001SENDS\u0001System/token-vault\u0001{\"data\":\"PAN\"}": 32,
+    "System/checkout-web\u0001CONNECTS_TO\u0001System/checkout-api\u0001{\"segmentation\":\"none\"}": 0,
+    "System/checkout-web\u0001SENDS\u0001System/checkout-api\u0001{\"data\":\"PAN\"}": 31,
+    "System/cms\u0001CONNECTS_TO\u0001System/checkout-web\u0001{\"segmentation\":\"validated\"}": 22,
+    "System/customer-db\u0001CONNECTS_TO\u0001System/crm\u0001{\"segmentation\":\"none\"}": 16,
+    "System/customer-db\u0001CONNECTS_TO\u0001System/data-warehouse\u0001{\"segmentation\":\"none\"}": 17,
+    "System/customer-db\u0001SENDS\u0001System/crm\u0001{\"data\":\"OTHER\"}": 44,
+    "System/data-warehouse\u0001CONNECTS_TO\u0001System/bi-dashboards\u0001{\"segmentation\":\"none\"}": 18,
+    "System/data-warehouse\u0001CONNECTS_TO\u0001System/marketing-email\u0001{\"segmentation\":\"none\"}": 20,
+    "System/data-warehouse\u0001CONNECTS_TO\u0001System/ml-notebooks\u0001{\"segmentation\":\"none\"}": 19,
+    "System/data-warehouse\u0001SENDS\u0001System/marketing-email\u0001{\"data\":\"OTHER\"}": 45,
+    "System/dev-laptops\u0001CONNECTS_TO\u0001System/jump-host\u0001{\"segmentation\":\"validated\"}": 8,
+    "System/dev-laptops\u0001CONNECTS_TO\u0001System/log-aggregator\u0001{\"segmentation\":\"none\"}": 29,
+    "System/erp\u0001CONNECTS_TO\u0001System/orders-api\u0001{\"segmentation\":\"none\"}": 23,
+    "System/hr-system\u0001CONNECTS_TO\u0001System/active-directory\u0001{\"segmentation\":\"validated\"}": 24,
+    "System/jump-host\u0001CONNECTS_TO\u0001System/checkout-api\u0001{\"segmentation\":\"none\"}": 6,
+    "System/jump-host\u0001CONNECTS_TO\u0001System/token-vault\u0001{\"segmentation\":\"none\"}": 7,
+    "System/log-aggregator\u0001CONNECTS_TO\u0001System/siem\u0001{\"segmentation\":\"none\"}": 28,
+    "System/marketing-email\u0001CONNECTS_TO\u0001System/ad-pixel-service\u0001{\"segmentation\":\"none\"}": 21,
+    "System/orders-api\u0001CONNECTS_TO\u0001System/fraud-scoring\u0001{\"segmentation\":\"none\"}": 14,
+    "System/orders-api\u0001CONNECTS_TO\u0001System/fulfillment\u0001{\"segmentation\":\"none\"}": 11,
+    "System/orders-api\u0001CONNECTS_TO\u0001System/log-aggregator\u0001{\"segmentation\":\"none\"}": 30,
+    "System/orders-api\u0001CONNECTS_TO\u0001System/orders-db\u0001{\"segmentation\":\"none\"}": 10,
+    "System/orders-api\u0001CONNECTS_TO\u0001System/refund-service\u0001{\"segmentation\":\"none\"}": 12,
+    "System/orders-api\u0001SENDS\u0001System/fraud-scoring\u0001{\"data\":\"TOKEN\"}": 41,
+    "System/orders-api\u0001SENDS\u0001System/fulfillment\u0001{\"data\":\"OTHER\"}": 43,
+    "System/orders-api\u0001SENDS\u0001System/orders-db\u0001{\"data\":\"TOKEN\"}": 39,
+    "System/orders-api\u0001SENDS\u0001System/refund-service\u0001{\"data\":\"TOKEN\"}": 40,
+    "System/orders-db\u0001CONNECTS_TO\u0001System/data-warehouse\u0001{\"segmentation\":\"none\"}": 15,
+    "System/orders-db\u0001SENDS\u0001System/data-warehouse\u0001{\"data\":\"TOKEN\"}": 42,
+    "System/patch-server\u0001SECURES\u0001System/checkout-api\u0001{}": 51,
+    "System/patch-server\u0001SECURES\u0001System/orders-api\u0001{}": 55,
+    "System/patch-server\u0001SECURES\u0001System/pos-controller\u0001{}": 53,
+    "System/patch-server\u0001SECURES\u0001System/token-vault\u0001{}": 52,
+    "System/pos-controller\u0001CONNECTS_TO\u0001System/token-vault\u0001{\"segmentation\":\"none\"}": 4,
+    "System/pos-controller\u0001SENDS\u0001System/token-vault\u0001{\"data\":\"PAN\"}": 35,
+    "System/pos-terminals\u0001CONNECTS_TO\u0001System/pos-controller\u0001{\"segmentation\":\"none\"}": 3,
+    "System/pos-terminals\u0001SENDS\u0001System/pos-controller\u0001{\"data\":\"PAN\"}": 34,
+    "System/refund-service\u0001CONNECTS_TO\u0001System/token-vault\u0001{\"segmentation\":\"validated\"}": 13,
+    "System/siem\u0001SECURES\u0001System/checkout-api\u0001{}": 49,
+    "System/siem\u0001SECURES\u0001System/token-vault\u0001{}": 50,
+    "System/token-vault\u0001SENDS\u0001System/chargeback-tool\u0001{\"data\":\"PAN\"}": 36,
+    "System/token-vault\u0001SENDS\u0001System/checkout-api\u0001{\"data\":\"TOKEN\"}": 37,
+    "System/wiki\u0001CONNECTS_TO\u0001System/dev-laptops\u0001{\"segmentation\":\"none\"}": 25
+  }
+}

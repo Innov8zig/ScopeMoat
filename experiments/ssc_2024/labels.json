@@ -1,0 +1,41 @@
+{
+ "source": "PCI SSC, Information Supplement: PCI DSS Scoping and Segmentation Guidance for Modern Network Architectures, September 2024 (Scoping and Segmentation for Modern Network Architectures SIG). Official link (PCI SSC blog, 9 Sep 2024): https://docs-prv.pcisecuritystandards.org/Guidance%20Document/PCI%20DSS%20General/PCI-DSS-Scoping-and-Segmentation-Guidance-for-Modern-Network-Architectures.pdf (did not load for Claude: document library). Text read from a third-party copy: https://brightdefense.com/wp-content/uploads/2024/09/PCI-DSS-Scoping-and-Segmentation-Guidance-for-Modern-Network-Architectures.pdf. Page numbers from that copy; to be checked against the official copy before publishing.",
+ "written": "2026-12-04, before the engine was run on these models; kept separate from experiments/w3_gke and experiments/ssc_examples",
+ "mapping": {"in scope, connected-to or security-impacting": "OTHER", "stores, processes or transmits account data": "CDE", "out of scope (de-scoping condition met and verified)": "OUT"},
+ "examples": {
+  "E1_proxy": {"section": "9.2.1 Proxy Pattern", "pages": "30-31",
+    "labels": {"cde-app": "CDE", "proxy": "OTHER", "non-cde-app": "OUT"},
+    "cite": {"proxy": "proxy 'would be included in scope for a PCI DSS assessment'", "non-cde-app": "non-CDE systems 'deemed out of scope' when traffic carries no account data"},
+    "judgment": ["Out of scope only if traffic through the proxy carries no account data; the SSC says this 'should be verified'. Modeled as verified.",
+                 "Mapping choice: the proxy terminates connections, recorded as not forwarding non-CDE traffic into the CDE (relay none). The SSC does not use ScopeMoat's forwarding terms."]},
+  "E2_managed_proxy": {"section": "9.2.2 Managed Proxy", "pages": "31-32",
+    "labels": {"cde-app": "CDE", "managed-proxy": "OTHER", "pci-shared": "OTHER", "descoped-app": "OUT"},
+    "cite": {"managed-proxy": "proxy 'falls within the CSP's PCI DSS assessment scope'", "descoped-app": "de-scoped VPCs out of scope; 'Direct communication is strictly forbidden' with connected-to systems"},
+    "judgment": ["The de-scoped VPC's out-of-scope status is a required design condition, not a fixed label. Modeled as the condition met.",
+                 "pci-shared stands in for the 'PCI-designated' connected-to systems the example names generically."]},
+  "E3_serverless": {"section": "3 (serverless example)", "pages": "6",
+    "labels": {"cde-app": "CDE", "function": "OTHER"},
+    "cite": {"function": "functions with CDE connectivity 'would be considered connected to and in-scope'"},
+    "judgment": []},
+  "E4_intermediate_service": {"section": "9.2.4 Intermediate Managed Services", "pages": "33",
+    "labels": {"bucket": "CDE"},
+    "unscored": {"reader-app": "The SSC says the service 'does not impact the scoping of clients' only if verified, and also that the services should be assessed 'regardless of defined function'. Left to judgment; engine output reported, not scored."},
+    "cite": {"bucket": "buckets 'should be PCI DSS in-scope components if they contain account data'"},
+    "judgment": ["CDE chosen because the bucket stores account data (PCI SSC 2017 v1.1 CDE definition); the 2024 text says 'in-scope' without naming the category."]},
+  "E5_mesh_authz": {"section": "9.2.6 Service-Mesh Policy Configuration (authorization policy)", "pages": "39",
+    "labels": {"pci-workload": "CDE", "prod-uptime": "OTHER"},
+    "cite": {"prod-uptime": "prod-uptime-namespace is the connected-to source allowed by the policy"},
+    "judgment": ["pci-workload modeled as processing account data; the example names it PCI-in-scope-workload."]},
+  "E6_cicd": {"section": "7.1 DevOps / CI/CD", "pages": "24",
+    "labels": {"cde-app": "CDE", "pipeline": "OTHER", "code-repo": "OTHER"},
+    "cite": {"pipeline": "'their PCI DSS scope extends to these elements' (pipelines, service accounts, repositories)", "code-repo": "same sentence"},
+    "judgment": ["code-repo reaches the CDE only through the pipeline (2 hops); the SSC puts repositories in scope by role, not by path. Forwarding through the pipeline is not recorded."]}
+ },
+ "not_modeled": {
+  "9.2.3 API Gateway (p. 32)": "No classification stated; conditional on TLS interception.",
+  "4.1 Zero trust (pp. 11-13)": "Scope per device; the assessor 'needs to determine' how identities are evaluated.",
+  "3.1.1 Multi-cloud network-layer segmentation (pp. 7-8)": "Judgment: subnets 'may contain' out-of-scope systems; assessor decides.",
+  "9.2.5 Native Service Mesh (pp. 33-34)": "No classification found in the text read.",
+  "9.2.7, Section 10, Appendices A-C": "Configuration and reference material; no system-level classification."
+ }
+}

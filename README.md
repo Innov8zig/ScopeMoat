@@ -251,7 +251,7 @@ PASS means "no modeled scope expansion", never "compliant". ScopeMoat is a scopi
 
 ## Verify every published claim
 
-`python verify.py` (Windows: `.\.venv\Scripts\python.exe verify.py`) runs each claim's own check with a hard timeout and prints one line per check: the decisive path (BLOCK, exit 1), the recorded agent run's clean replay (9 checks), the REVIEW REQUIRED case (exit 2), the benchmark rescore (byte-identical report), the baseline comparison rerun (identical results), the Cypher implementation of the scoping rules against the Python rules (60 graph states), the explorer data, the browser parity check (skipped if Node.js is not installed), the scope page's data and its browser-build comparison (skipped without Node.js), and Relate's own MCP server on the store (skipped if the Relate CLI is not installed). No API key, no network, no spend; tracked files stay unchanged. Expected last line: `verify: PASS (0 failed)`.
+`python verify.py` (Windows: `.\.venv\Scripts\python.exe verify.py`) runs each claim's own check with a hard timeout and prints one line per check: the decisive path (BLOCK, exit 1), the recorded agent run's clean replay (9 checks), the REVIEW REQUIRED case (exit 2), the benchmark rescore (byte-identical report), the baseline comparison rerun (identical results), the Cypher implementation of the scoping rules against the Python rules (60 graph states), the explorer data, the browser parity check (skipped if Node.js is not installed), the scope page's data and its browser-build comparison (skipped without Node.js), Relate's own MCP server on the store (skipped if the Relate CLI is not installed), and the Markdown copy of the baseline. No API key, no network, no spend; tracked files stay unchanged. Expected last line: `verify: PASS (0 failed)`.
 
 ## Explore it in your browser (no install)
 
@@ -328,6 +328,22 @@ claude mcp add relate -- relate serve --mcp stdio --database graph/brightline.rl
 ```
 
 Relate 1.4.0 offers two tools: `read_cypher` (one read-only Cypher statement, with parameters) and `get_schema` (node labels and their property keys, with inferred types). An agent can ask the published questions in `queries/` itself. `python -m experiments.relate_mcp_probe` starts the server, lists its tools, runs one read, tries one write and checks the store's hash. On Dec 3, 2026, on Windows with Relate 1.4.0, the read returned rows, the write was rejected ("Only MATCH queries are allowed"), and the store's hash was unchanged. This server answers graph questions only; verdicts come from ScopeMoat's server above and from the commit gate.
+
+### The same model as Markdown notes
+
+`graph/brightline-md/` is the baseline as plain Markdown, one note per system, written by Relate's own CLI:
+
+```
+relate clone --to-snapshot-format markdown graph/brightline.rl graph/brightline-md
+```
+
+Open the folder in Obsidian or any Markdown viewer to read the model as linked notes: zones, roles, card-data flags, network links with their segmentation, and data flows. Relate queries the notes directly, with the same answers as the `.rl` file:
+
+```
+relate --database graph/brightline-md --read-only "MATCH (s:System {name: 'checkout-api'})-[r:CONNECTS_TO]-(n) RETURN n.name AS neighbour, r.segmentation AS link ORDER BY neighbour"
+```
+
+`python -m experiments.markdown_parity` opens both stores read-only and compares every node, every relationship with its properties, and the answers to the published queries; `verify.py` reruns it. The gate itself reads only `graph/brightline.rl`. A Markdown store is easy to review in a pull request, but a model change still goes through the `.rl` file and the gate.
 
 ### From a clone (full experience, including the commit gate)
 

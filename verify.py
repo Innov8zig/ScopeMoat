@@ -149,6 +149,12 @@ def _classes_wasm():
     return code == 0, short(line_with(out, "Scope parity:")) or short(out.strip()[-120:]), s
 
 
+@check("Markdown copy of the baseline (graph/brightline-md): same nodes, relationships and query answers as graph/brightline.rl")
+def _markdown_copy():
+    code, out, s = run([PY, "-m", "experiments.markdown_parity"], 120)
+    return code == 0, short(line_with(out, "markdown copy:") or out.strip()[-120:]), s
+
+
 @check("Relate's own MCP server serves the store read-only (rejects a write, store unchanged)", required=False)
 def _relate_mcp():
     if not shutil.which("relate"):

@@ -222,7 +222,7 @@ What happens without Relate, in two separate experiments on the decisive check (
 
 So without Relate, this change drops to REVIEW REQUIRED and loses its path and its "Opened by" line. Relate supplies the potential path, the edit that opened it and the shared-hop question, as queries a judge can inspect (`gate --explain`), rerun on the same evidence (step 4 in Python, steps 5 and 6 in Relate's own CLI) and extend. Python's separate cross-check reaches the same BLOCK on this case, which is how the path answer is checked, not a second source of it.
 
-PASS means "no modeled scope expansion", never "compliant". ScopeMoat is a scoping aid, not a QSA assessment. All company names and data are fictional.
+PASS means "no modeled scope expansion", never "compliant". ScopeMoat is a scoping aid, not a QSA assessment. All Brightline names and data are fictional.
 
 ## Evidence, with both outcomes
 
@@ -474,7 +474,7 @@ These are deliberate simplifications. Each one is a reason a real scoping exerci
 - The commit gate understands one change type: services attached to plain compose networks. Anything else in `deploy/compose.yaml` that can change reachability is REVIEW REQUIRED (see "The commit gate"). ScopeMoat checks the documented single-file Compose workflow and requests review when it detects alternate Compose inputs or Git submodules (any other file under `deploy/`, any compose-named file, any `.env` file, any submodule); it cannot see `-f` flags or `COMPOSE_FILE` set outside the repository at deploy time.
 - Relate's Cypher answers the transit rule (R4/R4R on recorded facts); the other v5 rules and the searches behind REVIEW run in Python. Where several routes reach the CDE, Relate prefers one with no restricted hop, so the label (R4 or R4R) can differ from the earlier Python table: 4 of 1,439 comparisons, always with the same systems in scope.
 - Relate 1.4.0 answers the path query by enumerating candidate trails, so a zone where many systems record that they forward traffic grows exponentially. Before the query runs, ScopeMoat counts the trails it would explore and holds anything above 50,000 for review instead of running it. On the pinned fixture (`perf/forwarding_clique.py`), 5 fully forwarding systems are answered in about 0.6 s, and 6 or more are held for review in under 0.2 s (before the guard, 6 took 23 s and 2.7 GB). Those are observed results for that fixture, not a universal limit. Details and the method: `perf/README.md`.
-- Each answer is bound to the graph that was loaded (fingerprints before and after the read, and before the what-if is written). That guarantee assumes nothing else writes to the private in-memory copy during the check.
+- Each answer is bound to the graph that was loaded (fingerprints before and after the read, and before the what-if is written). That binding assumes nothing else writes to the private in-memory copy during the check.
 - The recorded agent repair is one scenario and one run. The feature check is simulated from the compose topology, not a running service.
 
 ## Environments

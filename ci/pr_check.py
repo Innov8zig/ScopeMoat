@@ -127,7 +127,7 @@ def main(argv):
     md += [f"Explore the evidence in the browser (Relate's WebAssembly build): {EXPLORER}",
            f"Reproduce locally: {README}",
            "",
-           "Modeled PCI scope under a configured policy. A scoping aid, not a QSA assessment. All data fictional."]
+           "Modeled PCI scope under a configured policy. A scoping aid, not a QSA assessment. Brightline data is fictional."]
     text = "\n".join(md) + "\n"
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:

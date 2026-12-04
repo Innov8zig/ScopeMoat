@@ -70,6 +70,12 @@ def main():
     rc_cut = RUN.run_slot(states[0], 'A', d2, fake=cut, budget=RUN.K.Budget(run_cap=1.0, ledger=os.path.join(d, 'ledger.json')))
     checks.append(('D12 a reply cut off at the output cap is recorded as truncated', rc_cut['truncated'] and not rc_cut['answer']))
     checks.append(('D13 output cap is 4096 tokens (amendment 1)', K2.MAX_TOKENS == 4096))
+    f02 = F.build(*next((x['spec'], x['case']) for x in states if x['id'] == 'C02'))
+    checks.append(('D14 a flow the change adds shows its transfer direction as added by the change (amendment 2)',
+                   any(r['x'] == 'token-vault' and r['y'] == 'crm' and r['added'] == 'yes' for r in f02['rows'])))
+    rem = [x for x in states if any(o['op'] == 'remove' and o['rel'] == 'CONNECTS_TO' for o in x['case']['ops'])]
+    checks.append(('D15 link evidence a change removes is listed for every removal case (amendment 2)',
+                   all(F.build(x['spec'], x['case'])['removed'] or x['id'] in ('C12', 'H04') for x in rem)))  # C12, H04: same zone, reach stays
     rc = S.main('_dryrun')
     checks.append(('D11 scorer runs', rc == 0 and os.path.exists(os.path.join(d, 'report.json'))))
     fails = 0

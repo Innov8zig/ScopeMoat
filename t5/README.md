@@ -56,3 +56,12 @@ $0.026, the cap's price). The prompts could not be checked against a real model 
 `fri1` stays committed as run, unscored. Changes, and nothing else: output cap 4,096 tokens; every reply's stop
 reason is recorded and a reply cut off at the cap is reported as truncated (dry-run checks D12 and D13). Prompts,
 facts, cases, labels, metrics and hypotheses are unchanged. The registered run is `fri2`.
+
+## Amendment 2 (Dec 4, 2026, 08:45 PT, before any rerun)
+Batch `fri2` (Dec 4, from 08:27 PT; stopped partway) ran with a fact-export defect, found on case C02: a data flow
+the change adds also creates a transfer direction (segmentation missing, operation transfer), and the export marked
+that direction "added by the change: no", so it read as baseline. Every flow-adding case leaned toward PASS in both
+arms. Fixes, and nothing else: a fact row is marked added whenever the baseline has no row for that direction with
+the same segmentation and operation; link evidence the change removes is listed (text) and loaded as
+REMOVED_REACH (Relate); dry-run checks D14 and D15. Prompts (apart from naming REMOVED_REACH in the tool note),
+cases, labels, metrics and hypotheses are unchanged. `fri2` stays committed as run, unscored. The registered run is `fri3`.

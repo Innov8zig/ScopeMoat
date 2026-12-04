@@ -21,6 +21,8 @@ RELATE_LOAD = [
     "UNWIND $secures AS p MATCH (a:System {name: p.a}), (b:System {name: p.b}) CREATE (a)-[:SECURES]->(b)",
     "UNWIND $rows AS r MATCH (a:System {name: r.x}), (b:System {name: r.y}) "
     "CREATE (a)-[:REACH {segmentation: r.seg, operation: r.op, forwards_onward: r.relay, added_by_change: r.added}]->(b)",
+    "UNWIND $removed AS r MATCH (a:System {name: r.x}), (b:System {name: r.y}) "
+    "CREATE (a)-[:REMOVED_REACH {segmentation: r.seg, operation: r.op}]->(b)",
 ]
 
 
@@ -45,6 +47,13 @@ def build(spec, case):
         V._apply_model(after, {k: v for k, v in o.items() if k not in ('from', 'relay')})
     added = [(o['source'], o['target']) for o in case['ops'] if o['op'] == 'add' and o['rel'] == 'CONNECTS_TO']
     rows = reach.evidence(after, added, before)
+    # amendment 2: a row is new if the baseline has no row for that direction with the same segmentation and
+    # operation (a flow the change adds creates a transfer direction too, not only an added network link)
+    old = {(r['x'], r['y'], r['seg'], r['op']) for r in reach.evidence(before)}
+    for r in rows:
+        r['change'] = r['change'] or ((r['x'], r['y'], r['seg'], r['op']) not in old)
+    new_keys = {(r['x'], r['y']) for r in rows}
+    removed = [r for r in reach.evidence(before) if (r['x'], r['y']) not in new_keys]
     f0 = {(f['source'], f['target'], f['data']) for f in before.flows}
     return {
         'policy': after.policy,
@@ -54,6 +63,7 @@ def build(spec, case):
         'secures': [{'a': a, 'b': b} for a, b in after.secures],
         'rows': [{'x': r['x'], 'y': r['y'], 'seg': r['seg'], 'op': r['op'], 'relay': r['relay'],
                   'added': 'yes' if r['change'] else 'no'} for r in rows],
+        'removed': [{'x': r['x'], 'y': r['y'], 'seg': r['seg'], 'op': r['op']} for r in removed],
         'change': case,
     }
 
@@ -74,4 +84,6 @@ def text(f):
     out += ["", "LINK EVIDENCE PER DIRECTION, with the change applied as written "
             "(from -> to | segmentation | operation | does 'from' forward traffic onward: usable/none/unrecorded | added by the change):"]
     out += [f"  {r['x']} -> {r['y']} | {r['seg']} | {r['op']} | {r['relay']} | {r['added']}" for r in f['rows']]
+    out += ["", "LINK EVIDENCE THE CHANGE REMOVES (in the baseline, gone after the change; from -> to | segmentation | operation):"]
+    out += [f"  {r['x']} -> {r['y']} | {r['seg']} | {r['op']}" for r in f['removed']] or ["  none"]
     return "\n".join(out)

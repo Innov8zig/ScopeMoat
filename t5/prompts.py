@@ -22,7 +22,7 @@ Answer with exactly one JSON object and nothing else:
  "decisive_facts": ["from -> to: the fact your verdict depends on, as written in the facts", ...],
  "reason": "one or two sentences"}"""
 
-TOOL_NOTE = """You also have a tool, read_cypher, that runs one read-only Cypher query on a Relate graph holding exactly the facts above: (:System {name, zone, handles_card_data}) nodes; [:REACH {segmentation, operation, forwards_onward, added_by_change}] relationships, one per direction; [:SENDS {data, added_by_change}]; [:SECURES]. Quantified path patterns work, for example MATCH p = (s:System {name: 'x'})-[:REACH]->{1,6}(c:System {handles_card_data: true}) RETURN p LIMIT 5. Use it as much as helps; the answer format is unchanged."""
+TOOL_NOTE = """You also have a tool, read_cypher, that runs one read-only Cypher query on a Relate graph holding exactly the facts above: (:System {name, zone, handles_card_data}) nodes; [:REACH {segmentation, operation, forwards_onward, added_by_change}] relationships, one per direction; [:SENDS {data, added_by_change}]; [:SECURES]; [:REMOVED_REACH {segmentation, operation}] for evidence the change removes (not a route after the change). Quantified path patterns work, for example MATCH p = (s:System {name: 'x'})-[:REACH]->{1,6}(c:System {handles_card_data: true}) RETURN p LIMIT 5. Use it as much as helps; the answer format is unchanged."""
 
 
 def user(facts_text, tool):

@@ -20,8 +20,9 @@ class Store:
         self.path = os.path.join(self.dir, "facts.rl")
         w = relate.connect(self.path)
         try:
-            params = {"systems": facts["systems"], "flows": facts["flows"], "secures": facts["secures"], "rows": facts["rows"]}
-            for q, k in zip(RELATE_LOAD, ("systems", "flows", "secures", "rows")):
+            params = {"systems": facts["systems"], "flows": facts["flows"], "secures": facts["secures"], "rows": facts["rows"],
+                      "removed": facts["removed"]}
+            for q, k in zip(RELATE_LOAD, ("systems", "flows", "secures", "rows", "removed")):
                 w.execute(q, {k: params[k]})
         finally:
             w.close()

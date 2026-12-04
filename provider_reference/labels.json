@@ -1,0 +1,231 @@
+{
+  "_meta": {
+    "case_set": "provider-reference-architectures",
+    "created": "2026-12-04",
+    "author": "Claude (extraction), Daniel L. Ziegler (approval)",
+    "rule": "Labels are only what the publisher wrote. Committed before any ScopeMoat run. No edits after the run.",
+    "mapping": {
+      "CDE": "fully in scope, or in scope and stores/processes/transmits CHD/SAD",
+      "OTHER": "partial in-scope, connected-to, or security-impacting",
+      "OUT": "out of scope"
+    },
+    "sources": {
+      "AWS": "Architecting for PCI DSS Segmentation and Scoping on AWS (printed page numbers)",
+      "GCP": "Google Cloud Architecture Center, Limiting scope of compliance for PCI environments in Google Cloud"
+    },
+    "sealed_prediction": {
+      "note": "Claude's hand reading of PCI SSC Scoping Guidance v1.1 (2017). Never scored. Predicts where ScopeMoat may be stricter than the provider.",
+      "likely_stricter": [
+        "A3-02",
+        "A3-03",
+        "G1-03",
+        "G1-04",
+        "G1-06"
+      ]
+    },
+    "crosscheck": "Independent cold reader (Claude subagent, no access to this file) extracted labels from the sources on 2026-12-04: 27 of 28 matched. A3-04 'other supported AWS services' dropped: reader found it UNLABELED (prose lists it as a backend; figure has no legend). A3-02/03 kept, conditional; their routing through API Gateway is inferred from the exclusion sentence."
+  },
+  "labels": [
+    {
+      "id": "A1-01",
+      "case": "A1",
+      "system": "PCI-Workload-Prod-Account",
+      "key": "CDE",
+      "source": "AWS Fig 12 legend, p. 44"
+    },
+    {
+      "id": "A1-02",
+      "case": "A1",
+      "system": "Management-Account",
+      "key": "OTHER",
+      "source": "AWS Fig 12 legend, p. 44",
+      "note": "control-plane scope; score 'not modelable' if no admin-plane edge type"
+    },
+    {
+      "id": "A1-03",
+      "case": "A1",
+      "system": "Security-Tooling-Prod-Account",
+      "key": "OTHER",
+      "source": "AWS Fig 12 legend, p. 44"
+    },
+    {
+      "id": "A1-04",
+      "case": "A1",
+      "system": "Log-Archive-Prod-Account",
+      "key": "OTHER",
+      "source": "AWS Fig 12 legend, p. 44"
+    },
+    {
+      "id": "A1-05",
+      "case": "A1",
+      "system": "Shared-Services-Prod-Account",
+      "key": "OTHER",
+      "source": "AWS Fig 12 legend, p. 44"
+    },
+    {
+      "id": "A1-06",
+      "case": "A1",
+      "system": "Network-Prod-Account",
+      "key": "OTHER",
+      "source": "AWS Fig 12 legend, p. 44"
+    },
+    {
+      "id": "A1-07",
+      "case": "A1",
+      "system": "Non-PCI-Workload-Prod-Account",
+      "key": "OUT",
+      "source": "AWS Fig 12 legend, p. 44"
+    },
+    {
+      "id": "A1-08",
+      "case": "A1",
+      "system": "PCI-Workload-Test-Account",
+      "key": "OUT",
+      "source": "AWS Fig 12 legend, p. 44"
+    },
+    {
+      "id": "A1-09",
+      "case": "A1",
+      "system": "Non-PCI-Workload-Test-Account",
+      "key": "OUT",
+      "source": "AWS Fig 12 legend, p. 44"
+    },
+    {
+      "id": "A1-10",
+      "case": "A1",
+      "system": "Security-Tooling-Test-Account",
+      "key": "OUT",
+      "source": "AWS Fig 12 legend, p. 44"
+    },
+    {
+      "id": "A1-11",
+      "case": "A1",
+      "system": "Shared-Services-Test-Account",
+      "key": "OUT",
+      "source": "AWS Fig 12 legend, p. 44"
+    },
+    {
+      "id": "A1-12",
+      "case": "A1",
+      "system": "Network-Test-Account",
+      "key": "OUT",
+      "source": "AWS Fig 12 legend, p. 44"
+    },
+    {
+      "id": "A1-13",
+      "case": "A1",
+      "system": "Other-Accounts",
+      "key": "OUT",
+      "source": "AWS Fig 12 legend, p. 44"
+    },
+    {
+      "id": "A2-01",
+      "case": "A2",
+      "system": "cde-account",
+      "key": "CDE",
+      "source": "AWS p. 32 prose"
+    },
+    {
+      "id": "A2-02",
+      "case": "A2",
+      "system": "connected-account",
+      "key": "OTHER",
+      "source": "AWS p. 32 prose"
+    },
+    {
+      "id": "A2-03",
+      "case": "A2",
+      "system": "out-of-scope-account",
+      "key": "OUT",
+      "source": "AWS p. 32 prose (peering non-transitive)"
+    },
+    {
+      "id": "A3-01",
+      "case": "A3",
+      "system": "api-gateway",
+      "key": "OTHER",
+      "source": "AWS p. 35"
+    },
+    {
+      "id": "A3-02",
+      "case": "A3",
+      "system": "corp-custom-app-1",
+      "key": "OUT",
+      "source": "AWS p. 35, Fig 10",
+      "condition": "handles no account data, provides no security services"
+    },
+    {
+      "id": "A3-03",
+      "case": "A3",
+      "system": "corp-custom-app-2",
+      "key": "OUT",
+      "source": "AWS p. 35, Fig 10",
+      "condition": "handles no account data, provides no security services"
+    },
+    {
+      "id": "G1-01",
+      "case": "G1",
+      "system": "checkout-app",
+      "key": "CDE",
+      "source": "GCP Fig 3, Connections in the PCI context"
+    },
+    {
+      "id": "G1-02",
+      "case": "G1",
+      "system": "tokenization-service",
+      "key": "CDE",
+      "source": "GCP Fig 3"
+    },
+    {
+      "id": "G1-03",
+      "case": "G1",
+      "system": "main-web-app",
+      "key": "OUT",
+      "source": "GCP Fig 3"
+    },
+    {
+      "id": "G1-04",
+      "case": "G1",
+      "system": "cart-db",
+      "key": "OUT",
+      "source": "GCP Fig 3"
+    },
+    {
+      "id": "G1-05",
+      "case": "G1",
+      "system": "session-store",
+      "key": "OUT",
+      "source": "GCP Fig 3"
+    },
+    {
+      "id": "G1-06",
+      "case": "G1",
+      "system": "main-app-db",
+      "key": "OUT",
+      "source": "GCP Fig 3"
+    },
+    {
+      "id": "G2-01",
+      "case": "G2",
+      "system": "transaction-processing-project",
+      "key": "OTHER",
+      "source": "GCP Fig 7, Implement tokenization"
+    },
+    {
+      "id": "G2-02",
+      "case": "G2",
+      "system": "webapp-project",
+      "key": "OUT",
+      "source": "GCP Fig 7"
+    }
+  ],
+  "unscored_structure_nodes": [
+    "internet",
+    "dns-ntp",
+    "cloud-logging",
+    "card-processor",
+    "user",
+    "aws-cde-vpc-resources",
+    "other-aws-services"
+  ]
+}

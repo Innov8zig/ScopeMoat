@@ -75,7 +75,8 @@ def expected(variant):
 
 def main():
     tmp = tempfile.mkdtemp(prefix="scopemoat-ssc-")
-    ok, total, hits = True, 0, 0
+    ok, total, hits, looser = True, 0, 0, 0
+    rank = {"OUT": 0, "UNRESOLVED": 1, "OTHER": 2, "CDE": 3}
     print("PCI SSC scoping guidance v1.1, Examples 1 and 2. Labels: experiments/ssc_examples/labels.json")
     for v in VARIANTS:
         path = os.path.join(tmp, v + ".rl")
@@ -85,12 +86,14 @@ def main():
         for n in SYSTEMS:
             m = cp.get(n) == exp[n]
             total += 1; hits += m
+            looser += rank.get(cp.get(n), -1) < rank[exp[n]]
             print(f"  {n:11} SSC {exp[n]:10} Python {cp.get(n, '?'):10} Relate {cr.get(n, '?'):10} {'match' if m else 'MISMATCH'}")
         agree = cp == cr
         print(f"  Python and Relate provider agree: {'yes' if agree else 'NO'}")
         ok = ok and agree
     ok = ok and hits == total
     print(f"\nResult: {hits}/{total} SSC labels matched; {'PASS' if ok else 'FAIL'}")
+    print(f"Looser than the SSC: {looser}; stricter: {total - hits - looser}")
     print("Scope model on the PCI SSC's illustrative examples; not a QSA assessment.")
     return 0 if ok else 1
 

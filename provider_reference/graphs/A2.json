@@ -1,0 +1,32 @@
+{
+  "case": "A2",
+  "description": "AWS, Architecting for PCI DSS Segmentation and Scoping on AWS: non-transitive VPC peering (p. 32). Input graph only; no engine run.",
+  "cde_seed": ["cde-account"],
+  "graph": {
+    "systems": [
+      {"name": "cde-account", "zone": "cde-account", "stores_pan": false, "processes_pan": true,
+       "source": "p. 32: 'the peering connection between CDE accounts and connected to system accounts'. processes_pan=true marks the CDE seed given for this case (GAPS.md G-SEED)."},
+      {"name": "connected-account", "zone": "connected-account", "stores_pan": false, "processes_pan": false,
+       "source": "p. 32: 'You can enable connections between your Amazon EC2 instances in out-of-scope AWS accounts with a connected to AWS account'"},
+      {"name": "out-of-scope-account", "zone": "out-of-scope-account", "stores_pan": false, "processes_pan": false,
+       "source": "p. 32: 'does not extend connectivity and scope into those out-of-scope accounts as long as there is no explicit peering connection between CDE accounts and out-of-scope accounts.'"}
+    ],
+    "links": [
+      {"a": "cde-account", "b": "connected-account", "segmentation": "missing",
+       "from": {"cde-account": "missing", "connected-account": "missing"},
+       "relay": {"connected-account": {"status": "none"}},
+       "stated": "cde-account <-> connected-account (VPC peering); connected-account does not forward traffic from its other peer on to cde-account (non-transitive)",
+       "unstated": ["segmentation (security group rules on the peering are not stated)"],
+       "source": "p. 32: 'Because Amazon VPC peering connections are non-transitive, the peering connection between CDE accounts and connected to system accounts does not extend connectivity and scope into those out-of-scope accounts'"},
+      {"a": "connected-account", "b": "out-of-scope-account", "segmentation": "missing",
+       "from": {"connected-account": "missing", "out-of-scope-account": "missing"},
+       "relay": {"connected-account": {"status": "none"}},
+       "stated": "connected-account <-> out-of-scope-account: 'connections' between EC2 instances (the source does not name the mechanism for this pair; the fact list's 'VPC peering' is implied by context only, review A2-R2); connected-account does not forward traffic from cde-account on to out-of-scope-account (non-transitive)",
+       "unstated": ["segmentation (security group rules on the peering are not stated)"],
+       "source": "p. 32: 'You can enable connections between your Amazon EC2 instances in out-of-scope AWS accounts with a connected to AWS account without impacting your overall PCI DSS scope. Because Amazon VPC peering connections are non-transitive ...'"}
+    ],
+    "flows": [],
+    "secures": [],
+    "secures_sources": []
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "variant": {"name": "A3_r5_gw_noncde", "primary": "provider_reference/graphs/A3.json", "role": "SENSITIVITY VARIANT, not the headline (see VARIANTS.md)",
+              "change": "segmentation 'restricted' (both directions and link field) on api-gateway <-> non-cde-resource-via-api-gateway; primary has 'missing'",
+              "basis": "Review A3-R5: p. 35 'You can use API Gateway as the CDE boundary interface'; '... its ability to act as a segmentation boundary for PCI DSS compliance.' The source does not say which hop carries the control. Ruling by Daniel, 2026-12-04."},
+  "case": "A3",
+  "description": "AWS, Architecting for PCI DSS Segmentation and Scoping on AWS: segmentation with Amazon API Gateway (Figure 10, pp. 35-36). Input graph only; no engine run.",
+  "cde_seed": ["cde-vpc-resources"],
+  "graph": {
+    "systems": [
+      {"name": "cde-vpc-resources", "zone": "cde-vpc-resources", "stores_pan": false, "processes_pan": true,
+       "source": "Fig 10, p. 36 (box labelled 'VPC' containing Elastic Load Balancing, Amazon EC2 endpoints, AWS Elastic Beanstalk, AWS Lambda; one node; the figure does not label it CDE); CDE identification from p. 35 text 'CDE resources and services' (citation per review A3-R1). processes_pan=true marks the CDE seed given for this case (GAPS.md G-SEED)."},
+      {"name": "api-gateway", "zone": "api-gateway", "stores_pan": false, "processes_pan": false,
+       "source": "p. 35: 'You can use API Gateway as the CDE boundary interface to broker communication from CDE systems and services hosted on AWS.'; Fig 10, p. 36."},
+      {"name": "non-cde-resource-via-api-gateway", "zone": "non-cde-resource-via-api-gateway", "stores_pan": false, "processes_pan": false,
+       "source": "p. 35: 'resources outside of your AWS CDE that communicate with CDE systems through API Gateway, as long as the resource does not handle account data or provide security services to CDE systems.' stores_pan/processes_pan=false and no SECURES edge are this stated data fact."}
+    ],
+    "links": [
+      {"a": "cde-vpc-resources", "b": "api-gateway", "segmentation": "missing",
+       "from": {"cde-vpc-resources": "missing", "api-gateway": "missing"},
+       "stated": "cde-vpc-resources <-> api-gateway; connections from CDE systems terminate at the API instance; API Gateway also acts as a 'front door' to backend services such as EC2 and Lambda, i.e. api-gateway -> cde-vpc-resources (review A3-R3); Fig 10 arrows are double-headed",
+       "unstated": ["segmentation"],
+       "source": "p. 35: 'Here, the connections from CDE systems and services are terminated by your custom API instance'; p. 35: 'API Gateway can act as a “front door” to applications for accessing data, business logic, or functionality from backend services. This could include workloads running on Amazon EC2, code running on AWS Lambda'; Fig 10, p. 36."},
+      {"a": "api-gateway", "b": "non-cde-resource-via-api-gateway", "segmentation": "restricted",
+       "from": {"api-gateway": "restricted", "non-cde-resource-via-api-gateway": "restricted"},
+       "stated": "api-gateway <-> non-cde-resource-via-api-gateway; a new connection is made from the API instance to the non-CDE destination",
+       "unstated": ["segmentation"],
+       "source": "p. 35: 'and a new connection is established from your API instance to the non-CDE destination system or services.'; Fig 10, p. 36."}
+    ],
+    "flows": [],
+    "secures": [],
+    "secures_sources": []
+  }
+}

@@ -15,7 +15,7 @@ Run: `python -m experiments.ssc_2024.run`
 | E2 Managed proxy (9.2.2, pp. 31-32) | cde-app CDE, managed-proxy OTHER, pci-shared OTHER, descoped-app OUT | 4/4 |
 | E3 Serverless (p. 6) | cde-app CDE, function OTHER | 2/2 |
 | E4 Intermediate managed service (9.2.4, p. 33) | bucket CDE | 1/1 |
-| E5 Service-mesh authorization (9.2.6, p. 39) | pci-workload CDE, prod-uptime OTHER | 2/2 |
+| E5 Service-mesh authorization (9.2.6, p. 38) | pci-workload CDE, prod-uptime OTHER | 2/2 |
 | E6 CI/CD (7.1, p. 24) | cde-app CDE, pipeline OTHER, code-repo OTHER | 3/3 |
 
 ## Read this before quoting the number
@@ -28,6 +28,6 @@ Run: `python -m experiments.ssc_2024.run`
   service should be assessed regardless of function; ScopeMoat says OTHER). Not modeled: 9.2.3 API gateway, 4.1 zero
   trust, 3.1.1 multi-cloud subnets, 9.2.5 native mesh (no classification stated in the text read).
 - Source access: the official link (PCI SSC blog, 9 Sep 2024) did not load in Claude's environment; the text was read
-  from a third-party copy. Page numbers must be checked against the official copy before publishing. Checked so far: E1 (pp. 30-31), E2 (pp. 31-32), E3 (p. 6), E4 (p. 33) and E6 (p. 24); E5's cited page (39) is wrong, correction pending; statements and pages match the official copy.
+  from a third-party copy. Page numbers must be checked against the official copy before publishing. All six examples checked by Daniel against the official copy on Dec 4, 2026. Statements match. One page was wrong and is corrected: E5 is on p. 38, not p. 39.
 
 Scope model on the PCI SSC's illustrative examples; not a QSA assessment.

@@ -76,18 +76,18 @@
   },
   "E5_mesh_authz": {
    "section": "9.2.6 Service-Mesh Policy Configuration (authorization policy)",
-   "pages": "39",
+   "pages": "38",
    "labels": {
     "pci-workload": "CDE",
     "prod-uptime": "OTHER"
    },
    "cite": {
-    "prod-uptime": "prod-uptime-namespace is the connected-to source allowed by the policy"
+    "prod-uptime": "policy annotates namespaces ['prod-uptime-namespace'] as 'source connected-to namespace'"
    },
    "judgment": [
     "pci-workload modeled as processing account data; the example names it PCI-in-scope-workload."
    ],
-   "page_check": "2026-12-04: official page 39 opens with 9.2.7 (From theory to practice), so the 9.2.6 authorization-policy example is not on p. 39 as cited; page pending"
+   "checked_against_official_copy": "2026-12-04, Daniel (screenshot of official copy): page 38, not 39 as first cited; prod-uptime-namespace annotated 'source connected-to namespace', PCI-in-scope-workload annotated 'in-scope workload'"
   },
   "E6_cicd": {
    "section": "7.1 DevOps / CI/CD",

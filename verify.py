@@ -119,6 +119,12 @@ def _relate_classes():
     return code == 0, short(line_with(out, "states identical") or out.strip()[-120:]), s
 
 
+@check("Twin P01: one recorded fact changes Relate's answer and the verdict (BLOCK to REVIEW REQUIRED)")
+def _twin_replay():
+    code, out, s = run([PY, "-m", "experiments.twin_replay"], 300)
+    return code == 0, short(line_with(out, "Result:") or out.strip()[-120:]), s
+
+
 @check("Browser explorer data is current with the engine at this checkout")
 def _explorer():
     code, out, s = run([PY, "-m", "explorer.build_export", "--check"], 300)

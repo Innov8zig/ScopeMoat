@@ -12,6 +12,14 @@ Direction
 - Traffic X -> Y over link X--Y uses `from[X]` if present, else `segmentation`.
 - A direction is "possible" if it is restricted or none (best case), or restricted, none or missing (worst case). validated is never possible.
 
+CDE membership (C1, C7c), exactly as the answer key's engine computes it
+- C1a: a system that stores or processes card numbers (SYSTEMS table: yes), or either end of a PAN or SAD data flow, is a CDE member.
+- C1b, C1c: a system with an open direction (segmentation none), either way, with a C1a system is also a CDE member, whatever its zone. In the worst case a missing direction counts as open for this test. This does not chain: an open link to a C1b or C1c member does not by itself make a system CDE.
+- "The CDE" and "a CDE member" below mean every system that meets C1a, C1b or C1c. C2a therefore covers neighbours of C1b and C1c members (C7c), and an onward route ends when it reaches any CDE member.
+
+Restricted hops (C6b)
+- When POLICY FOR RESTRICTED HOPS is in_scope, a system whose forwarding is unrecorded on a restricted direction forwards on it (treated as usable) in both passes. An explicit none still blocks. Under any other policy there is no such default.
+
 C2a, direct neighbours of the CDE (C7c)
 - A system with a possible direction, either way, on a link with a CDE member is in scope (OTHER unless C1 applies).
 

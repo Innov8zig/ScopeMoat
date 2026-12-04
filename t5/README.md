@@ -94,3 +94,15 @@ Fixes: the change lists "segmentation: none" (not "claimed"); the prompt adds th
 claim rule; added_by_change is a boolean in Relate. Arm B used the tool in 2 of 5 states, so both arms now get
 the same instruction to check every path and fact their verdict depends on (arm A against the table, arm B also
 with the tool). A second pilot (pilot2: C01, P01b, P02b) checks the fixes before `fri4`.
+
+## Amendment 5 (Dec 4, 2026, 09:45 PT, after pilot2, before any scored run)
+Pilot2 transcripts (C01, P01b, P02b; both arms) showed amendment 4 working: the claim rule is now applied only
+to the validated claim in P02b, and arm B queried Relate in both twin states. Two harness defects remained:
+(1) the prompt never defined CDE membership. The key's engine makes jump-host a CDE member under C1b (an open
+link to checkout-api), so ml-notebooks' new open link to it is a direct C2a basis and C01 is BLOCK. Both arms
+treated jump-host as OTHER and needed an unknown relay, so both answered REVIEW. The rulebook in the prompt
+omitted C1 and the C6b restricted-hops default, which the engine applies. (2) C01 arm A spent all 4096 output
+tokens on thinking and returned no answer. Fixes: the prompt quotes C1a, C1b, C1c and C6b exactly as the engine
+applies them; MAX_TOKENS rises to 12000 (the per-run cap of $0.60 is unchanged). Pilot3 (C01, P01a) checks the
+fixes before `fri4`. No case, label or decision rule changes.
+

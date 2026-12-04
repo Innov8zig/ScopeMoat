@@ -9,7 +9,7 @@ from t3.budget import Budget, BudgetExceeded  # noqa: F401
 
 API_URL = "https://api.anthropic.com/v1/messages"
 MODEL = "claude-sonnet-5-5"
-MAX_TOKENS = 4096  # amendment 1 (Dec 4): 1500 truncated most answers in batch fri1
+MAX_TOKENS = 12000  # amendment 5 (Dec 4): 4096 still truncated C01 arm A in pilot2 (thinking counts); amendment 1 raised 1500 to 4096
 
 
 class ApiError(RuntimeError):

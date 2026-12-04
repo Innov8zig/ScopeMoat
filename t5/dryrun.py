@@ -69,7 +69,10 @@ def main():
     os.makedirs(d2)
     rc_cut = RUN.run_slot(states[0], 'A', d2, fake=cut, budget=RUN.K.Budget(run_cap=1.0, ledger=os.path.join(d, 'ledger.json')))
     checks.append(('D12 a reply cut off at the output cap is recorded as truncated', rc_cut['truncated'] and not rc_cut['answer']))
-    checks.append(('D13 output cap is 4096 tokens (amendment 1)', K2.MAX_TOKENS == 4096))
+    from t5 import prompts as _P
+    checks.append(('D17 prompt defines CDE membership (C1a, C1b, C1c) and the C6b default (amendment 5)',
+                   all(k in _P.SYSTEM for k in ('C1b, C1c:', 'This does not chain', 'Restricted hops (C6b)'))))
+    checks.append(('D13 output cap is 12000 tokens (amendment 5; was 4096)', K2.MAX_TOKENS == 12000))
     f02 = F.build(*next((x['spec'], x['case']) for x in states if x['id'] == 'C02'))
     checks.append(('D14 a flow the change adds shows its transfer direction as added by the change (amendment 2)',
                    any(r['x'] == 'token-vault' and r['y'] == 'crm' and r['added'] == 'yes' for r in f02['rows'])))

@@ -1,0 +1,10 @@
+{
+  "source": "Google Cloud, PCI on GKE blueprint (developed for PCI DSS 3.2.1), https://docs.cloud.google.com/architecture/gke-pci-dss-blueprint, fetched 2026-12-03; repository github.com/GoogleCloudPlatform/pci-gke-blueprint; Coalfire, PCI on GKE Blueprint: Review for PCI Compliance, p. 7",
+  "in_scope_published_by_google": ["frontend", "checkoutservice", "paymentservice"],
+  "out_of_scope_by_cluster_placement_our_inference": ["adservice", "cartservice", "currencyservice", "emailservice", "productcatalogservice", "recommendationservice", "shippingservice"],
+  "unscored": ["oos-ingressgateway"],
+  "expected": {
+    "documented_controls": {"in_scope": "CDE", "out_of_scope": "OUT"},
+    "out_to_in_denial_not_recorded": {"in_scope": "CDE", "out_of_scope": "UNRESOLVED"}
+  }
+}

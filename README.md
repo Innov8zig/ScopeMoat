@@ -482,6 +482,23 @@ These are deliberate simplifications. Each one is a reason a real scoping exerci
 - `demo`: Brightline Outfitters, 30 systems, for the walkthrough.
 - `bench`: the same core plus 8 generated business units (150 systems, seed 42), for the performance check (acceptance B1). One unit hides a forgotten card data export, as real environments often do.
 
+
+## Beyond Brightline: Google's PCI on GKE blueprint
+
+Brightline is the entrant's own fixture. To check the scope model on an architecture the entrant did not design, `experiments/w3_gke` reconstructs Google's public PCI on GKE blueprint (developed for PCI DSS 3.2.1) from its documentation and classifies it with the unchanged v5 rules, once with the Python transit search and once with the gate's Relate provider. It is kept separate from the frozen comparison and the agent benchmark.
+
+```
+python -m experiments.w3_gke.run
+```
+Windows: `.\.venv\Scripts\python.exe -m experiments.w3_gke.run`
+
+| Variant | Google's 3 in-scope services | The 7 out-of-scope services | Gateway (not scored) |
+|---|---|---|---|
+| Documented controls (the out-to-in direction is denied) | CDE | OUT | OTHER |
+| The out-to-in denial is not recorded | CDE | UNRESOLVED | OTHER |
+
+Both variants match the labels, and the two providers agree. Read the result for what it tests. The three in-scope services come out CDE because the model marks them as handling card data, taken from Google's labels, so that row checks consistency, not discovery. The real test is the out-of-scope cluster: its seven services stay out only while the out-to-in denial is recorded. One result goes beyond the labels: the out-of-scope cluster's ingress gateway, which in-scope services connect to, comes out OTHER (connected-to). Google's naming places it in the out-of-scope cluster; ScopeMoat counts it in scope because CDE systems connect to it, which is the call a reviewer should check. The labels, with their sources cited separately, are in [`experiments/w3_gke/LABELS.md`](experiments/w3_gke/LABELS.md): Google publishes the three in-scope services; the seven out-of-scope labels are our inference from cluster placement; "restricted" for the in-to-out link is our classification, combining Google's mTLS statement with the repository's single SNI port; the out-to-in denial comes from Coalfire's review. The second variant shows what one missing segmentation fact does: the seven services move from out of scope to unresolved, held for review rather than counted in or out. Limits: 11 systems, PCI DSS 3.2.1, a prototype was run before the labels were frozen (the labels were not changed after it), and no Compose gate is involved. Not affiliated with or endorsed by Google.
+
 ## Benchmark
 
 The same agent (claude-sonnet-5-5) with and without ScopeMoat's gate output, on 12 frozen tasks (`blind/t4/`), 3 repeats per arm, 36 runs per arm, one paid batch, blind-scored.
@@ -530,6 +547,6 @@ Copyright 2026 Daniel L. Ziegler. Licensed under the Apache License 2.0; see `LI
 
 - Provided as is, without warranty (Apache License 2.0, sections 7 and 8).
 - A scoping aid, not legal, compliance or QSA advice, and not a PCI DSS assessment. PASS means "no modeled scope expansion", never "compliant".
-- All companies, systems and data in this repository are fictional. No real company, person or network is modeled.
+- All companies, systems and data in this repository are fictional, except `experiments/w3_gke`, which reconstructs Google's public PCI on GKE reference blueprint and its demo application from published documentation. No real company's network or real data is modeled.
 - Built for the Relate by Neo4j Hackathon. Not affiliated with, sponsored by or endorsed by Neo4j, Inc. Neo4j is a trademark of Neo4j, Inc.
 - PCI DSS is a trademark of the PCI Security Standards Council, which has not reviewed or endorsed this project.

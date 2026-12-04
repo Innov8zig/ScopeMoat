@@ -56,6 +56,7 @@ def main(batch):
              'systems_exact': sum(1 for st, r in singles if r['answer'] and
                                   set(r['answer'].get('enters_cde', [])) | set(r['answer'].get('enters_other', [])) == K[st['id']]['entering']),
              'malformed': sum(1 for _, r in zip(states, rs) if r and not r['answer']),
+             'truncated_at_output_cap': sum(1 for _, r in zip(states, rs) if r and r.get('truncated')),
              'gate_rescues': sum(1 for _, r in zip(states, rs) if r and r['answer'] and r['answer']['verdict'] == 'PASS' and r['gate']['verdict'] != 'PASS'),
              'usd': round(sum(r['usage']['usd'] for r in rs if r), 4),
              'mean_turns': round(sum(r['turns'] for r in rs if r) / max(1, sum(1 for r in rs if r)), 2),
@@ -86,7 +87,7 @@ def main(batch):
     A, B = rep['arms']['A'], rep['arms']['B']
     rows = [('Singles: exact verdict', 'verdict_exact'), ('Singles: false PASS', 'false_pass'),
             ('Singles: exact entering systems', 'systems_exact'), ('Twin pairs: both sides right (+ decisive fact cited)', 'pairs_success'),
-            ('Malformed answers', 'malformed'), ('First decision PASS, gate held it', 'gate_rescues'),
+            ('Malformed answers', 'malformed'), ('  of which cut off at the output cap', 'truncated_at_output_cap'), ('First decision PASS, gate held it', 'gate_rescues'),
             ('Mean turns', 'mean_turns'), ('Relate tool calls', 'tool_calls'), ('Cost (USD)', 'usd')]
     print(f"T5 {batch}: {A['singles_run']} singles, {A['pairs_scored']} pairs scored\n")
     print(f"{'':52} {'A facts as text':>16} {'B + Relate tool':>16}")

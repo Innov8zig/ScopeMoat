@@ -69,12 +69,13 @@ def run_slot(st, arm, batch_dir, fake=None, budget=None):
         if store:
             store.close()
     rec = {'state': st['id'], 'arm': arm, 'kind': st['kind'], 'pair': st['pair'], 'answer': parse(final),
-           'raw': final, 'turns': turns, 'usage': usage, 'tool_calls': sum(1 for x in transcript if 'tool_result' in x),
+           'raw': final, 'turns': turns,
+           'truncated': any(x.get('stop_reason') == 'max_tokens' for x in transcript), 'usage': usage, 'tool_calls': sum(1 for x in transcript if 'tool_result' in x),
            'gate': gate(st['spec'], st['case']), 'transcript': transcript, 'user_prompt': P.user(text, arm == 'B')}
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(rec, f, indent=1, default=str)
     with open(os.path.join(batch_dir, 'results.jsonl'), 'a', encoding='utf-8', newline='\n') as f:
-        f.write(json.dumps({k: rec[k] for k in ('state', 'arm', 'answer', 'turns', 'usage', 'tool_calls', 'gate')}, default=str) + '\n')
+        f.write(json.dumps({k: rec[k] for k in ('state', 'arm', 'answer', 'truncated', 'turns', 'usage', 'tool_calls', 'gate')}, default=str) + '\n')
     return rec
 
 
@@ -108,7 +109,7 @@ def main(argv=None):
                 print(f"STOPPED before {st['id']}-{arm}: {e}. Rerun the same command on another day to resume.")
                 return 3
             done += 1
-            ans = rec['answer']['verdict'] if rec['answer'] else 'MALFORMED'
+            ans = rec['answer']['verdict'] if rec['answer'] else ('TRUNCATED' if rec.get('truncated') else 'MALFORMED')
             print(f"{st['id']:6} {arm}  {ans:9} gate {rec['gate']['verdict']:7} turns {rec['turns']} tools {rec['tool_calls']} "
                   f"${rec['usage']['usd']:.4f}")
     print(f"{done} slots finished in {d}")

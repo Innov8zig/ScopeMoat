@@ -61,6 +61,15 @@ def main():
     checks.append(('D9 the gate is recorded separately for every state', len(gates) == len(states)))
     checks.append(('D10 twins differ from their base in the facts',
                    all(a_users[p + 'b'] != a_users[(p + 'a') if b == 'demo' else b] for p, b, *_ in C.PAIRS)))
+    # a reply cut off at the output cap must be recorded as truncated, not silently as malformed
+    from t5 import client as K2
+    cut = lambda body: {'stop_reason': 'max_tokens', 'usage': {'input_tokens': 1, 'output_tokens': 1},
+                        'content': [{'type': 'text', 'text': '{"verdict": "BLO'}]}
+    d2 = os.path.join(d, 'cut')
+    os.makedirs(d2)
+    rc_cut = RUN.run_slot(states[0], 'A', d2, fake=cut, budget=RUN.K.Budget(run_cap=1.0, ledger=os.path.join(d, 'ledger.json')))
+    checks.append(('D12 a reply cut off at the output cap is recorded as truncated', rc_cut['truncated'] and not rc_cut['answer']))
+    checks.append(('D13 output cap is 4096 tokens (amendment 1)', K2.MAX_TOKENS == 4096))
     rc = S.main('_dryrun')
     checks.append(('D11 scorer runs', rc == 0 and os.path.exists(os.path.join(d, 'report.json'))))
     fails = 0

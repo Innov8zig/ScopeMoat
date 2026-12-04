@@ -48,3 +48,11 @@ rule development (the split is reported as in the comparison). Synthetic data.
 `python -m t5.run --dry-run` (no network, no spend) checks the harness. `python -m t5.run --batch NAME` runs it
 (needs `ANTHROPIC_API_KEY`; spend is capped by `t3/budget.py`: $5 a day, $20 lifetime). `python -m t5.score NAME`
 rescores the committed transcripts.
+
+## Amendment 1 (Dec 4, 2026, 08:40 PT, before any rerun)
+Batch `fri1` (Dec 4, 08:06 to 08:20 PT, 70 slots, about $1.95) failed on a harness defect, not a result: the
+output cap of 1,500 tokens cut most replies off before the JSON answer finished (most malformed slots cost the same
+$0.026, the cap's price). The prompts could not be checked against a real model in the dry run, which uses a scripted model.
+`fri1` stays committed as run, unscored. Changes, and nothing else: output cap 4,096 tokens; every reply's stop
+reason is recorded and a reply cut off at the cap is reported as truncated (dry-run checks D12 and D13). Prompts,
+facts, cases, labels, metrics and hypotheses are unchanged. The registered run is `fri2`.

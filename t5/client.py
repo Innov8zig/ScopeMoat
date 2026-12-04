@@ -9,7 +9,7 @@ from t3.budget import Budget, BudgetExceeded  # noqa: F401
 
 API_URL = "https://api.anthropic.com/v1/messages"
 MODEL = "claude-sonnet-5-5"
-MAX_TOKENS = 1500
+MAX_TOKENS = 4096  # amendment 1 (Dec 4): 1500 truncated most answers in batch fri1
 
 
 class ApiError(RuntimeError):
@@ -32,7 +32,8 @@ def post(body):
 
 
 def converse(system, user, tools, tool_fn, budget, note, max_turns=8, fake=None):
-    """Run one conversation. Returns (final_text, turns, usage, transcript)."""
+    """Run one conversation. Returns (final_text, turns, usage, transcript). The transcript records every
+    stop_reason, so a reply cut off at the output cap is visible as such (stop_reason max_tokens)."""
     messages = [{"role": "user", "content": user}]
     transcript, usage = [], {"input_tokens": 0, "output_tokens": 0, "usd": 0.0}
     for turn in range(1, max_turns + 1):
@@ -47,7 +48,7 @@ def converse(system, user, tools, tool_fn, budget, note, max_turns=8, fake=None)
         usage = {"input_tokens": usage["input_tokens"] + it, "output_tokens": usage["output_tokens"] + ot,
                  "usd": usage["usd"] + usd}
         content = data.get("content", [])
-        transcript.append({"turn": turn, "content": content})
+        transcript.append({"turn": turn, "content": content, "stop_reason": data.get("stop_reason")})
         messages.append({"role": "assistant", "content": content})
         calls = [b for b in content if b.get("type") == "tool_use"]
         if not calls or data.get("stop_reason") != "tool_use":

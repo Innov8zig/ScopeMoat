@@ -28,6 +28,6 @@ Run: `python -m experiments.ssc_2024.run`
   service should be assessed regardless of function; ScopeMoat says OTHER). Not modeled: 9.2.3 API gateway, 4.1 zero
   trust, 3.1.1 multi-cloud subnets, 9.2.5 native mesh (no classification stated in the text read).
 - Source access: the official link (PCI SSC blog, 9 Sep 2024) did not load in Claude's environment; the text was read
-  from a third-party copy. Page numbers must be checked against the official copy before publishing.
+  from a third-party copy. Page numbers must be checked against the official copy before publishing. Checked so far: E3 (p. 6, statement and page match the official copy).
 
 Scope model on the PCI SSC's illustrative examples; not a QSA assessment.

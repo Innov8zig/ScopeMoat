@@ -76,6 +76,14 @@ def main():
     rem = [x for x in states if any(o['op'] == 'remove' and o['rel'] == 'CONNECTS_TO' for o in x['case']['ops'])]
     checks.append(('D15 link evidence a change removes is listed for every removal case (amendment 2)',
                    all(F.build(x['spec'], x['case'])['removed'] or x['id'] in ('C12', 'H04') for x in rem)))  # C12, H04: same zone, reach stays
+    import time
+    st3 = Store(F.build(states[0]['spec'], states[0]['case']))
+    t0 = time.time()
+    boom = st3.query('MATCH p=(a:System)-[:REACH]->{1,8}(c:System {handles_card_data: true}) RETURN count(p) AS n')
+    took = time.time() - t0
+    st3.close()
+    checks.append((f'D16 an exploding path query is cancelled with advice, not hung (amendment 3; {took:.0f} s)',
+                   '"error"' in boom and 'named system' in boom and took < 30))
     rc = S.main('_dryrun')
     checks.append(('D11 scorer runs', rc == 0 and os.path.exists(os.path.join(d, 'report.json'))))
     fails = 0

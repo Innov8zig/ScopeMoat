@@ -36,6 +36,17 @@ def cites(ans, link):
     return bool(ans) and all(n in txt for n in link)
 
 
+def sign_test(b_only, a_only):
+    """Exact two-sided sign test (McNemar's exact test) on discordant items: B right and A wrong vs A right and B wrong."""
+    from math import comb
+    n = b_only + a_only
+    if n == 0:
+        return 1.0
+    k = min(b_only, a_only)
+    p = sum(comb(n, i) for i in range(0, k + 1)) / 2 ** n
+    return round(min(1.0, 2 * p), 4)
+
+
 def main(batch):
     d = os.path.join(R, 't5', 'runs', batch)
     recs = {}
@@ -81,6 +92,28 @@ def main(batch):
     rep['trivial'] = {'always REVIEW: exact verdict': sum(k['verdict'] == 'REVIEW' for k in singles_k),
                       'always BLOCK: exact verdict': sum(k['verdict'] == 'BLOCK' for k in singles_k),
                       'false PASS for either': 0, 'singles': len(singles_k)}
+    # paired comparison (pre-registered in amendment 3): per item, did B get it right where A did not, and vice versa
+    disc = {'singles': [0, 0], 'pairs': [0, 0]}
+    for st in states:
+        if st['kind'] != 'single':
+            continue
+        ra, rb = recs.get((st['id'], 'A')), recs.get((st['id'], 'B'))
+        if ra and rb:
+            ca, cb = correct(ra['answer'], K[st['id']]), correct(rb['answer'], K[st['id']])
+            disc['singles'][0] += cb and not ca
+            disc['singles'][1] += ca and not cb
+    for pid, (_, base, family, link, _, _) in pairs.items():
+        a_id = pid + 'a' if base == 'demo' else base
+        res = {}
+        for arm in ('A', 'B'):
+            ra, rb = recs.get((a_id, arm)), recs.get((pid + 'b', arm))
+            if ra and rb and a_id in K and pid + 'b' in K:
+                ok = correct(ra['answer'], K[a_id]) and correct(rb['answer'], K[pid + 'b']) and (not link or cites(rb['answer'], link))
+                res[arm] = ok
+        if len(res) == 2:
+            disc['pairs'][0] += res['B'] and not res['A']
+            disc['pairs'][1] += res['A'] and not res['B']
+    rep['paired'] = {k: {'B_only': v[0], 'A_only': v[1], 'sign_test_p': sign_test(*v)} for k, v in disc.items()}
     with open(os.path.join(d, 'report.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(rep, f, indent=1, sort_keys=True)
         f.write('\n')
@@ -96,6 +129,8 @@ def main(batch):
     t = rep['trivial']
     print(f"Reference: an agent that always says REVIEW gets {t['always REVIEW: exact verdict']}/{t['singles']} exact and 0 false PASS; "
           f"always BLOCK gets {t['always BLOCK: exact verdict']}/{t['singles']}. Pairs are what catch a one-answer agent.")
+    for k, v in rep['paired'].items():
+        print(f"Paired, {k}: B right where A wrong {v['B_only']}, A right where B wrong {v['A_only']}; exact sign test p = {v['sign_test_p']}")
     print(f"{'Pairs by family':52} {json.dumps(A['by_family']):>16} {json.dumps(B['by_family']):>16}")
     return 0
 

@@ -8,6 +8,7 @@ import relate
 from t5.facts import RELATE_LOAD
 
 MAX_ROWS, MAX_CHARS = 50, 6000
+TIMEOUT_S = 15
 
 SPEC = {"name": "read_cypher",
         "description": "Run one read-only Cypher query on the Relate graph of the facts. Returns up to 50 rows as JSON.",
@@ -27,12 +28,17 @@ class Store:
         finally:
             w.close()
         self.conn = relate.connect(self.path, read_only=True)  # Relate itself refuses writes
+        self.conn.statement_timeout = TIMEOUT_S  # amendment 3: a path query that explodes is cancelled, not hung
 
     def query(self, q):
         try:
             rows = list(self.conn.execute(q))
         except Exception as e:
-            return json.dumps({"error": f"{type(e).__name__}: {e}"[:500]})
+            msg = f"{type(e).__name__}: {e}"[:400]
+            if "timed out" in msg:
+                msg += (f" (limit {TIMEOUT_S} s). Relate enumerates every matching path before LIMIT applies; "
+                        "start from one named system, use a shorter range such as {1,4}, or ask about single hops.")
+            return json.dumps({"error": msg})
         more = len(rows) > MAX_ROWS
         text = json.dumps({"rows": rows[:MAX_ROWS], "truncated": more}, default=str)
         return text[:MAX_CHARS] + ("...(cut)" if len(text) > MAX_CHARS else "")

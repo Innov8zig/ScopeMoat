@@ -20,7 +20,7 @@ RELATE_LOAD = [
     "CREATE (a)-[:SENDS {data: f.d, added_by_change: f.added}]->(b)",
     "UNWIND $secures AS p MATCH (a:System {name: p.a}), (b:System {name: p.b}) CREATE (a)-[:SECURES]->(b)",
     "UNWIND $rows AS r MATCH (a:System {name: r.x}), (b:System {name: r.y}) "
-    "CREATE (a)-[:REACH {segmentation: r.seg, operation: r.op, forwards_onward: r.relay, added_by_change: r.added}]->(b)",
+    "CREATE (a)-[:REACH {segmentation: r.seg, operation: r.op, forwards_onward: r.relay, forwards_ops: r.relay_ops, added_by_change: r.added}]->(b)",
     "UNWIND $removed AS r MATCH (a:System {name: r.x}), (b:System {name: r.y}) "
     "CREATE (a)-[:REMOVED_REACH {segmentation: r.seg, operation: r.op}]->(b)",
 ]
@@ -62,6 +62,7 @@ def build(spec, case):
                    'added': 'yes' if (f['source'], f['target'], f['data']) not in f0 else 'no'} for f in after.flows],
         'secures': [{'a': a, 'b': b} for a, b in after.secures],
         'rows': [{'x': r['x'], 'y': r['y'], 'seg': r['seg'], 'op': r['op'], 'relay': r['relay'],
+                  'relay_ops': ','.join(r.get('ops') or ['any']),
                   'added': 'yes' if r['change'] else 'no'} for r in rows],
         'removed': [{'x': r['x'], 'y': r['y'], 'seg': r['seg'], 'op': r['op']} for r in removed],
         'change': case,
@@ -82,8 +83,8 @@ def text(f):
     out += ["", "SECURITY SERVICES (provider -> system):"]
     out += [f"  {x['a']} -> {x['b']}" for x in f['secures']] or ["  none recorded"]
     out += ["", "LINK EVIDENCE PER DIRECTION, with the change applied as written "
-            "(from -> to | segmentation | operation | does 'from' forward traffic onward: usable/none/unrecorded | added by the change):"]
-    out += [f"  {r['x']} -> {r['y']} | {r['seg']} | {r['op']} | {r['relay']} | {r['added']}" for r in f['rows']]
+            "(from -> to | segmentation | operation | does 'from' forward traffic onward: usable/none/unrecorded | operations it forwards | added by the change):"]
+    out += [f"  {r['x']} -> {r['y']} | {r['seg']} | {r['op']} | {r['relay']} | {r['relay_ops']} | {r['added']}" for r in f['rows']]
     out += ["", "LINK EVIDENCE THE CHANGE REMOVES (in the baseline, gone after the change; from -> to | segmentation | operation):"]
     out += [f"  {r['x']} -> {r['y']} | {r['seg']} | {r['op']}" for r in f['removed']] or ["  none"]
     return "\n".join(out)

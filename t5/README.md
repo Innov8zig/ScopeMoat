@@ -65,3 +65,22 @@ arms. Fixes, and nothing else: a fact row is marked added whenever the baseline 
 the same segmentation and operation; link evidence the change removes is listed (text) and loaded as
 REMOVED_REACH (Relate); dry-run checks D14 and D15. Prompts (apart from naming REMOVED_REACH in the tool note),
 cases, labels, metrics and hypotheses are unchanged. `fri2` stays committed as run, unscored. The registered run is `fri3`.
+
+## Amendment 3 (Dec 4, 2026, 08:50 PT, during batch fri3)
+`fri3` hung on its second slot (C01, arm B): an agent's open-ended path query made Relate 1.4.0 enumerate trails
+without end, and the tool had no time limit. Fix, and nothing else: each read_cypher query has a 15-second statement
+timeout (relate-db's statement_timeout); a cancelled query returns an error advising a bounded pattern (dry-run check
+D16). `fri3` (one finished slot, C01 arm A) stays committed as run, unscored, because the prompt below changed too.
+Before the registered run `fri4`, a pilot batch `pilot1` (5 states, both arms, selected with `--states`) is run, committed and
+inspected transcript by transcript; it is never scored. If it shows another harness defect, that is amendment 4
+and the registered run is renamed `fri5`.
+Also in amendment 3, before any scored answer: the system prompt's rules were a paraphrase, and a mechanical
+solver applying only that paraphrase to the facts matched the answer key on 26 of 35 states, so the task was
+under-specified for both arms. The prompt now quotes the rulebook the key was written from (blind/v4/FORMAT.md,
+Semantics and Gate; blind/v5/README.md, the v5 rule and its refinements on operations, forwarding steps and SAD),
+and each link-evidence row now shows the operations its relay forwards. Same prompt and facts for both arms.
+Decision rule, fixed before any scored answer (also amendment 3): the comparison is paired, item by item. For the
+twin pairs and for the singles, the scorer counts items B got right and A got wrong, and the reverse, and reports an
+exact two-sided sign test (McNemar's exact test) on those discordant items. H1 counts as supported only if B leads on
+pairs and p < 0.10; anything else is reported as no demonstrated difference, with the counts. With 11 pairs and one
+repeat the test has little power; that limit is stated with the result.

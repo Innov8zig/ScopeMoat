@@ -84,6 +84,7 @@ def main(argv=None):
     ap.add_argument('--batch')
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--only', choices=['A', 'B'])
+    ap.add_argument('--states', help='comma-separated state ids (a pilot); default: all')
     ap.add_argument('--budget', action='store_true', help='show spend so far against the t3 caps, then exit')
     a = ap.parse_args(argv)
     if a.budget:
@@ -101,7 +102,10 @@ def main(argv=None):
     os.makedirs(d, exist_ok=True)
     arms = [a.only] if a.only else ['A', 'B']
     done = 0
+    want = set(a.states.split(',')) if a.states else None
     for st in C.states():
+        if want and st['id'] not in want:
+            continue
         for arm in arms:
             try:
                 rec = run_slot(st, arm, d)

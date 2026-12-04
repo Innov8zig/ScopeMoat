@@ -86,7 +86,8 @@
    },
    "judgment": [
     "pci-workload modeled as processing account data; the example names it PCI-in-scope-workload."
-   ]
+   ],
+   "page_check": "2026-12-04: official page 39 opens with 9.2.7 (From theory to practice), so the 9.2.6 authorization-policy example is not on p. 39 as cited; page pending"
   },
   "E6_cicd": {
    "section": "7.1 DevOps / CI/CD",
@@ -102,7 +103,8 @@
    },
    "judgment": [
     "code-repo reaches the CDE only through the pipeline (2 hops); the SSC puts repositories in scope by role, not by path. Forwarding through the pipeline is not recorded."
-   ]
+   ],
+   "checked_against_official_copy": "2026-12-04, Daniel: page 24 and the scope statement match the official PCI SSC copy"
   }
  },
  "not_modeled": {

@@ -23,3 +23,6 @@ replay_out/
 blind/baselines/results_rerun.json
 reach.rl
 review.rl
+
+# T5 dry-run output (python -m t5.run --dry-run)
+t5/runs/_dryrun/

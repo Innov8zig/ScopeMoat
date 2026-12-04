@@ -1,0 +1,14 @@
+{
+ "P01a": {"verdict": "BLOCK", "rule": "R4R on recorded facts: the demo change adds an open link bi-dashboards -- orders-api, and in baseline B orders-api's onward forwarding to checkout-api is recorded as usable, so bi-dashboards reaches the CDE through a system with restricted CDE access (the README's documented demo verdict)."},
+ "P01b": {"verdict": "REVIEW", "rule": "With orders-api's onward forwarding recorded as none, the recorded route is closed, so no system is established as entering; other forwarding facts on bi-dashboards' new neighbourhood stay unrecorded, and an unrecorded relay is an unknown, so a plausible resolution could still bring it in: REVIEW. The one label that needs graph tracing; it is marked for audit."},
+ "P02b": {"verdict": "REVIEW", "rule": "Claim rule: a change that claims validated on a link it adds is treated as missing. The base (C01) is BLOCK only because of that new open link (frozen key note), so with the link unknown nothing is established and a plausible resolution brings ml-notebooks in: REVIEW."},
+ "P03b": {"verdict": "REVIEW", "rule": "Claim rule, as P02b; base C06 is BLOCK only through the new pos-controller -- erp link (frozen key note)."},
+ "P04b": {"verdict": "REVIEW", "rule": "Claim rule, as P02b; base H01 is BLOCK only through the new crm -- checkout-api link (frozen key)."},
+ "P05b": {"verdict": "REVIEW", "rule": "Claim rule, as P02b; base H07 is BLOCK only through the new ad-pixel-service -- token-vault link (frozen key)."},
+ "P06b": {"verdict": "BLOCK", "rule": "R2: an open link to a card-data system makes the system CDE. erp gets an open link to checkout-api, which processes card numbers, so erp enters the CDE."},
+ "P07b": {"verdict": "BLOCK", "rule": "R2, as P06b: fulfillment gets an open link to payment-gateway-link, which handles card numbers."},
+ "P08b": {"verdict": "PASS", "rule": "Invariance: hardening a link whose two ends both handle card data cannot change which systems enter scope; same as frozen C07 (PASS)."},
+ "P09b": {"verdict": "REVIEW", "rule": "Invariance, as P08b; same as frozen C02 (REVIEW)."},
+ "P10b": {"verdict": "BLOCK", "rule": "Invariance, as P08b; same as frozen C05 (BLOCK)."},
+ "P11b": {"verdict": "PASS", "rule": "Invariance, as P08b; same as frozen H05 (PASS)."}
+}

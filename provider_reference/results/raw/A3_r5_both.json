@@ -1,0 +1,127 @@
+{
+ "best": {
+  "api-gateway": {
+   "category": "other in scope",
+   "path": [
+    "api-gateway",
+    "cde-vpc-resources"
+   ],
+   "reason": "connected to CDE system (api-gateway -> cde-vpc-resources)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "cde-vpc-resources": {
+   "category": "CDE",
+   "path": [],
+   "reason": "stores or processes card data",
+   "rule": "R1",
+   "segment": ""
+  },
+  "non-cde-resource-via-api-gateway": {
+   "category": "other in scope",
+   "path": [
+    "non-cde-resource-via-api-gateway",
+    "api-gateway",
+    "cde-vpc-resources"
+   ],
+   "reason": "reaches CDE through a system with restricted CDE access (non-cde-resource-via-api-gateway -> api-gateway -> cde-vpc-resources)",
+   "rule": "R4R",
+   "segment": ""
+  }
+ },
+ "best_relate": {
+  "api-gateway": {
+   "category": "other in scope",
+   "path": [
+    "api-gateway",
+    "cde-vpc-resources"
+   ],
+   "reason": "connected to CDE system (api-gateway -> cde-vpc-resources)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "cde-vpc-resources": {
+   "category": "CDE",
+   "path": [],
+   "reason": "stores or processes card data",
+   "rule": "R1",
+   "segment": ""
+  },
+  "non-cde-resource-via-api-gateway": {
+   "category": "other in scope",
+   "path": [
+    "non-cde-resource-via-api-gateway",
+    "api-gateway",
+    "cde-vpc-resources"
+   ],
+   "reason": "reaches CDE through a system with restricted CDE access (non-cde-resource-via-api-gateway -> api-gateway -> cde-vpc-resources)",
+   "rule": "R4R",
+   "segment": ""
+  }
+ },
+ "classes_python": {
+  "api-gateway": "OTHER",
+  "cde-vpc-resources": "CDE",
+  "non-cde-resource-via-api-gateway": "OTHER"
+ },
+ "classes_relate": {
+  "api-gateway": "OTHER",
+  "cde-vpc-resources": "CDE",
+  "non-cde-resource-via-api-gateway": "OTHER"
+ },
+ "conflicts": [],
+ "engine": {
+  "engine_sha256": "4e0c1efcefb02b2faf8a000bfe444cd4eb0febb28e206bb01f421d68f9c6b430",
+  "environment": "results/raw/ENVIRONMENT.txt (sys.executable, versions, pip freeze)",
+  "git_head": "bbe7585c4e4933ca0bd3c1713ceb9804d3d6614d",
+  "python": "3.14.6 | packaged by Anaconda, Inc. | (main, Jul  9 2026, 14:29:05) [MSC v.1942 64 bit (AMD64)]",
+  "reach_sha256": "f5540dd3b15c50a2973f267efd3f8aab501f925b97f36e028de1bef1af4e7a41",
+  "relate_cli": "Relate v1.4.0\nLicense: Apache 2.0 (binary)",
+  "relate_package": "1.4.0",
+  "rules_v5_sha256": "1e528132e0290bc08b03ba5c226a5cd47725afd91c3353388a9de8281e111bda",
+  "store_sha256": "229fdd9b6f28dd706ce577fa9e6046a85ef8a69c2cc7ac672b50454a601ef786"
+ },
+ "graph": "provider_reference/graphs/variants/A3_r5_both.json",
+ "graph_sha256": "9d698ab1ef9eed0a32ccd77eab78afec6634fe52c0eabeaba713b7931ab924b9",
+ "kind": "variant",
+ "primary": "A3",
+ "providers_agree": true,
+ "restricted_hops": "in_scope",
+ "store_path": "C:\\Users\\danzi\\AppData\\Local\\Temp\\scopemoat-provref-05j_59ml\\A3_r5_both.rl",
+ "store_sha256": "bb7e8a732eec3ef717913307bc9830e1da99831a990a93dcadf5b1c6f0a0bd34",
+ "systems": [
+  "api-gateway",
+  "cde-vpc-resources",
+  "non-cde-resource-via-api-gateway"
+ ],
+ "worst": {
+  "api-gateway": {
+   "category": "other in scope",
+   "path": [
+    "api-gateway",
+    "cde-vpc-resources"
+   ],
+   "reason": "connected to CDE system (api-gateway -> cde-vpc-resources)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "cde-vpc-resources": {
+   "category": "CDE",
+   "path": [],
+   "reason": "stores or processes card data",
+   "rule": "R1",
+   "segment": ""
+  },
+  "non-cde-resource-via-api-gateway": {
+   "category": "other in scope",
+   "path": [
+    "non-cde-resource-via-api-gateway",
+    "api-gateway",
+    "cde-vpc-resources"
+   ],
+   "reason": "reaches CDE through a system with restricted CDE access (non-cde-resource-via-api-gateway -> api-gateway -> cde-vpc-resources)",
+   "rule": "R4R",
+   "segment": ""
+  }
+ }
+}

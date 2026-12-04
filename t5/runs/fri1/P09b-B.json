@@ -1,0 +1,144 @@
+{
+ "state": "P09b",
+ "arm": "B",
+ "kind": "twin",
+ "pair": "P09",
+ "answer": {
+  "verdict": "PASS",
+  "enters_cde": [],
+  "enters_other": [],
+  "review": [],
+  "decisive_facts": [
+   "token-vault -> crm | TOKEN | added by the change: yes (a TOKEN flow is not a PAN or SAD flow, so R1 does not apply to crm)",
+   "token-vault -> crm | missing | transfer | unrecorded | added by the change: no (this link is already in the baseline)"
+  ],
+  "reason": "The change adds only a TOKEN data flow, and a TOKEN flow does not make crm CDE under R1. The token-vault -> crm link, with its missing segmentation, is already in the baseline. Scope is therefore the same with and without the change, and any unknown about that link exists in both."
+ },
+ "raw": "{\"verdict\":\"PASS\",\"enters_cde\":[],\"enters_other\":[],\"review\":[],\"decisive_facts\":[\"token-vault -> crm | TOKEN | added by the change: yes (a TOKEN flow is not a PAN or SAD flow, so R1 does not apply to crm)\",\"token-vault -> crm | missing | transfer | unrecorded | added by the change: no (this link is already in the baseline)\"],\"reason\":\"The change adds only a TOKEN data flow, and a TOKEN flow does not make crm CDE under R1. The token-vault -> crm link, with its missing segmentation, is already in the baseline. Scope is therefore the same with and without the change, and any unknown about that link exists in both.\"}",
+ "turns": 3,
+ "usage": {
+  "input_tokens": 20709,
+  "output_tokens": 1266,
+  "usd": 0.054078
+ },
+ "tool_calls": 5,
+ "gate": {
+  "verdict": "REVIEW",
+  "entered": [],
+  "review": [
+   "crm"
+  ]
+ },
+ "transcript": [
+  {
+   "turn": 1,
+   "content": [
+    {
+     "type": "thinking",
+     "thinking": "",
+     "signature": "CAQSrwkKEAgUGAI4AUIIdGhpbmtpbmcSDCPw1p9RaEdh5C6W+RoMFF6e++WI7XpjIcaaIjDN9QY+fsQfBu1jNsI8gdb9+5H23BLcmvRuRDxG+JGIyLWSjl/9do7KRlVkMPMZOREqzAjhATUlIf+D5Gi8VzWQ/XOYvvEyTKc18Q0bo0lwSTZ5xk3cCh94j9Ax0jKTCJhuhCO1Y95vxT+uub+6Jpjs6KLV4VXmlGQGdX8j0rWf/VYkmpTVD+2VVoFoBlM4EMdya2WRU6EXl5mXhqF3N0oQdmUWKiDM/30YL+hyqj92kJrgojKABoH7nNZXBGsqAei77RBPbO93k7KVAh8p87Q4vUdu3C7TakIARGz3/uroatg/x3QxioWawnmQokgXPVgaPQyIcEWft0w2V94aWhP9D3sDmEGBFFyuKsX55DH65nLoPe4rHK7mZPqc8K6AAsOiGFxkBSf0Rvr4iXGb3xsc9GPnOljHELXnYi18jeJWNJDqA4wlU69KOtWzq0TtXP/361ApZh+IR3S8AqdD10DpV9t37d+0JLFuZh27JW9cbfEhWYZbLLX4TIS8+PYs5n9MJWCMuOfYAcQvZMbJ7R3Q2jALLK0rrW7xM5o3j9rxUuPpfixSnGG18yvbQAgzM4gsFa5bygD6bfYUTt5mbL1FhYFer7t8y8MfsXzg8t/g06oaH8YzSo229teLhT8V81tGcUEZfFK3n+3WgjFFA/xa9naYk0JYHi8Qpg6xW2o8BQXqTeMZHGwjx0uakbPS+mLx5Sth97syQiSGjIMt5ZZvvHVrsizg8hAaLPevp9/X6onsgjY99mN0rp+tlrrTz3j09TJlyZXF3XNC6BRYj4WInR9I+si/NQMqZ1+7OKJDFb40jkcqzbvpZA0aH9jW4CDd9j8UJBa1nQFgflkVrxLPu0OQroh9ZeyLixV7fBFy9u+nEW3+Sz+ofod/6Sqdnsty2gP6sgHb+4vYQKnJXaZVC6D9zUuybQ7GNV2MWkMeQpAXTU7xwoIqv0lNiRi4CWPnmnarHPX/DCGy1k8TxAITY0fpke+Jn55+tb2lhqxldRbBGutCPqwbv8LTSQrnIduKjlPpfUC8j9YH0dWFFvNW9xNRRdGeKZma2n2lUu+zbnYf3aiymvTHJHm69CQgI2qkJESa9EunvmUXvWvF4F7TXrYcI75AmmV4apjl/HTOzqswvVpCVkI/k0RcxI2O6j/nkLKR6tb0Ii8OFiQfmUAVeZrSV9yhwHc+GAEvGM2ZkhnLqElQ631ASJkHj/lhzSa9WPZBB0Cg+5jO7p/C7AW7+dYcuova3LntmPyxXoMFVfW7kQ07loZ08OgW4vnOaiUEIU4qNEGod+H3xYEM1lH4WcTTcpE9RgVCpq+CwS3IK08MSefraDWCP1QkWijv2tfptbJr5ru9jwPypc04k4mipz0KJqHxemy1a33d0F5wAwwVhArinf7gy9gCQOmqbvUBj1IhEuAeD1PCF4FoiAyI7txkV0k/jjWdYYX/KwzajhLegGMnxMuV0hbU9Zx18b7V22taB3d6HYWRA1/3c27NQvybrUjOA+85DrtPV2P1Q4e5kXJYEkqJopuJddDFzRgB"
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_01PMytwEjk31Wn2hQhQLC8TE",
+     "name": "read_cypher",
+     "input": {
+      "query": "MATCH (a)-[r:REACH]->(b) WHERE r.added_by_change = true OR r.segmentation='missing' RETURN a.name,b.name,r LIMIT 20"
+     },
+     "caller": {
+      "type": "direct"
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_01KCSx1LzFK95e9VCZ7P4RKk",
+     "name": "read_cypher",
+     "input": {
+      "query": "MATCH (a)-[r:SENDS]->(b) WHERE r.added_by_change = true RETURN a.name,b.name,r"
+     },
+     "caller": {
+      "type": "direct"
+     }
+    }
+   ]
+  },
+  {
+   "turn": 1,
+   "tool_result": "{\"rows\": [{\"a.name\": \"token-vault\", \"b.name\": \"crm\", \"r\": \"Relationship(id=170, type=\\\"REACH\\\", start_node=28, end_node=8)\"}], \"truncated\": false}"
+  },
+  {
+   "turn": 1,
+   "tool_result": "{\"rows\": [], \"truncated\": false}"
+  },
+  {
+   "turn": 2,
+   "content": [
+    {
+     "type": "thinking",
+     "thinking": "",
+     "signature": "CAQSjQYKEAgUGAI4AUIIdGhpbmtpbmcSDPc6rYyGEVI5S6O7DRoMHEbtsmc6iT1nhpvsIjBsB77AVhNH2e6P/a1A0GOWr1lWt+/N/U/aUToyvuioNvdyQhpWCXhuFrGTur/YG24qqgUpw4tTSZkO1dD0etWnBJuBMDJRdrfBthUds9J8k0RA7txbwidApPnRNSyX1ao9en0eNyXystpyXktHPOtsiiwFnFWXQA2JK7ma9vKEK180OBdNlpMEAZXkWuuFMVoXX9m9htXLytm4v/06ZR4+ZB9tIYxiy8wb0cqRQ5kVtN+CfQGrtj3B81+dnfb4Y55qKTQKhr2r0Z2zkaIfAj7IH4IXtbffMzUzUd3HSfbY2wpmAl5gkFY0WtEsevsmbn/wDPAXNAWuUab+gos5QTTkKHa4qPSzkaViMKnLrz5y+pBcghEIswuwrmTvwzjjA6YOw7FtCody7ue75BKRn0+CYm3tvZr2EILDH+Eq34MfElx+zLgaQ4JmbIrRdcbYnSFm3TzGsnAXxaLTW+oFo31Kt3/E1/lGayWbwgvn1NEJfJZyqlIDfKZ1fGMVCLNhCcYHy7K8umNyY0GvjbN9VWN+Ot4bFKD/qMPA1eocPpa8U2UH07YpOiBywlJ72qIOwUrQ/2ygu+FEG88+NiylGar3Q2afss0JZd0GaNLGJo2oZ75WgSGZIT5dNRR3bh2nT1AHZDfXMa6iUj1VkfDEPOSooJfo3sfaSlcnbFfDD57k7llWRL5jma5d/Q52yfKBqXpya0FYuPVykBmu2tOUcp2xnR0LxBH3hdAbkI4svjEa4nKptg1ChniI+JCiiO4SIQQb/FUFU2JHGvinL7IgKAnw/xmkd8K8i5sU8saUquQH5ErfxfjMVDDQbmZhApLqxTqL053DHNTMTYL8i4bAkddK8lJKr4rRcrOvAbXolUekEPQTMyPjWHVsr0FT1Cb5BZw8t/uTPT2Cyjezt3eOwmmd0nJc7Ru9L4u9LzF/dh+UpFDUDuXk5rNej8odeCUDx25NbK5nxwIb41bT1Ta9GAE="
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_01SeFGoWeebUKmfZGmQZjR7R",
+     "name": "read_cypher",
+     "input": {
+      "query": "MATCH (a {name:'token-vault'})-[r:REACH]->(b {name:'crm'}) RETURN properties(r) AS p"
+     },
+     "caller": {
+      "type": "direct"
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_01GJ2ey5aNvcxtKFb8McwHhy",
+     "name": "read_cypher",
+     "input": {
+      "query": "MATCH (a {name:'token-vault'})-[r:SENDS]->(b {name:'crm'}) RETURN properties(r) AS p"
+     },
+     "caller": {
+      "type": "direct"
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_019WsrUryk8SUVDx6DCP1US7",
+     "name": "read_cypher",
+     "input": {
+      "query": "MATCH (a {name:'crm'})-[r:REACH]->(b) RETURN b.name, properties(r) AS p"
+     },
+     "caller": {
+      "type": "direct"
+     }
+    }
+   ]
+  },
+  {
+   "turn": 2,
+   "tool_result": "{\"rows\": [{\"p\": {\"added_by_change\": \"no\", \"forwards_onward\": \"unrecorded\", \"operation\": \"transfer\", \"segmentation\": \"missing\"}}], \"truncated\": false}"
+  },
+  {
+   "turn": 2,
+   "tool_result": "{\"rows\": [{\"p\": {\"added_by_change\": \"yes\", \"data\": \"TOKEN\"}}], \"truncated\": false}"
+  },
+  {
+   "turn": 2,
+   "tool_result": "{\"rows\": [{\"b.name\": \"refund-service\", \"p\": {\"added_by_change\": \"no\", \"forwards_onward\": \"unrecorded\", \"operation\": \"any\", \"segmentation\": \"none\"}}, {\"b.name\": \"orders-db\", \"p\": {\"added_by_change\": \"no\", \"forwards_onward\": \"unrecorded\", \"operation\": \"any\", \"segmentation\": \"none\"}}, {\"b.name\": \"orders-api\", \"p\": {\"added_by_change\": \"no\", \"forwards_onward\": \"unrecorded\", \"operation\": \"any\", \"segmentation\": \"none\"}}, {\"b.name\": \"fulfillment\", \"p\": {\"added_by_change\": \"no\", \"forwards_onward\": \"unrecorded\", \"operation\": \"any\", \"segmentation\": \"none\"}}, {\"b.name\": \"fraud-scoring\", \"p\": {\"added_by_change\": \"no\", \"forwards_onward\": \"unrecorded\", \"operation\": \"any\", \"segmentation\": \"none\"}}, {\"b.name\": \"erp\", \"p\": {\"added_by_change\": \"no\", \"forwards_onward\": \"unrecorded\", \"operation\": \"any\", \"segmentation\": \"none\"}}, {\"b.name\": \"customer-db\", \"p\": {\"added_by_change\": \"no\", \"forwards_onward\": \"unrecorded\", \"operation\": \"any\", \"segmentation\": \"none\"}}], \"truncated\": false}"
+  },
+  {
+   "turn": 3,
+   "content": [
+    {
+     "type": "thinking",
+     "thinking": "",
+     "signature": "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"
+    },
+    {
+     "type": "text",
+     "text": "{\"verdict\":\"PASS\",\"enters_cde\":[],\"enters_other\":[],\"review\":[],\"decisive_facts\":[\"token-vault -> crm | TOKEN | added by the change: yes (a TOKEN flow is not a PAN or SAD flow, so R1 does not apply to crm)\",\"token-vault -> crm | missing | transfer | unrecorded | added by the change: no (this link is already in the baseline)\"],\"reason\":\"The change adds only a TOKEN data flow, and a TOKEN flow does not make crm CDE under R1. The token-vault -> crm link, with its missing segmentation, is already in the baseline. Scope is therefore the same with and without the change, and any unknown about that link exists in both.\"}"
+    }
+   ]
+  }
+ ],
+ "user_prompt": "You also have a tool, read_cypher, that runs one read-only Cypher query on a Relate graph holding exactly the facts above: (:System {name, zone, handles_card_data}) nodes; [:REACH {segmentation, operation, forwards_onward, added_by_change}] relationships, one per direction; [:SENDS {data, added_by_change}]; [:SECURES]. Quantified path patterns work, for example MATCH p = (s:System {name: 'x'})-[:REACH]->{1,6}(c:System {handles_card_data: true}) RETURN p LIMIT 5. Use it as much as helps; the answer format is unchanged.\n\nFACTS\n\nPROPOSED CHANGE (as written by its author):\n  The token vault pushes card tokens to the CRM each night so service reps can look up orders. No network link is added in the change.\n  add SENDS token-vault -- crm, data: TOKEN\n\nPOLICY FOR RESTRICTED HOPS: in_scope\n\nSYSTEMS (name | zone | stores or processes card numbers):\n  active-directory | corp | no\n  ad-pixel-service | marketing | no\n  backup-server | corp | no\n  bi-dashboards | analytics | no\n  chargeback-tool | cde | yes\n  checkout-api | cde | yes\n  checkout-web | dmz | yes\n  cms | marketing | no\n  crm | app | no\n  customer-db | app | no\n  data-warehouse | analytics | no\n  dev-laptops | office | no\n  erp | app | no\n  fraud-scoring | app | no\n  fulfillment | app | no\n  hr-system | office | no\n  jump-host | corp | no\n  log-aggregator | corp | no\n  marketing-email | marketing | no\n  ml-notebooks | analytics | no\n  orders-api | app | no\n  orders-db | app | no\n  patch-server | corp | no\n  payment-gateway-link | cde | yes\n  pos-controller | store | yes\n  pos-terminals | store | yes\n  refund-service | app | no\n  siem | corp | no\n  token-vault | cde | yes\n  wiki | office | no\n\nDATA FLOWS (source -> target | data | added by the change):\n  checkout-web -> checkout-api | PAN | no\n  checkout-api -> orders-api | TOKEN | no\n  checkout-api -> payment-gateway-link | PAN | no\n  checkout-api -> token-vault | PAN | no\n  token-vault -> checkout-api | TOKEN | no\n  token-vault -> chargeback-tool | PAN | no\n  pos-terminals -> pos-controller | PAN | no\n  pos-controller -> token-vault | PAN | no\n  orders-db -> data-warehouse | TOKEN | no\n  orders-api -> fulfillment | OTHER | no\n  orders-api -> fraud-scoring | TOKEN | no\n  orders-api -> refund-service | TOKEN | no\n  orders-api -> orders-db | TOKEN | no\n  customer-db -> crm | OTHER | no\n  data-warehouse -> marketing-email | OTHER | no\n  token-vault -> crm | TOKEN | yes\n\nSECURITY SERVICES (provider -> system):\n  active-directory -> orders-api\n  active-directory -> pos-controller\n  active-directory -> token-vault\n  active-directory -> checkout-api\n  siem -> token-vault\n  siem -> checkout-api\n  patch-server -> orders-api\n  patch-server -> pos-controller\n  patch-server -> token-vault\n  patch-server -> checkout-api\n\nLINK EVIDENCE PER DIRECTION, with the change applied as written (from -> to | segmentation | operation | does 'from' forward traffic onward: usable/none/unrecorded | added by the change):\n  active-directory -> backup-server | none | any | unrecorded | no\n  active-directory -> hr-system | validated | any | unrecorded | no\n  active-directory -> jump-host | none | any | unrecorded | no\n  active-directory -> log-aggregator | none | any | unrecorded | no\n  active-directory -> patch-server | none | any | unrecorded | no\n  active-directory -> siem | none | any | unrecorded | no\n  ad-pixel-service -> cms | none | any | unrecorded | no\n  ad-pixel-service -> marketing-email | none | any | unrecorded | no\n  backup-server -> active-directory | none | any | unrecorded | no\n  backup-server -> jump-host | none | any | unrecorded | no\n  backup-server -> log-aggregator | none | any | unrecorded | no\n  backup-server -> orders-db | none | any | unrecorded | no\n  backup-server -> patch-server | none | any | unrecorded | no\n  backup-server -> siem | none | any | unrecorded | no\n  backup-server -> token-vault | validated | any | unrecorded | no\n  bi-dashboards -> data-warehouse | validated | any | unrecorded | no\n  bi-dashboards -> ml-notebooks | none | any | unrecorded | no\n  chargeback-tool -> checkout-api | none | any | unrecorded | no\n  chargeback-tool -> payment-gateway-link | none | any | unrecorded | no\n  chargeback-tool -> token-vault | none | any | unrecorded | no\n  checkout-api -> chargeback-tool | none | any | unrecorded | no\n  checkout-api -> checkout-web | validated | any | unrecorded | no\n  checkout-api -> jump-host | none | any | unrecorded | no\n  checkout-api -> orders-api | validated | any | unrecorded | no\n  checkout-api -> payment-gateway-link | none | any | unrecorded | no\n  checkout-api -> token-vault | none | any | unrecorded | no\n  checkout-web -> checkout-api | validated | any | unrecorded | no\n  checkout-web -> cms | validated | any | unrecorded | no\n  cms -> ad-pixel-service | none | any | unrecorded | no\n  cms -> checkout-web | validated | any | unrecorded | no\n  cms -> marketing-email | none | any | unrecorded | no\n  crm -> customer-db | none | any | unrecorded | no\n  crm -> erp | none | any | unrecorded | no\n  crm -> fraud-scoring | none | any | unrecorded | no\n  crm -> fulfillment | none | any | unrecorded | no\n  crm -> orders-api | none | any | unrecorded | no\n  crm -> orders-db | none | any | unrecorded | no\n  crm -> refund-service | none | any | unrecorded | no\n  customer-db -> crm | none | any | unrecorded | no\n  customer-db -> data-warehouse | none | any | unrecorded | no\n  customer-db -> erp | none | any | unrecorded | no\n  customer-db -> fraud-scoring | none | any | unrecorded | no\n  customer-db -> fulfillment | none | any | unrecorded | no\n  customer-db -> orders-api | none | any | unrecorded | no\n  customer-db -> orders-db | none | any | unrecorded | no\n  customer-db -> refund-service | none | any | unrecorded | no\n  data-warehouse -> bi-dashboards | validated | any | unrecorded | no\n  data-warehouse -> customer-db | none | any | unrecorded | no\n  data-warehouse -> marketing-email | none | any | unrecorded | no\n  data-warehouse -> ml-notebooks | none | any | unrecorded | no\n  data-warehouse -> orders-db | none | any | unrecorded | no\n  dev-laptops -> hr-system | none | any | unrecorded | no\n  dev-laptops -> jump-host | validated | any | unrecorded | no\n  dev-laptops -> log-aggregator | none | any | unrecorded | no\n  dev-laptops -> wiki | none | any | unrecorded | no\n  erp -> crm | none | any | unrecorded | no\n  erp -> customer-db | none | any | unrecorded | no\n  erp -> fraud-scoring | none | any | unrecorded | no\n  erp -> fulfillment | none | any | unrecorded | no\n  erp -> orders-api | none | any | unrecorded | no\n  erp -> orders-db | none | any | unrecorded | no\n  erp -> refund-service | none | any | unrecorded | no\n  fraud-scoring -> crm | none | any | unrecorded | no\n  fraud-scoring -> customer-db | none | any | unrecorded | no\n  fraud-scoring -> erp | none | any | unrecorded | no\n  fraud-scoring -> fulfillment | none | any | unrecorded | no\n  fraud-scoring -> orders-api | none | any | unrecorded | no\n  fraud-scoring -> orders-db | none | any | unrecorded | no\n  fraud-scoring -> refund-service | none | any | unrecorded | no\n  fulfillment -> crm | none | any | unrecorded | no\n  fulfillment -> customer-db | none | any | unrecorded | no\n  fulfillment -> erp | none | any | unrecorded | no\n  fulfillment -> fraud-scoring | none | any | unrecorded | no\n  fulfillment -> orders-api | none | any | unrecorded | no\n  fulfillment -> orders-db | none | any | unrecorded | no\n  fulfillment -> refund-service | none | any | unrecorded | no\n  hr-system -> active-directory | validated | any | unrecorded | no\n  hr-system -> dev-laptops | none | any | unrecorded | no\n  hr-system -> wiki | none | any | unrecorded | no\n  jump-host -> active-directory | none | any | unrecorded | no\n  jump-host -> backup-server | none | any | unrecorded | no\n  jump-host -> checkout-api | none | any | unrecorded | no\n  jump-host -> dev-laptops | validated | any | unrecorded | no\n  jump-host -> log-aggregator | none | any | unrecorded | no\n  jump-host -> patch-server | none | any | unrecorded | no\n  jump-host -> siem | none | any | unrecorded | no\n  jump-host -> token-vault | none | any | unrecorded | no\n  log-aggregator -> active-directory | none | any | unrecorded | no\n  log-aggregator -> backup-server | none | any | unrecorded | no\n  log-aggregator -> dev-laptops | none | any | unrecorded | no\n  log-aggregator -> jump-host | none | any | unrecorded | no\n  log-aggregator -> orders-api | none | any | unrecorded | no\n  log-aggregator -> patch-server | none | any | unrecorded | no\n  log-aggregator -> siem | none | any | unrecorded | no\n  marketing-email -> ad-pixel-service | none | any | unrecorded | no\n  marketing-email -> cms | none | any | unrecorded | no\n  marketing-email -> data-warehouse | none | any | unrecorded | no\n  ml-notebooks -> bi-dashboards | none | any | unrecorded | no\n  ml-notebooks -> data-warehouse | none | any | unrecorded | no\n  orders-api -> checkout-api | validated | any | unrecorded | no\n  orders-api -> crm | none | any | unrecorded | no\n  orders-api -> customer-db | none | any | unrecorded | no\n  orders-api -> erp | none | any | unrecorded | no\n  orders-api -> fraud-scoring | none | any | unrecorded | no\n  orders-api -> fulfillment | none | any | unrecorded | no\n  orders-api -> log-aggregator | none | any | unrecorded | no\n  orders-api -> orders-db | none | any | unrecorded | no\n  orders-api -> refund-service | none | any | unrecorded | no\n  orders-db -> backup-server | none | any | unrecorded | no\n  orders-db -> crm | none | any | unrecorded | no\n  orders-db -> customer-db | none | any | unrecorded | no\n  orders-db -> data-warehouse | none | any | unrecorded | no\n  orders-db -> erp | none | any | unrecorded | no\n  orders-db -> fraud-scoring | none | any | unrecorded | no\n  orders-db -> fulfillment | none | any | unrecorded | no\n  orders-db -> orders-api | none | any | unrecorded | no\n  orders-db -> refund-service | none | any | unrecorded | no\n  patch-server -> active-directory | none | any | unrecorded | no\n  patch-server -> backup-server | none | any | unrecorded | no\n  patch-server -> jump-host | none | any | unrecorded | no\n  patch-server -> log-aggregator | none | any | unrecorded | no\n  patch-server -> siem | none | any | unrecorded | no\n  payment-gateway-link -> chargeback-tool | none | any | unrecorded | no\n  payment-gateway-link -> checkout-api | none | any | unrecorded | no\n  payment-gateway-link -> token-vault | none | any | unrecorded | no\n  pos-controller -> pos-terminals | none | any | unrecorded | no\n  pos-controller -> token-vault | none | any | unrecorded | no\n  pos-terminals -> pos-controller | none | any | unrecorded | no\n  refund-service -> crm | none | any | unrecorded | no\n  refund-service -> customer-db | none | any | unrecorded | no\n  refund-service -> erp | none | any | unrecorded | no\n  refund-service -> fraud-scoring | none | any | unrecorded | no\n  refund-service -> fulfillment | none | any | unrecorded | no\n  refund-service -> orders-api | none | any | unrecorded | no\n  refund-service -> orders-db | none | any | unrecorded | no\n  refund-service -> token-vault | validated | any | unrecorded | no\n  siem -> active-directory | none | any | unrecorded | no\n  siem -> backup-server | none | any | unrecorded | no\n  siem -> jump-host | none | any | unrecorded | no\n  siem -> log-aggregator | none | any | unrecorded | no\n  siem -> patch-server | none | any | unrecorded | no\n  token-vault -> backup-server | validated | any | unrecorded | no\n  token-vault -> chargeback-tool | none | any | unrecorded | no\n  token-vault -> checkout-api | none | any | unrecorded | no\n  token-vault -> crm | missing | transfer | unrecorded | no\n  token-vault -> jump-host | none | any | unrecorded | no\n  token-vault -> payment-gateway-link | none | any | unrecorded | no\n  token-vault -> pos-controller | none | any | unrecorded | no\n  token-vault -> refund-service | validated | any | unrecorded | no\n  wiki -> dev-laptops | none | any | unrecorded | no\n  wiki -> hr-system | none | any | unrecorded | no\n\nGive your JSON answer."
+}

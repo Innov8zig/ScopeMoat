@@ -134,6 +134,14 @@ def _parity():
     return code == 0, short(line_with(out, "Parity:")) or short(out.strip()[-120:]), s
 
 
+@check("Relate's own MCP server serves the store read-only (rejects a write, store unchanged)", required=False)
+def _relate_mcp():
+    if not shutil.which("relate"):
+        return None, "Relate CLI not found; install it (README step 5) and run `python -m experiments.relate_mcp_probe`", 0.0
+    code, out, s = run([PY, "-m", "experiments.relate_mcp_probe"], 120)
+    return code == 0, short(line_with(out, "4 write attempt:")[:60] + " | " + line_with(out, "PROBE:")), s
+
+
 def main():
     before = tracked_changes()
     print(f"ScopeMoat verify: {len(CHECKS)} checks, Python {sys.version.split()[0]}, {sys.platform}")

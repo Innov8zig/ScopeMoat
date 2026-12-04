@@ -251,7 +251,7 @@ PASS means "no modeled scope expansion", never "compliant". ScopeMoat is a scopi
 
 ## Verify every published claim
 
-`python verify.py` (Windows: `.\.venv\Scripts\python.exe verify.py`) runs each claim's own check with a hard timeout and prints one line per check: the decisive path (BLOCK, exit 1), the recorded agent run's clean replay (9 checks), the REVIEW REQUIRED case (exit 2), the benchmark rescore (byte-identical report), the baseline comparison rerun (identical results), the Cypher implementation of the scoping rules against the Python rules (60 graph states), the explorer data, and the browser parity check (skipped if Node.js is not installed). No API key, no network, no spend; tracked files stay unchanged. Expected last line: `verify: PASS (0 failed)`.
+`python verify.py` (Windows: `.\.venv\Scripts\python.exe verify.py`) runs each claim's own check with a hard timeout and prints one line per check: the decisive path (BLOCK, exit 1), the recorded agent run's clean replay (9 checks), the REVIEW REQUIRED case (exit 2), the benchmark rescore (byte-identical report), the baseline comparison rerun (identical results), the Cypher implementation of the scoping rules against the Python rules (60 graph states), the explorer data, the browser parity check (skipped if Node.js is not installed), and Relate's own MCP server on the store (skipped if the Relate CLI is not installed). No API key, no network, no spend; tracked files stay unchanged. Expected last line: `verify: PASS (0 failed)`.
 
 ## Explore it in your browser (no install)
 
@@ -316,6 +316,16 @@ claude mcp add scopemoat -- .venv/bin/python -m scopemoat.mcp      # Windows: cl
 ```
 
 Three tools: `check_compose` runs the commit gate's own judge on a proposed `deploy/compose.yaml` (verdict, exit code, Relate's path and the attachment that opened it); `describe_system` returns what the store records about one system (zone, card-data role, links with segmentation, data flows); `query_graph` runs Cypher on the store opened by Relate in read-only mode, so writes are rejected (at most 200 rows). Nothing the server is sent can change `graph/brightline.rl`; acceptance checks M1 to M4 verify this, including a rejected write and an unchanged store hash.
+
+### Relate's own MCP server on the same file
+
+The store is a plain Relate file, so Relate's built-in MCP server can serve it with no ScopeMoat code in between. Step 5 installs the Relate CLI. Then, from the repository root:
+
+```
+claude mcp add relate -- relate serve --mcp stdio --database graph/brightline.rl --read-only
+```
+
+Relate 1.4.0 offers two tools: `read_cypher` (one read-only Cypher statement, with parameters) and `get_schema` (node labels and their property keys, with inferred types). An agent can ask the published questions in `queries/` itself. `python -m experiments.relate_mcp_probe` starts the server, lists its tools, runs one read, tries one write and checks the store's hash. On Dec 3, 2026, on Windows with Relate 1.4.0, the read returned rows, the write was rejected ("Only MATCH queries are allowed"), and the store's hash was unchanged. This server answers graph questions only; verdicts come from ScopeMoat's server above and from the commit gate.
 
 ### From a clone (full experience, including the commit gate)
 

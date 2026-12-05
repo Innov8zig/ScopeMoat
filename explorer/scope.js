@@ -32,7 +32,7 @@ function show(id) {
 function queries() {
   const p = data.plan;
   const items = [["Load (systems, flows, security services, REACH evidence)", p.load.map((l) => l.query).join("\n\n")],
-    ["R1", p.r1], ["R1S/R2", p.open_to_chd], ["R2C", p.r2c], ["R3", p.r3], ["Mark the CDE", p.mark_cde], ["R4/R4R (the commit gate's own query)", p.path]];
+    ["R1", p.r1], ["R1S/R2", p.open_to_chd], ["R2C", p.r2c], ["R3", p.r3], ["Mark the CDE", p.mark_cde], ["R4/R4R", p.path]];
   $("queries").innerHTML = items.map(([t, q]) => `<details><summary>${esc(t)}</summary><pre>${esc(q.trim())}</pre></details>`).join("");
 }
 

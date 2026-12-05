@@ -1,0 +1,63 @@
+{
+ "arms": {
+  "A": {
+   "by_family": {
+    "claim": "4/4",
+    "forwarding": "1/1",
+    "irrelevant": "4/4",
+    "loosen": "2/2"
+   },
+   "false_pass": 2,
+   "gate_rescues": 2,
+   "malformed": 0,
+   "mean_turns": 1.0,
+   "pairs_scored": 11,
+   "pairs_success": 11,
+   "singles_run": 23,
+   "systems_exact": 17,
+   "tool_calls": 0,
+   "truncated_at_output_cap": 0,
+   "usd": 1.2971,
+   "verdict_exact": 20
+  },
+  "B": {
+   "by_family": {
+    "claim": "2/4",
+    "forwarding": "0/1",
+    "irrelevant": "4/4",
+    "loosen": "2/2"
+   },
+   "false_pass": 0,
+   "gate_rescues": 0,
+   "malformed": 3,
+   "mean_turns": 1.23,
+   "pairs_scored": 11,
+   "pairs_success": 8,
+   "singles_run": 23,
+   "systems_exact": 16,
+   "tool_calls": 12,
+   "truncated_at_output_cap": 0,
+   "usd": 1.5671,
+   "verdict_exact": 21
+  }
+ },
+ "batch": "fri4",
+ "paired": {
+  "pairs": {
+   "A_only": 3,
+   "B_only": 0,
+   "sign_test_p": 0.25
+  },
+  "singles": {
+   "A_only": 1,
+   "B_only": 2,
+   "sign_test_p": 1.0
+  }
+ },
+ "trivial": {
+  "always BLOCK: exact verdict": 8,
+  "always REVIEW: exact verdict": 10,
+  "false PASS for either": 0,
+  "singles": 23
+ }
+}

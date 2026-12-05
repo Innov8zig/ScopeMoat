@@ -2,7 +2,7 @@
 
 Runs every published claim's own check, each with a hard timeout, and prints one line per check.
 No API key, no network, no spend. Leaves tracked files unchanged (the replay writes to replay_out/,
-which is git-ignored; the T4 rescore rewrites its report and the check requires it byte-identical).
+which is git-ignored; the T4 and T5 rescores rewrite their reports and the checks require them byte-identical).
 
 Exit 0 only if every required check passes. The browser parity check needs Node.js; without it, that
 line is SKIPPED and says how to run it, and the exit code is unaffected. The T4 rescore needs full git history
@@ -121,6 +121,17 @@ def _t4():
         return False, f"score exit {code}: {short(out.strip()[-120:])}", s
     d, dout, s2 = run(["git", "diff", "--exit-code", "--quiet", "--", "t4/runs/live1/report.json"], 60)
     return d == 0, "identical" if d == 0 else "report.json differs from the committed record (restore: git checkout -- t4/runs/live1/report.json)", s + s2
+
+
+@check("T5 agent A/B: rescoring the committed fri4 run reproduces report.json byte for byte")
+def _t5():
+    if no_git():
+        return None, NO_GIT_MSG, 0.0
+    code, out, s = run([PY, "-m", "t5.score", "fri4"], 300)
+    if code != 0:
+        return False, f"score exit {code}: {short(out.strip()[-120:])}", s
+    d, dout, s2 = run(["git", "diff", "--exit-code", "--quiet", "--", "t5/runs/fri4/report.json"], 60)
+    return d == 0, "identical" if d == 0 else "report.json differs from the committed record (restore: git checkout -- t5/runs/fri4/report.json)", s + s2
 
 
 @check("Baseline comparison: rerun of the frozen comparison equals the committed results")

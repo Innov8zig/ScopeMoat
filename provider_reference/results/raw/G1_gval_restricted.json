@@ -1,0 +1,366 @@
+{
+ "best": {
+  "card-processor": {
+   "category": "CDE",
+   "path": [],
+   "reason": "stores or processes card data",
+   "rule": "R1",
+   "segment": ""
+  },
+  "cart-db": {
+   "category": "other in scope",
+   "path": [
+    "cart-db",
+    "checkout-app"
+   ],
+   "reason": "connected to CDE system (cart-db -> checkout-app)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "checkout-app": {
+   "category": "CDE",
+   "path": [],
+   "reason": "stores or processes card data",
+   "rule": "R1",
+   "segment": ""
+  },
+  "dns": {
+   "category": "other in scope",
+   "path": [
+    "dns",
+    "checkout-app"
+   ],
+   "reason": "connected to CDE system (dns -> checkout-app)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "logging": {
+   "category": "other in scope",
+   "path": [
+    "logging",
+    "checkout-app"
+   ],
+   "reason": "connected to CDE system (logging -> checkout-app)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "main-app-db": {
+   "category": "other in scope",
+   "path": [
+    "main-app-db",
+    "checkout-app"
+   ],
+   "reason": "connected to CDE system (main-app-db -> checkout-app)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "main-web-app": {
+   "category": "other in scope",
+   "path": [
+    "main-web-app",
+    "user"
+   ],
+   "reason": "connected to CDE system (main-web-app -> user)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "ntp": {
+   "category": "other in scope",
+   "path": [
+    "ntp",
+    "checkout-app"
+   ],
+   "reason": "connected to CDE system (ntp -> checkout-app)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "session-store": {
+   "category": "other in scope",
+   "path": [
+    "session-store",
+    "main-web-app",
+    "cart-db",
+    "checkout-app"
+   ],
+   "reason": "reaches CDE through a system with restricted CDE access (session-store -> main-web-app -> cart-db -> checkout-app)",
+   "rule": "R4R",
+   "segment": ""
+  },
+  "tokenization-service": {
+   "category": "CDE",
+   "path": [],
+   "reason": "stores or processes card data",
+   "rule": "R1",
+   "segment": ""
+  },
+  "user": {
+   "category": "CDE",
+   "path": [],
+   "reason": "stores or processes card data",
+   "rule": "R1",
+   "segment": ""
+  }
+ },
+ "best_relate": {
+  "card-processor": {
+   "category": "CDE",
+   "path": [],
+   "reason": "stores or processes card data",
+   "rule": "R1",
+   "segment": ""
+  },
+  "cart-db": {
+   "category": "other in scope",
+   "path": [
+    "cart-db",
+    "checkout-app"
+   ],
+   "reason": "connected to CDE system (cart-db -> checkout-app)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "checkout-app": {
+   "category": "CDE",
+   "path": [],
+   "reason": "stores or processes card data",
+   "rule": "R1",
+   "segment": ""
+  },
+  "dns": {
+   "category": "other in scope",
+   "path": [
+    "dns",
+    "checkout-app"
+   ],
+   "reason": "connected to CDE system (dns -> checkout-app)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "logging": {
+   "category": "other in scope",
+   "path": [
+    "logging",
+    "checkout-app"
+   ],
+   "reason": "connected to CDE system (logging -> checkout-app)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "main-app-db": {
+   "category": "other in scope",
+   "path": [
+    "main-app-db",
+    "checkout-app"
+   ],
+   "reason": "connected to CDE system (main-app-db -> checkout-app)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "main-web-app": {
+   "category": "other in scope",
+   "path": [
+    "main-web-app",
+    "user"
+   ],
+   "reason": "connected to CDE system (main-web-app -> user)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "ntp": {
+   "category": "other in scope",
+   "path": [
+    "ntp",
+    "checkout-app"
+   ],
+   "reason": "connected to CDE system (ntp -> checkout-app)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "session-store": {
+   "category": "other in scope",
+   "path": [
+    "session-store",
+    "main-web-app",
+    "user"
+   ],
+   "reason": "reaches CDE through a system with restricted CDE access (session-store -> main-web-app -> user)",
+   "rule": "R4R",
+   "segment": ""
+  },
+  "tokenization-service": {
+   "category": "CDE",
+   "path": [],
+   "reason": "stores or processes card data",
+   "rule": "R1",
+   "segment": ""
+  },
+  "user": {
+   "category": "CDE",
+   "path": [],
+   "reason": "stores or processes card data",
+   "rule": "R1",
+   "segment": ""
+  }
+ },
+ "classes_python": {
+  "card-processor": "CDE",
+  "cart-db": "OTHER",
+  "checkout-app": "CDE",
+  "dns": "OTHER",
+  "logging": "OTHER",
+  "main-app-db": "OTHER",
+  "main-web-app": "OTHER",
+  "ntp": "OTHER",
+  "session-store": "OTHER",
+  "tokenization-service": "CDE",
+  "user": "CDE"
+ },
+ "classes_relate": {
+  "card-processor": "CDE",
+  "cart-db": "OTHER",
+  "checkout-app": "CDE",
+  "dns": "OTHER",
+  "logging": "OTHER",
+  "main-app-db": "OTHER",
+  "main-web-app": "OTHER",
+  "ntp": "OTHER",
+  "session-store": "OTHER",
+  "tokenization-service": "CDE",
+  "user": "CDE"
+ },
+ "conflicts": [],
+ "engine": {
+  "engine_sha256": "4e0c1efcefb02b2faf8a000bfe444cd4eb0febb28e206bb01f421d68f9c6b430",
+  "environment": "results/raw/ENVIRONMENT.txt (sys.executable, versions, pip freeze)",
+  "git_head": "bbe7585c4e4933ca0bd3c1713ceb9804d3d6614d",
+  "python": "3.14.6 | packaged by Anaconda, Inc. | (main, Jul  9 2026, 14:29:05) [MSC v.1942 64 bit (AMD64)]",
+  "reach_sha256": "f5540dd3b15c50a2973f267efd3f8aab501f925b97f36e028de1bef1af4e7a41",
+  "relate_cli": "Relate v1.4.0\nLicense: Apache 2.0 (binary)",
+  "relate_package": "1.4.0",
+  "rules_v5_sha256": "1e528132e0290bc08b03ba5c226a5cd47725afd91c3353388a9de8281e111bda",
+  "store_sha256": "229fdd9b6f28dd706ce577fa9e6046a85ef8a69c2cc7ac672b50454a601ef786"
+ },
+ "graph": "provider_reference/graphs/variants/G1_gval_restricted.json",
+ "graph_sha256": "c0ae9c01972a0f72c2546b71ca0e9c10d5bb884a9f374fee3d5331dee0f7b1a9",
+ "kind": "variant",
+ "primary": "G1",
+ "providers_agree": true,
+ "restricted_hops": "in_scope",
+ "store_path": "C:\\Users\\danzi\\AppData\\Local\\Temp\\scopemoat-provref-kfivkjiq\\G1_gval_restricted.rl",
+ "store_sha256": "63ef48faabe83894a1e3aceba39075b8a9846fc15ca2ee0efb6ec17f4e27d95e",
+ "systems": [
+  "card-processor",
+  "cart-db",
+  "checkout-app",
+  "dns",
+  "logging",
+  "main-app-db",
+  "main-web-app",
+  "ntp",
+  "session-store",
+  "tokenization-service",
+  "user"
+ ],
+ "worst": {
+  "card-processor": {
+   "category": "CDE",
+   "path": [],
+   "reason": "stores or processes card data",
+   "rule": "R1",
+   "segment": ""
+  },
+  "cart-db": {
+   "category": "other in scope",
+   "path": [
+    "cart-db",
+    "checkout-app"
+   ],
+   "reason": "connected to CDE system (cart-db -> checkout-app)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "checkout-app": {
+   "category": "CDE",
+   "path": [],
+   "reason": "stores or processes card data",
+   "rule": "R1",
+   "segment": ""
+  },
+  "dns": {
+   "category": "other in scope",
+   "path": [
+    "dns",
+    "checkout-app"
+   ],
+   "reason": "connected to CDE system (dns -> checkout-app)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "logging": {
+   "category": "other in scope",
+   "path": [
+    "logging",
+    "checkout-app"
+   ],
+   "reason": "connected to CDE system (logging -> checkout-app)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "main-app-db": {
+   "category": "other in scope",
+   "path": [
+    "main-app-db",
+    "checkout-app"
+   ],
+   "reason": "connected to CDE system (main-app-db -> checkout-app)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "main-web-app": {
+   "category": "other in scope",
+   "path": [
+    "main-web-app",
+    "user"
+   ],
+   "reason": "connected to CDE system (main-web-app -> user)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "ntp": {
+   "category": "other in scope",
+   "path": [
+    "ntp",
+    "checkout-app"
+   ],
+   "reason": "connected to CDE system (ntp -> checkout-app)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "session-store": {
+   "category": "other in scope",
+   "path": [
+    "session-store",
+    "main-web-app",
+    "cart-db",
+    "checkout-app"
+   ],
+   "reason": "reaches CDE through a system with restricted CDE access (session-store -> main-web-app -> cart-db -> checkout-app)",
+   "rule": "R4R",
+   "segment": ""
+  },
+  "tokenization-service": {
+   "category": "CDE",
+   "path": [],
+   "reason": "stores or processes card data",
+   "rule": "R1",
+   "segment": ""
+  },
+  "user": {
+   "category": "CDE",
+   "path": [],
+   "reason": "stores or processes card data",
+   "rule": "R1",
+   "segment": ""
+  }
+ }
+}

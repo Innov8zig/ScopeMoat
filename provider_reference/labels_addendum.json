@@ -1,0 +1,33 @@
+{
+  "_meta": {
+    "amends": "provider_reference/labels.json at 563e140",
+    "created": "2026-12-04",
+    "rule": "Committed before any ScopeMoat run on these cases. labels.json is not edited; this file records withdrawals, additions and evidence from the cross-checks. Scoring uses labels.json minus 'withdrawn' plus 'added'.",
+    "crosschecks": [
+      "Cold Claude reader with source files only: 27 of 28 matched; A3-04 already dropped before commit.",
+      "ChatGPT blind extraction (prompt v2), text only: could not see AWS figure pixels or Google SVGs. No label contradicted a committed label. Flagged A3-02/A3-03 naming and the CDE vs OTHER reading of 'in scope'."
+    ]
+  },
+  "withdrawn": [
+    {"id": "A3-02", "reason": "AWS states the exclusion for a class ('resources outside of your AWS CDE that communicate with CDE systems through API Gateway'), not for the named custom applications. Both independent readers flagged the mapping to Figure 10's custom apps as inference."},
+    {"id": "A3-03", "reason": "Same as A3-02."}
+  ],
+  "added": [
+    {"id": "A3-05", "case": "A3", "system": "non-cde-resource-via-api-gateway", "key": "OUT", "source": "AWS printed p. 35", "evidence": "you can exclude from your PCI DSS scope resources outside of your AWS CDE that communicate with CDE systems through API Gateway", "condition": "the resource does not handle account data or provide security services to CDE systems"}
+  ],
+  "evidence_strengthened": [
+    {"id": "A1-01", "evidence": "AWS p. 45: request destined for the PCI-Workload-Prod account 'to access PCI-workloads in your CDE environment'. Supports CDE beyond the legend's 'Fully In-Scope'."},
+    {"id": "A1-02", "evidence": "AWS p. 23: 'You should consider the management account in-scope for PCI DSS because it impacts the security of your organization and your CDE.'"},
+    {"id": "A1-03", "evidence": "AWS p. 26: Security-Prod-OU hosts Security-Tooling-Prod-Account and Log-Archive-Prod-Account as 'connected to in-scope accounts'."},
+    {"id": "A1-04", "evidence": "Same as A1-03."},
+    {"id": "A1-10", "evidence": "AWS p. 26: 'The test sub-OU and associated accounts are considered out of PCI DSS scope.'"},
+    {"id": "G1-05", "evidence": "GCP: 'session store and ecommerce database might qualify as out-of-scope if segmentation is properly implemented and documented'; Figure 3 states unlisted paths are blocked by segmentation.", "condition": "segmentation as described in Figure 3"}
+  ],
+  "considered_not_added": [
+    {"candidate": "GCP Figure 5 CDE project (CDE) and shared services project (OTHER)", "reason": "Stated labels, but Figure 5 gives no modelable connection facts beyond 'connected-to'; duplicates the A2 pattern."},
+    {"candidate": "GCP Figure 4 'other folders, projects, and resources' (OUT)", "reason": "Not a named system."},
+    {"candidate": "AWS Figure 9 security groups", "reason": "Annotation targets unverified; no rules given."}
+  ],
+  "scored_total": 26,
+  "sealed_prediction_update": {"likely_stricter": ["A3-05", "G1-03", "G1-04", "G1-06"]}
+}

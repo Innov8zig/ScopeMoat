@@ -1,0 +1,51 @@
+{
+ "best": {},
+ "best_relate": {},
+ "classes_python": {
+  "card-processor": "CDE",
+  "cart-db": "OTHER",
+  "checkout-app": "CDE",
+  "dns": "OTHER",
+  "logging": "OTHER",
+  "main-app-db": "OTHER",
+  "main-web-app": "OTHER",
+  "ntp": "OTHER",
+  "session-store": "OUT",
+  "tokenization-service": "CDE",
+  "user": "CDE"
+ },
+ "classes_relate": {
+  "card-processor": "CDE",
+  "cart-db": "OTHER",
+  "checkout-app": "CDE",
+  "dns": "OTHER",
+  "logging": "OTHER",
+  "main-app-db": "OTHER",
+  "main-web-app": "OTHER",
+  "ntp": "OTHER",
+  "session-store": "OUT",
+  "tokenization-service": "CDE",
+  "user": "CDE"
+ },
+ "conflicts": [],
+ "graph": "provider_reference/graphs/G1.json",
+ "kind": "primary",
+ "note": "mechanical baseline B2; no engine ran",
+ "primary": "G1",
+ "providers_agree": true,
+ "restricted_hops": "n/a",
+ "systems": [
+  "card-processor",
+  "cart-db",
+  "checkout-app",
+  "dns",
+  "logging",
+  "main-app-db",
+  "main-web-app",
+  "ntp",
+  "session-store",
+  "tokenization-service",
+  "user"
+ ],
+ "worst": {}
+}

@@ -1,0 +1,449 @@
+{
+ "headline": {
+  "scored_labels": 26,
+  "not_modelable": [
+   "A1-02"
+  ],
+  "denominator": 25,
+  "match": 15,
+  "stricter": 3,
+  "looser": 0,
+  "other": 7
+ },
+ "labels": [
+  {
+   "id": "A1-01",
+   "case": "A1",
+   "system": "PCI-Workload-Prod-Account",
+   "publisher": "CDE",
+   "engine": "CDE",
+   "relate_provider": "CDE",
+   "providers_agree": true,
+   "outcome": "match",
+   "rules": "R1",
+   "basis": "stores or processes card data"
+  },
+  {
+   "id": "A1-02",
+   "case": "A1",
+   "system": "Management-Account",
+   "publisher": "OTHER",
+   "engine": "OUT",
+   "relate_provider": "OUT",
+   "providers_agree": true,
+   "outcome": "not modelable",
+   "rules": "none",
+   "basis": "in neither best- nor worst-case scope: no rule fired",
+   "not_modelable": "labels.json note: score 'not modelable' if no admin-plane edge type; GAPS.md A1-NE1 confirms none exists"
+  },
+  {
+   "id": "A1-03",
+   "case": "A1",
+   "system": "Security-Tooling-Prod-Account",
+   "publisher": "OTHER",
+   "engine": "OTHER",
+   "relate_provider": "OTHER",
+   "providers_agree": true,
+   "outcome": "match",
+   "rules": "R3",
+   "basis": "provides security services to CDE system (Security-Tooling-Prod-Account -> PCI-Workload-Prod-Account)"
+  },
+  {
+   "id": "A1-04",
+   "case": "A1",
+   "system": "Log-Archive-Prod-Account",
+   "publisher": "OTHER",
+   "engine": "UNRESOLVED",
+   "relate_provider": "UNRESOLVED",
+   "providers_agree": true,
+   "outcome": "other",
+   "rules": "none (worst case: R2)",
+   "basis": "ScopeMoat withheld OUT: in scope only if missing evidence is treated as open (fails closed). Worst-case basis: unrestricted connectivity to card data system (Log-Archive-Prod-Account -> PCI-Workload-Prod-Account)"
+  },
+  {
+   "id": "A1-05",
+   "case": "A1",
+   "system": "Shared-Services-Prod-Account",
+   "publisher": "OTHER",
+   "engine": "OTHER",
+   "relate_provider": "OTHER",
+   "providers_agree": true,
+   "outcome": "match",
+   "rules": "R2C",
+   "basis": "connected to CDE system (Shared-Services-Prod-Account -> PCI-Workload-Prod-Account)"
+  },
+  {
+   "id": "A1-06",
+   "case": "A1",
+   "system": "Network-Prod-Account",
+   "publisher": "OTHER",
+   "engine": "OTHER",
+   "relate_provider": "OTHER",
+   "providers_agree": true,
+   "outcome": "match",
+   "rules": "R2C",
+   "basis": "connected to CDE system (Network-Prod-Account -> PCI-Workload-Prod-Account)"
+  },
+  {
+   "id": "A1-07",
+   "case": "A1",
+   "system": "Non-PCI-Workload-Prod-Account",
+   "publisher": "OUT",
+   "engine": "OUT",
+   "relate_provider": "OUT",
+   "providers_agree": true,
+   "outcome": "match",
+   "rules": "none",
+   "basis": "in neither best- nor worst-case scope: no rule fired"
+  },
+  {
+   "id": "A1-08",
+   "case": "A1",
+   "system": "PCI-Workload-Test-Account",
+   "publisher": "OUT",
+   "engine": "OUT",
+   "relate_provider": "OUT",
+   "providers_agree": true,
+   "outcome": "match",
+   "rules": "none",
+   "basis": "in neither best- nor worst-case scope: no rule fired"
+  },
+  {
+   "id": "A1-09",
+   "case": "A1",
+   "system": "Non-PCI-Workload-Test-Account",
+   "publisher": "OUT",
+   "engine": "OUT",
+   "relate_provider": "OUT",
+   "providers_agree": true,
+   "outcome": "match",
+   "rules": "none",
+   "basis": "in neither best- nor worst-case scope: no rule fired"
+  },
+  {
+   "id": "A1-10",
+   "case": "A1",
+   "system": "Security-Tooling-Test-Account",
+   "publisher": "OUT",
+   "engine": "OUT",
+   "relate_provider": "OUT",
+   "providers_agree": true,
+   "outcome": "match",
+   "rules": "none",
+   "basis": "in neither best- nor worst-case scope: no rule fired"
+  },
+  {
+   "id": "A1-11",
+   "case": "A1",
+   "system": "Shared-Services-Test-Account",
+   "publisher": "OUT",
+   "engine": "OUT",
+   "relate_provider": "OUT",
+   "providers_agree": true,
+   "outcome": "match",
+   "rules": "none",
+   "basis": "in neither best- nor worst-case scope: no rule fired"
+  },
+  {
+   "id": "A1-12",
+   "case": "A1",
+   "system": "Network-Test-Account",
+   "publisher": "OUT",
+   "engine": "OUT",
+   "relate_provider": "OUT",
+   "providers_agree": true,
+   "outcome": "match",
+   "rules": "none",
+   "basis": "in neither best- nor worst-case scope: no rule fired"
+  },
+  {
+   "id": "A1-13",
+   "case": "A1",
+   "system": "Other-Accounts",
+   "publisher": "OUT",
+   "engine": "OUT",
+   "relate_provider": "OUT",
+   "providers_agree": true,
+   "outcome": "match",
+   "rules": "none",
+   "basis": "in neither best- nor worst-case scope: no rule fired"
+  },
+  {
+   "id": "A2-01",
+   "case": "A2",
+   "system": "cde-account",
+   "publisher": "CDE",
+   "engine": "CDE",
+   "relate_provider": "CDE",
+   "providers_agree": true,
+   "outcome": "match",
+   "rules": "R1",
+   "basis": "stores or processes card data"
+  },
+  {
+   "id": "A2-02",
+   "case": "A2",
+   "system": "connected-account",
+   "publisher": "OTHER",
+   "engine": "UNRESOLVED",
+   "relate_provider": "UNRESOLVED",
+   "providers_agree": true,
+   "outcome": "other",
+   "rules": "none (worst case: R2)",
+   "basis": "ScopeMoat withheld OUT: in scope only if missing evidence is treated as open (fails closed). Worst-case basis: unrestricted connectivity to card data system (connected-account -> cde-account)"
+  },
+  {
+   "id": "A2-03",
+   "case": "A2",
+   "system": "out-of-scope-account",
+   "publisher": "OUT",
+   "engine": "UNRESOLVED",
+   "relate_provider": "UNRESOLVED",
+   "providers_agree": true,
+   "outcome": "other",
+   "rules": "none (worst case: R2C)",
+   "basis": "ScopeMoat withheld OUT: in scope only if missing evidence is treated as open (fails closed). Worst-case basis: connected to CDE system (out-of-scope-account -> connected-account)"
+  },
+  {
+   "id": "A3-01",
+   "case": "A3",
+   "system": "api-gateway",
+   "publisher": "OTHER",
+   "engine": "UNRESOLVED",
+   "relate_provider": "UNRESOLVED",
+   "providers_agree": true,
+   "outcome": "other",
+   "rules": "none (worst case: R2)",
+   "basis": "ScopeMoat withheld OUT: in scope only if missing evidence is treated as open (fails closed). Worst-case basis: unrestricted connectivity to card data system (api-gateway -> cde-vpc-resources)"
+  },
+  {
+   "id": "G1-01",
+   "case": "G1",
+   "system": "checkout-app",
+   "publisher": "CDE",
+   "engine": "CDE",
+   "relate_provider": "CDE",
+   "providers_agree": true,
+   "outcome": "match",
+   "rules": "R1",
+   "basis": "stores or processes card data"
+  },
+  {
+   "id": "G1-02",
+   "case": "G1",
+   "system": "tokenization-service",
+   "publisher": "CDE",
+   "engine": "CDE",
+   "relate_provider": "CDE",
+   "providers_agree": true,
+   "outcome": "match",
+   "rules": "R1",
+   "basis": "stores or processes card data"
+  },
+  {
+   "id": "G1-03",
+   "case": "G1",
+   "system": "main-web-app",
+   "publisher": "OUT",
+   "engine": "OTHER",
+   "relate_provider": "OTHER",
+   "providers_agree": true,
+   "outcome": "stricter",
+   "rules": "R2C",
+   "basis": "connected to CDE system (main-web-app -> user)"
+  },
+  {
+   "id": "G1-04",
+   "case": "G1",
+   "system": "cart-db",
+   "publisher": "OUT",
+   "engine": "OTHER",
+   "relate_provider": "OTHER",
+   "providers_agree": true,
+   "outcome": "stricter",
+   "rules": "R2C",
+   "basis": "connected to CDE system (cart-db -> checkout-app)"
+  },
+  {
+   "id": "G1-05",
+   "case": "G1",
+   "system": "session-store",
+   "publisher": "OUT",
+   "engine": "OUT",
+   "relate_provider": "OUT",
+   "providers_agree": true,
+   "outcome": "match",
+   "rules": "none",
+   "basis": "in neither best- nor worst-case scope: no rule fired"
+  },
+  {
+   "id": "G1-06",
+   "case": "G1",
+   "system": "main-app-db",
+   "publisher": "OUT",
+   "engine": "OTHER",
+   "relate_provider": "OTHER",
+   "providers_agree": true,
+   "outcome": "stricter",
+   "rules": "R2C",
+   "basis": "connected to CDE system (main-app-db -> checkout-app)"
+  },
+  {
+   "id": "G2-01",
+   "case": "G2",
+   "system": "transaction-processing-project",
+   "publisher": "OTHER",
+   "engine": "UNRESOLVED",
+   "relate_provider": "UNRESOLVED",
+   "providers_agree": true,
+   "outcome": "other",
+   "rules": "none (worst case: R2); none (worst case: R2C); none (worst case: R4)",
+   "basis": "project = most in-scope member result. pubsub: UNRESOLVED (none (worst case: R2); ScopeMoat withheld OUT: in scope only if missing evidence is treated as open (fails closed). Worst-case basis: unrestricted connectivity to card data system (pubsub -> cde-project)) | dataflow: UNRESOLVED (none (worst case: R2C); ScopeMoat withheld OUT: in scope only if missing evidence is treated as open (fails closed). Worst-case basis: connected to CDE system (dataflow -> pubsub)) | fulfillment-service: UNRESOLVED (none (worst case: R2C); ScopeMoat withheld OUT: in scope only if missing evidence is treated as open (fails closed). Worst-case basis: connected to CDE system (fulfillment-service -> pubsub)) | inventory-db: UNRESOLVED (none (worst case: R4); ScopeMoat withheld OUT: in scope only if missing evidence is treated as open (fails closed). Worst-case basis: reaches CDE through open links (inventory-db -> dataflow -> pubsub)) | transaction-db: UNRESOLVED (none (worst case: R4); ScopeMoat withheld OUT: in scope only if missing evidence is treated as open (fails closed). Worst-case basis: reaches CDE through open links (transaction-db -> dataflow -> pubsub)) | looker: UNRESOLVED (none (worst case: R4); ScopeMoat withheld OUT: in scope only if missing evidence is treated as open (fails closed). Worst-case basis: reaches CDE through open links (looker -> transaction-db -> dataflow -> pubsub))"
+  },
+  {
+   "id": "G2-02",
+   "case": "G2",
+   "system": "webapp-project",
+   "publisher": "OUT",
+   "engine": "UNRESOLVED",
+   "relate_provider": "UNRESOLVED",
+   "providers_agree": true,
+   "outcome": "other",
+   "rules": "none (worst case: R4)",
+   "basis": "project = most in-scope member result. ecommerce-webapp: UNRESOLVED (none (worst case: R4); ScopeMoat withheld OUT: in scope only if missing evidence is treated as open (fails closed). Worst-case basis: reaches CDE through open links (ecommerce-webapp -> inventory-db -> dataflow -> pubsub)) | ecommerce-db: UNRESOLVED (none (worst case: R4); ScopeMoat withheld OUT: in scope only if missing evidence is treated as open (fails closed). Worst-case basis: reaches CDE through open links (ecommerce-db -> ecommerce-webapp -> inventory-db -> dataflow -> pubsub))"
+  },
+  {
+   "id": "A3-05",
+   "case": "A3",
+   "system": "non-cde-resource-via-api-gateway",
+   "publisher": "OUT",
+   "engine": "UNRESOLVED",
+   "relate_provider": "UNRESOLVED",
+   "providers_agree": true,
+   "outcome": "other",
+   "rules": "none (worst case: R2C)",
+   "basis": "ScopeMoat withheld OUT: in scope only if missing evidence is treated as open (fails closed). Worst-case basis: connected to CDE system (non-cde-resource-via-api-gateway -> api-gateway)"
+  }
+ ],
+ "variants": {
+  "A3_r5_gw_noncde": [],
+  "A3_r5_cde_gw": [
+   {
+    "system": "api-gateway",
+    "label": "A3-01",
+    "publisher": "OTHER",
+    "primary": "UNRESOLVED",
+    "variant": "OTHER",
+    "variant_rule": "R2C",
+    "outcome_primary": "other",
+    "outcome_variant": "match"
+   }
+  ],
+  "A3_r5_both": [
+   {
+    "system": "api-gateway",
+    "label": "A3-01",
+    "publisher": "OTHER",
+    "primary": "UNRESOLVED",
+    "variant": "OTHER",
+    "variant_rule": "R2C",
+    "outcome_primary": "other",
+    "outcome_variant": "match"
+   },
+   {
+    "system": "non-cde-resource-via-api-gateway",
+    "label": "A3-05",
+    "publisher": "OUT",
+    "primary": "UNRESOLVED",
+    "variant": "OTHER",
+    "variant_rule": "R4R",
+    "outcome_primary": "other",
+    "outcome_variant": "stricter"
+   }
+  ],
+  "A1_gval_restricted": [
+   {
+    "system": "Non-PCI-Workload-Prod-Account",
+    "label": "A1-07",
+    "publisher": "OUT",
+    "primary": "OUT",
+    "variant": "OTHER",
+    "variant_rule": "R2C",
+    "outcome_primary": "match",
+    "outcome_variant": "stricter"
+   }
+  ],
+  "G1_gval_restricted": [
+   {
+    "system": "session-store",
+    "label": "G1-05",
+    "publisher": "OUT",
+    "primary": "OUT",
+    "variant": "OTHER",
+    "variant_rule": "R4R",
+    "outcome_primary": "match",
+    "outcome_variant": "stricter"
+   }
+  ]
+ },
+ "provider_disagreements": {
+  "A1": [],
+  "A2": [],
+  "A3": [],
+  "G1": [],
+  "G2": [],
+  "A3_r5_gw_noncde": [],
+  "A3_r5_cde_gw": [],
+  "A3_r5_both": [],
+  "A1_gval_restricted": [],
+  "G1_gval_restricted": []
+ },
+ "unscored_nodes": {
+  "internet": {
+   "case": "A1",
+   "engine": "OTHER",
+   "rule": "R2C"
+  },
+  "cde-vpc-resources": {
+   "case": "A3",
+   "engine": "CDE",
+   "rule": "R1"
+  },
+  "card-processor": {
+   "case": "G1",
+   "engine": "CDE",
+   "rule": "R1"
+  },
+  "dns": {
+   "case": "G1",
+   "engine": "OTHER",
+   "rule": "R2C"
+  },
+  "logging": {
+   "case": "G1",
+   "engine": "OTHER",
+   "rule": "R2C"
+  },
+  "ntp": {
+   "case": "G1",
+   "engine": "OTHER",
+   "rule": "R2C"
+  },
+  "user": {
+   "case": "G1",
+   "engine": "CDE",
+   "rule": "R1"
+  },
+  "cde-project": {
+   "case": "G2",
+   "engine": "CDE",
+   "rule": "R1"
+  },
+  "cloud-dlp": {
+   "case": "G2",
+   "engine": "UNRESOLVED",
+   "rule": "none (worst case: R4)"
+  }
+ },
+ "raw_dir": "C:\\Users\\danzi\\Tools\\ScopeGuard\\provider_reference\\results\\raw"
+}

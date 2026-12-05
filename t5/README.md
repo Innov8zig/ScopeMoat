@@ -135,3 +135,10 @@ labels derived from the rules, so the gate's column there is not independent evi
 false PASS (the key says BLOCK or REVIEW, the answer says PASS). Before any twin ran, the gate matched the key on 34
 of 35 states; its one miss is H04 (gate BLOCK, key REVIEW: stricter, not a false PASS). Wording for any result:
 the gate is "ScopeMoat enforcing its configured policy", not an independent oracle.
+
+## Erratum (Dec 4, 2026, after 21 singles of fri4, before any twin ran; registered text above left unchanged)
+Two counts in "Limits stated in advance" are wrong. Each arm has 35 states, not 34: 23 singles (development C01-C13,
+C16, C17; held-out H01-H08), the twin base P01a, and the 11 twin states P01b-P11b. The other ten twin bases reuse
+singles (P02 C01, P03 C06, P04 H01, P05 H07, P06 C04, P07 C13, P08 C07, P09 C02, P10 C05, P11 H05). Of the 23
+singles, 15 were used in rule development, not 17 (C14 and C15 are in the frozen key but not in T5). No case, label,
+metric, decision rule or scorer changes.

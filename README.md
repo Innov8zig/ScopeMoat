@@ -50,7 +50,7 @@ A shallow clone skips the T4 rescore; a ZIP download (no git) skips the T4 and T
 ## Try the gate yourself
 
 - **Read-only, nothing changes in your clone:** `.venv/bin/python -m scopemoat check graph/brightline.rl changes/bi_to_orders.json --explain` (Windows: `.\.venv\Scripts\python.exe -m scopemoat check graph\brightline.rl changes\bi_to_orders.json --explain`). It exits 1 and prints `VERDICT:  BLOCK: 1 system(s) enter scope, 0 move into the CDE` and `Relate path: bi-dashboards -> orders-api -> checkout-api`, then the Cypher query with its parameters and Relate's rows before the change (7) and after it (8, the new one marking the added link in its `changes` column). The hook names the Compose edit ("bi-dashboards joins orders-db-net"), while `check` on a change file says "added by the change file"; it is the same link.
-- **With the commit gate, in your clone:** run `.venv/bin/python -m scopemoat install-hook`, make the edit above, then `git add deploy/compose.yaml` and `git commit`. Git refuses the commit. `.venv/bin/python -m scopemoat gate --explain` prints the Cypher query and Relate's rows. `.venv/bin/python -m t3.clean_replay t3/runs/20261130T025027Z_bi_order_status/trace.json` replays the recorded proposal and repair in a temporary clone.
+- **With the commit gate, in your clone:** run `.venv/bin/python -m scopemoat install-hook`, make the edit above (line 25 of `deploy/compose.yaml`: `networks: [bi-net]` becomes `networks: [bi-net, orders-db-net]`), then `git add deploy/compose.yaml` and `git commit` (on a fresh machine, set `git config user.name` and `user.email` first). Git refuses the commit. `.venv/bin/python -m scopemoat gate --explain` prints the Cypher query and Relate's rows. `.venv/bin/python -m t3.clean_replay t3/runs/20261130T025027Z_bi_order_status/trace.json` replays the recorded proposal and repair in a temporary clone.
 - **Step by step:** the full walkthrough is in [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md). It covers the commit gate's fail-closed rules, the `review` policy, the chokepoint query in Relate's CLI, where card data reappears, and the MCP servers.
 - **No install:** [pull request #1](https://github.com/Innov8zig/ScopeMoat/pull/1) fails the change and passes the repair in GitHub Actions. The [browser explorer](https://innov8zig.github.io/ScopeMoat/explorer/) reruns the hook's query in Relate's WebAssembly build.
 
@@ -67,7 +67,7 @@ A shallow clone skips the T4 rescore; a ZIP download (no git) skips the T4 and T
 | Which network links the staged Compose file adds | Python ([scopemoat/compose.py](scopemoat/compose.py)) |
 | Which systems are in scope on recorded facts (card data systems, the CDE, systems connected to it or securing it, and systems that reach it through others), before and after the change | Relate: Cypher queries over an in-memory Relate database that ScopeMoat loads from `graph/brightline.rl` (systems, data flows, security services) plus the per-direction `REACH` evidence it writes ([scopemoat/relate_scope.py](scopemoat/relate_scope.py)) |
 | Which path puts a system in scope, and which edit opened it | Relate's row (`path` and `changes` columns) |
-| BLOCK or PASS | Relate's in-scope classes. The Python rules ([scopemoat/rules_v5.py](scopemoat/rules_v5.py), mapped to the PCI SSC guidance in [provider_reference/RULE_TO_SSC.md](provider_reference/RULE_TO_SSC.md)) compute the same classes independently; if the two disagree, or Relate cannot answer, the gate returns REVIEW REQUIRED |
+| BLOCK or PASS | Relate's in-scope classes. The Python rules ([scopemoat/rules_v5.py](scopemoat/rules_v5.py), mapped to the PCI SSC guidance in [provider_reference/RULE_TO_SSC.md](provider_reference/RULE_TO_SSC.md)) compute the same classes independently, including systems that reach the CDE through others (ScopeMoat's own Python path search, with no Relate query; since v1.0.5); if the two disagree, or Relate cannot answer, the gate returns REVIEW REQUIRED |
 | REVIEW REQUIRED for unresolved evidence (the worst case, every unrecorded fact treated as open) | Python rules. Relate does not run this search: on Brightline it explores more than two million trails |
 | Refusing the commit | Git, through the local pre-commit hook |
 
@@ -149,7 +149,7 @@ The same gate runs on every pull request ([.github/workflows/scopemoat.yml](.git
 | `t3/`, `t4/`, `t5/` | the recorded agent run and replay, the agent benchmark, the pre-registered agent A/B |
 | `blind/` | the frozen 40-case comparison with simpler checks |
 | `explorer/` | the browser explorer and scope page (Relate WebAssembly) |
-| `verify.py`, `acceptance.py`, [EVIDENCE.md](EVIDENCE.md) | every published claim in one command, the full check suite, and the evidence index |
+| `verify.py`, `acceptance.py`, [EVIDENCE.md](EVIDENCE.md) | the release checks in one command, the full check suite, and the evidence index |
 
 Records under `blind/`, `t3/runs/`, `t4/runs/` and `provider_reference/results/` are frozen and are not edited after they are committed. A rerun is reported as a separate run.
 

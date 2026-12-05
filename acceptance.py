@@ -1883,6 +1883,54 @@ try:
 finally:
     shutil.rmtree(_d5dir, ignore_errors=True)
 
+# E: the pull request check runs the base branch's engine, not the pull request's, and holds any pull request that
+# changes the gate itself for review (ci/pr_check.py). Each case runs pr_check.py from a fresh base checkout.
+_edir = tempfile.mkdtemp(prefix="acc-prcheck-")
+try:
+    _er = os.path.join(_edir, "repo")
+    subprocess.run(["git", "clone", "-q", HERE, _er], capture_output=True, timeout=300)
+
+    def _eg(*a):
+        return subprocess.run(["git", *a], cwd=_er, capture_output=True, text=True, encoding="utf-8")
+
+    _eg("config", "user.email", "acc@example.com"), _eg("config", "user.name", "acc")
+    _ebase = _eg("rev-parse", "HEAD").stdout.strip()
+    with open(os.path.join(HERE, "t3/runs/20261130T025027Z_bi_order_status/trace.json"), encoding="utf-8") as _f:
+        _ecomp = json.load(_f)["steps"][0]["compose"]
+
+    def _epr(name, edits):
+        _eg("checkout", "-q", "-B", name, _ebase)
+        for rel, fn in edits:
+            p = os.path.join(_er, rel)
+            with open(p, encoding="utf-8") as f:
+                s = f.read()
+            with open(p, "w", encoding="utf-8", newline="\n") as f:
+                f.write(fn(s))
+        _eg("commit", "-q", "-am", name)
+        sha = _eg("rev-parse", "HEAD").stdout.strip()
+        _eg("checkout", "-q", "--detach", _ebase)
+        r = subprocess.run([sys.executable, "ci/pr_check.py", _ebase, sha], cwd=_er, capture_output=True, text=True,
+                           encoding="utf-8", timeout=600, env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"})
+        _eg("reset", "-q", "--hard", _ebase), _eg("clean", "-qfd")
+        return r
+
+    _bi = ("deploy/compose.yaml", lambda s: _ecomp)
+    _off = ("scopemoat/__main__.py", lambda s: "import sys\nsys.exit(0)\n")
+    _e1 = _epr("pr-bi", [_bi])
+    check("E1 pull request check: the BI change alone is BLOCK (exit 1)",
+          _e1.returncode == 1 and "## ScopeMoat: BLOCK" in _e1.stdout, f"exit {_e1.returncode}")
+    _e2 = _epr("pr-bi-engine-off", [_bi, _off])
+    check("E2 pull request check: the same change plus an edit that switches the gate off in the pull request's own "
+          "engine is still BLOCK (exit 1): the check runs the base branch's engine",
+          _e2.returncode == 1 and "## ScopeMoat: BLOCK" in _e2.stdout, f"exit {_e2.returncode}")
+    _e3 = _epr("pr-engine-comment", [("scopemoat/engine.py", lambda s: s + "\n# harmless comment\n")])
+    check("E3 pull request check: a pull request that changes the gate itself (here a comment in scopemoat/engine.py) "
+          "is REVIEW REQUIRED (exit 2), naming the files",
+          _e3.returncode == 2 and "changes the gate itself" in _e3.stdout and "scopemoat/engine.py" in _e3.stdout,
+          f"exit {_e3.returncode}")
+finally:
+    shutil.rmtree(_edir, ignore_errors=True)
+
 print("[RECORD] T3 agent repair: t3/runs/20261130T025027Z_bi_order_status (replay: python -m t3.clean_replay)")
 print("[RECORD] T4 benchmark: t4/runs/live1/README.md (one paid batch, blind-scored; arm B did not win)")
 

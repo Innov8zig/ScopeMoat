@@ -1825,6 +1825,64 @@ try:
 finally:
     shutil.rmtree(_c4dir, ignore_errors=True)
 
+# D: the gate consumes Relate's confirmed scope (scopemoat/relate_scope.py), the Python rules must agree, and any
+# disagreement or Relate failure refuses the change as REVIEW REQUIRED (never PASS). experiments/force_relate.py forces
+# Relate's answer in one process only.
+def _force(mode, *args):
+    return subprocess.run([sys.executable, "-m", "experiments.force_relate", mode, "--", *args], cwd=HERE,
+                          capture_output=True, text=True, encoding="utf-8", timeout=300)
+
+
+_d1 = _force("count", "check", "graph/brightline.rl", "changes/bi_to_orders.json")
+check("D1 the gate asks Relate for the confirmed scope on the baseline and on the changed graph (2 calls), and the demo "
+      "change is BLOCK with Relate's path",
+      _d1.returncode == 1 and "known_scope calls=2" in _d1.stderr and "VERDICT:  BLOCK: 1 system(s) enter scope" in _d1.stdout
+      and "Relate path: bi-dashboards -> orders-api -> checkout-api" in _d1.stdout,
+      f"exit {_d1.returncode}; {_d1.stderr.strip().splitlines()[-1] if _d1.stderr.strip() else 'no stderr'}")
+_d2 = _force("drop", "check", "graph/brightline.rl", "changes/bi_to_orders.json")
+check("D2 Relate's answer decides: if Relate's rows omit bi-dashboards, the same change is not BLOCK or PASS but REVIEW "
+      "REQUIRED (exit 2), naming the disagreement",
+      _d2.returncode == 2 and "Relate and the Python rules disagree on the confirmed scope" in _d2.stdout
+      and "changed bi-dashboards: Relate OUT, Python OTHER" in _d2.stdout,
+      f"exit {_d2.returncode}")
+_d3 = _force("add", "check", "graph/brightline.rl", "changes/bi_to_orders.json")
+check("D3 Python must agree: a system Relate adds that the Python rules do not put in scope makes the change REVIEW "
+      "REQUIRED (exit 2), naming it",
+      _d3.returncode == 2 and "changed wiki: Relate OTHER, Python OUT" in _d3.stdout, f"exit {_d3.returncode}")
+_d4 = _force("unavailable", "check", "graph/brightline.rl", "changes/bi_to_orders.json")
+check("D4 Relate unavailable: REVIEW REQUIRED (exit 2), never PASS",
+      _d4.returncode == 2 and "Relate could not compute the confirmed scope for this change" in _d4.stdout,
+      f"exit {_d4.returncode}")
+_d5dir = tempfile.mkdtemp(prefix="acc-force-hook-")
+try:
+    _d5 = os.path.join(_d5dir, "repo")
+    subprocess.run(["git", "clone", "-q", HERE, _d5], capture_output=True, timeout=300)
+    for _k, _v in (("user.email", "acc@example.com"), ("user.name", "acc")):
+        subprocess.run(["git", "config", _k, _v], cwd=_d5, capture_output=True)
+    subprocess.run([sys.executable, "-m", "scopemoat", "install-hook"], cwd=_d5, capture_output=True, timeout=120)
+    _hp = os.path.join(_d5, ".git", "hooks", "pre-commit")
+    with open(_hp, encoding="utf-8") as _f:
+        _hook = _f.read()
+    with open(_hp, "w", encoding="utf-8", newline="\n") as _f:
+        _f.write(_hook.replace("-m scopemoat gate", "-m experiments.force_relate drop -- gate"))
+    with open(os.path.join(HERE, "t3/runs/20261130T025027Z_bi_order_status/trace.json"), encoding="utf-8") as _f:
+        _comp = json.load(_f)["steps"][0]["compose"]
+    with open(os.path.join(_d5, "deploy", "compose.yaml"), "w", encoding="utf-8", newline="\n") as _f:
+        _f.write(_comp)
+    subprocess.run(["git", "add", "deploy/compose.yaml"], cwd=_d5, capture_output=True)
+    _head0 = subprocess.run(["git", "rev-parse", "HEAD"], cwd=_d5, capture_output=True, text=True).stdout
+    _d5c = subprocess.run(["git", "commit", "-m", "forced disagreement"], cwd=_d5, capture_output=True, text=True,
+                          encoding="utf-8", timeout=300)
+    _head1 = subprocess.run(["git", "rev-parse", "HEAD"], cwd=_d5, capture_output=True, text=True).stdout
+    _d5out = _d5c.stdout + _d5c.stderr
+    check("D5 through the installed Git hook, a forced Relate/Python disagreement refuses the commit (exit 2) with the "
+          "diagnostic, and HEAD does not move",
+          _d5c.returncode != 0 and "Relate and the Python rules disagree on the confirmed scope" in _d5out
+          and "Commit blocked by ScopeMoat (exit 2)" in _d5out and _head0 == _head1,
+          f"commit exit {_d5c.returncode}; HEAD moved {_head0 != _head1}")
+finally:
+    shutil.rmtree(_d5dir, ignore_errors=True)
+
 print("[RECORD] T3 agent repair: t3/runs/20261130T025027Z_bi_order_status (replay: python -m t3.clean_replay)")
 print("[RECORD] T4 benchmark: t4/runs/live1/README.md (one paid batch, blind-scored; arm B did not win)")
 

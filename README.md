@@ -4,7 +4,7 @@ A PCI scope guardrail for AI coding agents, built on Relate: a Git commit gate t
 
 ## The blocked change
 
-An agent asked to let the BI dashboards of Brightline (a fictional retailer) read order status joins BI to the orders network in `deploy/compose.yaml` (`networks: [bi-net]` becomes `networks: [bi-net, orders-db-net]`). Relate's path query on the changed graph returns the witness path, and the Git pre-commit hook refuses the commit:
+A teammate's proposed change, so the BI dashboards of Brightline (a fictional retailer) can read order status, joins BI to the orders network in `deploy/compose.yaml` (`networks: [bi-net]` becomes `networks: [bi-net, orders-db-net]`). Relate's path query on the changed graph returns the witness path, and the Git pre-commit hook refuses the commit:
 
 ```
 VERDICT:  BLOCK: 1 system(s) enter scope, 0 move into the CDE
@@ -76,7 +76,7 @@ ScopeMoat's unchanged rules, scored against published answer keys: PCI SSC 2017 
 In short, every number below is from the table:
 - Against the published answer keys (PCI SSC 2017 and 2024, AWS and Google, Google's GKE blueprint), ScopeMoat never puts a system out of scope that the publisher puts in scope: 0 looser in every one of those rows.
 - Where a source states no control on a connection, ScopeMoat holds the system in scope instead of guessing: 7 of the 25 AWS and Google labels are UNRESOLVED.
-- Simpler rules can match more labels but miss in-scope systems: B1 (in scope only where card numbers are stored, processed or sent) matches 18 and is looser on 7; B2 (any link to a card-data system puts a system in scope) matches 20 and is looser on 1; ScopeMoat matches 15 and is looser on 0.
+- Simpler rules can match more labels but miss in-scope systems: B1 (in scope only where card numbers are stored, processed, sent or received) matches 18 and is looser on 7; B2 (any link to a card-data system puts a system in scope) matches 20 and is looser on 1; ScopeMoat matches 15 and is looser on 0.
 
 How to read the result column (classes as defined in [provider_reference/RULE_TO_SSC.md](provider_reference/RULE_TO_SSC.md)):
 - **CDE:** the system stores, processes or transmits account data, is on the same network segment as a system handling account data, or has unrestricted connectivity to one (rules R1, R1S and R2).
@@ -150,7 +150,7 @@ Records under `blind/`, `t3/runs/`, `t4/runs/` and `provider_reference/results/`
 
 ## How this was built (AI use)
 
-- Claude (Anthropic) helped write and test the code and the documents. claude-sonnet-5-5 is the coding agent under test in `t3/` and `t4/`.
+- Claude (Anthropic) helped write and test the code and the documents. claude-sonnet-5-5 is the coding agent under test in `t3/`, `t4/` and `t5/`.
 - ChatGPT (OpenAI) reviewed the engine and the Relate integration in hostile review rounds. Codex (OpenAI) independently re-ran the benchmark scorer's freeze candidates.
 - No model decides a verdict: Relate finds the paths, and Python applies the scoping policy.
 

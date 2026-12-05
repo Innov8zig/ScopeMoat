@@ -217,6 +217,34 @@ def _provref_rescore():
     return code == 0, short(line_with(out, "Rescored:") or out.strip()[-120:]), s
 
 
+PROVREF_BASELINES = r"""
+import os, shutil, sys, tempfile
+sys.path.insert(0, "provider_reference")
+import run as P
+want = {"B1": (18, 0, 7, 0, 25), "B2": (20, 4, 1, 0, 25)}
+got, ok = {}, True
+for arm in ("B1", "B2"):
+    tmp = tempfile.mkdtemp(prefix="scopemoat-verify-baseline-")
+    try:
+        out = P.score(os.path.join("provider_reference", "baselines", "raw_" + arm), tmp, echo=False)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    h = out["headline"]
+    unres = sum(r["outcome"] == "other" and r["engine"] == "UNRESOLVED" for r in out["labels"])
+    got[arm] = (h["match"], h["stricter"], h["looser"], unres, h["denominator"])
+    ok = ok and got[arm] == want[arm] and h["other"] == 0
+print("Baselines: " + "; ".join("%s %d match, %d stricter, %d looser, %d UNRESOLVED of %d" % ((a,) + got[a]) for a in got))
+sys.exit(0 if ok else 1)
+"""
+
+
+@check("Provider reference baselines: rescoring committed outputs gives B1 18 match, 0 stricter, 7 looser, 0 UNRESOLVED "
+       "and B2 20 match, 4 stricter, 1 looser, 0 UNRESOLVED of 25")
+def _provref_baselines():
+    code, out, s = run([PY, "-c", PROVREF_BASELINES], 120)
+    return code == 0, short(line_with(out, "Baselines:") or out.strip()[-120:], 160), s
+
+
 @check("Provider reference: a fresh engine run on the frozen graphs reproduces the committed classes")
 def _provref_fresh():
     code, out, s = run([PY, "-c", PROVREF_FRESH], 300)

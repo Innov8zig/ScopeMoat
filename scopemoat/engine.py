@@ -406,7 +406,10 @@ def evaluate(conn, ops, replaces=None):
 
     if entered or moved:
         verdict = BLOCK
-        summary = f"{len(entered)} system(s) enter scope, {len(moved)} move into the CDE"
+        direct = sorted(k for k, v in entered.items() if v.category == "CDE")
+        summary = (f"{len(entered)} system(s) enter scope"
+                   + (f" ({len(direct)} directly into the CDE: {', '.join(direct)})" if direct else "")
+                   + ("" if direct and not moved else f", {len(moved)} move into the CDE"))
     elif review:
         verdict = REVIEW
         summary = (f"{len(review)} system(s) enter scope or the CDE unless the evidence below is resolved")

@@ -1294,7 +1294,10 @@ def evaluate(conn, ops, replaces=None):
                 review_groups[head] = others
                 review_detail[head] = [l for _, _, l in ordered]
     if entered or moved:
-        verdict, summary = E.BLOCK, f"{len(entered)} system(s) enter scope, {len(moved)} move into the CDE"
+        direct = sorted(k for k, v in entered.items() if v.category == "CDE")
+        verdict, summary = E.BLOCK, (f"{len(entered)} system(s) enter scope"
+                                     + (f" ({len(direct)} directly into the CDE: {', '.join(direct)})" if direct else "")
+                                     + ("" if direct and not moved else f", {len(moved)} move into the CDE"))
     elif review:
         verdict, summary = E.REVIEW, f"{len(review)} system(s) gain access whose effect on the CDE depends on unresolved evidence"
     else:

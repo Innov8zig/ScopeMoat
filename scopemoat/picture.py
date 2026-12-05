@@ -59,7 +59,12 @@ def mermaid(result, ops=None, title=None):
     if rec.get("error"):
         lines.append(f'  err["Relate could not answer: REVIEW REQUIRED"]')
     elif not rec.get("new"):
-        lines.append('  none["Relate: no new path to the CDE"]')
+        direct = sorted(n for n, f in (getattr(result, "entered_scope", None) or {}).items()
+                        if getattr(f, "category", None) == "CDE")
+        if direct:
+            lines.append(f'  none["Relate\'s in-scope classes put {", ".join(direct)} in the CDE by a direct link, no new path through other systems"]')
+        else:
+            lines.append('  none["Relate: no new path to the CDE"]')
     # collect every returned path first: one declaration per system (roles merged), one edge per hop
     roles, edges, notes, ids = {}, {}, [], {}
 

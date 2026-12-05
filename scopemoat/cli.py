@@ -203,7 +203,12 @@ def report_reach(result, out=print, explain=False, ops=None):
                 "change applied; no such path before the change)")
             for t in attribution(result, row, ops):
                 out(f"Opened by:   {t}")
-        if not rec["new"]:
+        direct = sorted(n for n, f in (getattr(result, "entered_scope", None) or {}).items()
+                        if getattr(f, "category", None) == "CDE")
+        if not rec["new"] and direct:
+            out(f"Relate:   Relate's in-scope classes put {', '.join(direct)} in the CDE by a direct link; "
+                "no new path through other systems")
+        elif not rec["new"]:
             out("Relate:   no new path to the CDE (Cypher on the Relate copy of the baseline, before and after the change)")
         kept = sorted(set(cand) & base & {op.get(e) for op in ops or [] for e in ("source", "target")})
         if kept:

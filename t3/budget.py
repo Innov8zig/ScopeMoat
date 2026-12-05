@@ -3,7 +3,7 @@ cross any cap. Records actual usage after each call in a local ledger (t3/.ledge
 
 Caps (USD), all well under the $25 monthly limit of the Claude Console workspace "ScopeGuard" (its real name):
   per run   1.00   (one repair session)
-  per day   5.00   (Pacific date)
+  per day   8.00   (Pacific date)
   lifetime 20.00   (everything in the ledger)
 A cap can be lowered by argument, never raised above these ceilings.
 """
@@ -12,7 +12,7 @@ import json
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CEILINGS = {"run": 1.00, "day": 5.00, "lifetime": 20.00}
+CEILINGS = {"run": 1.00, "day": 8.00, "lifetime": 20.00}
 PACIFIC = datetime.timezone(datetime.timedelta(hours=-8))
 
 

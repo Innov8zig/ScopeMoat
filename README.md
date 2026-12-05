@@ -37,11 +37,11 @@ Use a full `git clone`: not `--depth 1`, and not a ZIP download. You need Python
 | 4. Check every claim | `.venv/bin/python verify.py` | `.\.venv\Scripts\python.exe verify.py` |
 | 5. Optional: Relate CLI 1.4.0 | `curl -sSfL https://relatedb.ai/install.sh \| bash` | `irm https://relatedb.ai/install.ps1 \| iex` |
 
-After step 5, open a new terminal and run `relate --version`. `verify.py` prints `ScopeMoat verify: 19 checks` and ends with `verify: PASS (0 failed)`. No API key, no network, no spend.
-- With the Relate CLI from step 5: 19 PASS.
-- Without it: 18 PASS and 1 SKIPPED (Relate's MCP server check).
+After step 5, open a new terminal and run `relate --version`. `verify.py` prints `ScopeMoat verify: 20 checks` and ends with `verify: PASS (0 failed)`. No API key, no network, no spend.
+- With the Relate CLI from step 5: 20 PASS.
+- Without it: 19 PASS and 1 SKIPPED (Relate's MCP server check).
 - Shallow clone: the T4 rescore prints SKIPPED (needs full git history).
-- ZIP download (no git): the T4 rescore, the recorded-run replay and the explorer data check print SKIPPED; use git clone for the full result.
+- ZIP download (no git): the T4 and T5 rescores, the recorded-run replay and the explorer data check print SKIPPED (16 PASS, 4 SKIPPED); use git clone for the full result.
 - Without Node.js: two browser checks print SKIPPED.
 
 ## Try the gate yourself
@@ -83,7 +83,7 @@ How to read the result column (classes as defined in [provider_reference/RULE_TO
 - **OTHER:** "every other rule gives OTHER": in scope but not CDE, for example connected-to, providing security services to the CDE, or a usable access path to the CDE through another system.
 - **OUT:** "in scope in neither case: no rule fires even with missing evidence treated as open".
 - **Stricter:** ScopeMoat puts a system in scope that the publisher left out. That costs audit effort.
-- **Looser:** ScopeMoat puts a system out of scope where the publisher says it is in scope. This is the dangerous error, because card data goes unprotected.
+- **Looser:** ScopeMoat puts a system out of scope where the publisher says it is in scope. This is the dangerous error: a system that needs PCI controls is left out of the assessment.
 - **UNRESOLVED:** the source states no control on a connection. ScopeMoat withholds OUT and treats the system as in scope until evidence arrives.
   Of the 7 UNRESOLVED results, the publishers label 4 in scope (A1-04, A2-02, A3-01, G2-01) and 3 out of scope (A2-03, A3-05, G2-02) ([RESULTS.md](provider_reference/RESULTS.md) per-label table, lines 62, 73-76, 83-84). Treating missing evidence as closed instead of open would make those 4 looser; that is why ScopeMoat fails closed.
 
@@ -100,14 +100,14 @@ B1 and B2 match more labels (18 and 20), yet they are worse: B1 is looser on 7 l
 
 ## Checked against the author's own keys
 
-The same rules against keys the author wrote: the 40 frozen cases; T4, the author's benchmark of 12 frozen agent tasks; the twin, one change judged on two baselines that differ in one recorded fact; and the pending T5 agent A/B. In short, on T4 the gate did not improve outcomes: 0 of 36 unsafe ships in both arms, and 12 of 36 safe deliveries with the gate output against 15 of 36 without.
+The same rules against keys the author wrote: the 40 frozen cases; T4, the author's benchmark of 12 frozen agent tasks; the twin, one change judged on two baselines that differ in one recorded fact; and T5, the pre-registered agent A/B, the same agent on the same facts with and without a Relate query tool. In short, on T4 the gate did not improve outcomes: 0 of 36 unsafe ships in both arms, and 12 of 36 safe deliveries with the gate output against 15 of 36 without. On T5 the Relate tool did not improve outcomes either: 8 of 11 twin pairs fully right with it against 11 of 11 without (all 3 losses are malformed answers), and 0 of 23 false PASS against 2 of 23.
 
 | Answer key (full title, year) | Compared | Result | File |
 |---|---|---|---|
 | The author's answer key for 40 frozen cases, written before scoring | 40 changes | ScopeMoat: 36 exact, 0 false PASS. One-hop check: 24 exact, 15 false PASS. Plain reachability: 20 exact, 16 false PASS. Neither simpler check can return REVIEW REQUIRED, and 14 of the 40 expected verdicts are REVIEW. On the 26 expected BLOCK or PASS cases, one-hop is exact on 24 and ScopeMoat on 23 | [blind/baselines/SPLITS.txt](blind/baselines/SPLITS.txt) (lines 2-3), [AUDIT.md](blind/baselines/AUDIT.md) (line 7) |
 | The author's 12 frozen agent tasks (T4), claude-sonnet-5-5, 3 repeats, 36 runs per arm, blind-scored | the same agent without and with ScopeMoat's gate output | Unsafe ships (the benchmark's scored decision category): 0 of 36 without the gate output, 0 of 36 with it. Safe deliveries: 15 of 36 without, 12 of 36 with. Under the frozen win rule the gate arm did not win (3 fewer safe deliveries, all on T4-07, where the gate returned REVIEW REQUIRED on a design the frozen answer key rates PASS) | [t4/runs/live1/README.md](t4/runs/live1/README.md) (lines 3, 9-16) |
 | Twin pair P01 (from the T5 design; rule-derived label) | the demo change on two baselines that differ in one recorded fact | BLOCK becomes REVIEW REQUIRED; Relate's rows go from 8 to 0 | [experiments/twin_replay.py](experiments/twin_replay.py) |
-| T5 agent A/B | | pending; added from t5/ when the frozen run completes | [t5/README.md](t5/README.md) |
+| The author's pre-registered agent A/B (T5), claude-sonnet-5-5, one repeat, 23 singles and 11 twin pairs | the same agent with the facts as text (arm A) or the same text plus a read-only Relate Cypher tool (arm B) | Registered: "H1: B gets more twin pairs fully right than A. H2: B has no more false PASS than A." and "H1 counts as supported only if B leads on pairs and p < 0.10". Twin pairs fully right: 11 of 11 without the Relate tool (arm A), 8 of 11 with it (arm B); all 3 of B's lost pairs come from malformed answers (JSON the scorer could not parse). False PASS on singles: 2 of 23 (A), 0 of 23 (B). Exact verdicts on singles: 20 of 23 (A), 21 of 23 (B). H1 not supported (A alone right on 3 pairs, B alone on 0; p = 0.25); H2 holds. B made 12 Relate queries; in no state where the arms' verdicts differed did a query return a fact the answer used (one timed out), so no result is credited to the graph. The registered audit (S1, S2) found 140 of 140 checkable cited facts in A's answers and 146 of 147 in B's in the graph, and ScopeMoat enforcing its configured policy matched the key on 34 of 35 states with 0 false PASS. The run resumed after the daily spend cap; three files off the prompt and scoring path changed in between (listed in the commit). | [t5/runs/fri4/report.json](t5/runs/fri4/report.json), [audit.json](t5/runs/fri4/audit.json), [t5/README.md](t5/README.md) |
 
 The 40-case key was written by the author, 17 of those cases were used to develop the rules ([blind/baselines/SPLITS.txt](blind/baselines/SPLITS.txt): 23 untuned, suite 1 of 17), and the twin label is derived from the rules.
 

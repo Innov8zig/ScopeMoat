@@ -1931,6 +1931,35 @@ try:
 finally:
     shutil.rmtree(_edir, ignore_errors=True)
 
+# Q: a direct join to a CDE network names the system entering the CDE in the headline and in the Relate line
+# (known quirk 1: v1.0.3 printed "0 move into the CDE" and "Relate: no new path to the CDE" for this case).
+_qdir = tempfile.mkdtemp(prefix="acc-quirk1-")
+try:
+    _qr = os.path.join(_qdir, "repo")
+    subprocess.run(["git", "clone", "-q", HERE, _qr], capture_output=True, timeout=300)
+    with open(os.path.join(_qr, "deploy", "compose.yaml"), encoding="utf-8") as _f:
+        _qs = _f.read()
+    _qi = _qs.index("  bi-dashboards:")
+    _qj = _qs.index("networks: [bi-net]", _qi)
+    with open(os.path.join(_qr, "deploy", "compose.yaml"), "w", encoding="utf-8", newline="\n") as _f:
+        _f.write(_qs[:_qj] + "networks: [bi-net, checkout-net]" + _qs[_qj + len("networks: [bi-net]"):])
+    subprocess.run(["git", "add", "deploy/compose.yaml"], cwd=_qr, capture_output=True)
+    _q = subprocess.run([sys.executable, "-m", "scopemoat", "gate"], cwd=_qr, capture_output=True, text=True,
+                        encoding="utf-8", timeout=300, env={**os.environ, "PYTHONPATH": _qr})
+    _qd = subprocess.run([sys.executable, "-m", "scopemoat", "check", "graph/brightline.rl", "changes/bi_to_orders.json"],
+                         cwd=HERE, capture_output=True, text=True, encoding="utf-8", timeout=300)
+    check("Q1 a direct join to a CDE network: the headline names the system entering the CDE directly (no '0 move into the CDE'), "
+          "the Relate line credits Relate's in-scope classes instead of 'no new path to the CDE', and the demo headline is unchanged",
+          _q.returncode == 1
+          and "VERDICT:  BLOCK: 3 system(s) enter scope (1 directly into the CDE: bi-dashboards)\n" in _q.stdout
+          and "move into the CDE" not in _q.stdout.split("VERDICT:")[1].splitlines()[0]
+          and "no new path to the CDE" not in _q.stdout
+          and "Relate:   Relate's in-scope classes put bi-dashboards in the CDE by a direct link; no new path through other systems" in _q.stdout
+          and "VERDICT:  BLOCK: 1 system(s) enter scope, 0 move into the CDE" in _qd.stdout,
+          f"exit {_q.returncode}")
+finally:
+    shutil.rmtree(_qdir, ignore_errors=True)
+
 print("[RECORD] T3 agent repair: t3/runs/20261130T025027Z_bi_order_status (replay: python -m t3.clean_replay)")
 print("[RECORD] T4 benchmark: t4/runs/live1/README.md (one paid batch, blind-scored; arm B did not win)")
 

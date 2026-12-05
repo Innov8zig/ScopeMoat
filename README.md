@@ -1,6 +1,6 @@
 # ScopeMoat
 
-A PCI scope guardrail for AI coding agents, built on Relate: a Git commit gate that refuses a deployment change that would pull a system into PCI DSS scope, and prints the path that does it.
+A PCI scope guardrail for AI coding agents, built on Relate: a Git commit gate that refuses a deployment change that would pull a system into the modeled PCI DSS scope, under its stated policy, and prints the path that does it.
 
 ## The blocked change
 
@@ -35,7 +35,7 @@ Use a full `git clone`: not `--depth 1`, and not a ZIP download. You need Python
 4. `.venv/bin/python verify.py`
 5. Optional, the Relate CLI 1.4.0: `curl -sSfL https://relatedb.ai/install.sh | bash` (Windows: `irm https://relatedb.ai/install.ps1 | iex`), then open a new terminal and run `relate --version`.
 
-`verify.py` prints `ScopeMoat verify: 18 checks` and ends with `verify: PASS (0 failed)`. With the Relate CLI from step 5: 18 PASS. Without it: 17 PASS and 1 SKIPPED (Relate's MCP server check). In a shallow clone the T4 rescore prints SKIPPED (needs full git history). A ZIP download has no git, so the T4 rescore, the recorded-run replay and the explorer data check print SKIPPED; use git clone for the full result. Without Node.js, two browser checks print SKIPPED. No API key, no network, no spend.
+`verify.py` prints `ScopeMoat verify: 19 checks` and ends with `verify: PASS (0 failed)`. With the Relate CLI from step 5: 19 PASS. Without it: 18 PASS and 1 SKIPPED (Relate's MCP server check). In a shallow clone the T4 rescore prints SKIPPED (needs full git history). A ZIP download has no git, so the T4 rescore, the recorded-run replay and the explorer data check print SKIPPED; use git clone for the full result. Without Node.js, two browser checks print SKIPPED. No API key, no network, no spend.
 
 ## Outside answer keys
 
@@ -60,7 +60,7 @@ How to read the result column:
 - **Looser:** ScopeMoat puts a system out of scope where the publisher says it is in scope. This is the dangerous error, because card data goes unprotected.
 - **UNRESOLVED:** the source states no control on a connection. ScopeMoat withholds OUT and treats the system as in scope until evidence arrives.
 
-B1 and B2 match more labels (18 and 20), yet they are worse: B1 is looser on 7 labels and B2 on 1, while ScopeMoat is looser on 0. B1 is the best case for any card-number search, and it calls every connected-to and security-impacting system out of scope. The 40-case key was written by the author, 17 of those cases were used to develop the rules ([blind/baselines/SPLITS.txt](blind/baselines/SPLITS.txt): 23 untuned, suite 1 of 17), and the twin label is derived from the rules.
+B1 and B2 match more labels (18 and 20), yet they are worse: B1 is looser on 7 labels and B2 on 1, while ScopeMoat is looser on 0. B1 is the best case for any rule that looks only at where card numbers are, and it calls every connected-to and security-impacting system out of scope. The 40-case key was written by the author, 17 of those cases were used to develop the rules ([blind/baselines/SPLITS.txt](blind/baselines/SPLITS.txt): 23 untuned, suite 1 of 17), and the twin label is derived from the rules.
 
 ## What the graph tells an auditor, a company and a red team
 

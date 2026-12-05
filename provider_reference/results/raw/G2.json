@@ -1,0 +1,185 @@
+{
+ "best": {
+  "cde-project": {
+   "category": "CDE",
+   "path": [],
+   "reason": "stores or processes card data",
+   "rule": "R1",
+   "segment": ""
+  }
+ },
+ "best_relate": {
+  "cde-project": {
+   "category": "CDE",
+   "path": [],
+   "reason": "stores or processes card data",
+   "rule": "R1",
+   "segment": ""
+  }
+ },
+ "classes_python": {
+  "cde-project": "CDE",
+  "cloud-dlp": "UNRESOLVED",
+  "dataflow": "UNRESOLVED",
+  "ecommerce-db": "UNRESOLVED",
+  "ecommerce-webapp": "UNRESOLVED",
+  "fulfillment-service": "UNRESOLVED",
+  "inventory-db": "UNRESOLVED",
+  "looker": "UNRESOLVED",
+  "pubsub": "UNRESOLVED",
+  "transaction-db": "UNRESOLVED"
+ },
+ "classes_relate": {
+  "cde-project": "CDE",
+  "cloud-dlp": "UNRESOLVED",
+  "dataflow": "UNRESOLVED",
+  "ecommerce-db": "UNRESOLVED",
+  "ecommerce-webapp": "UNRESOLVED",
+  "fulfillment-service": "UNRESOLVED",
+  "inventory-db": "UNRESOLVED",
+  "looker": "UNRESOLVED",
+  "pubsub": "UNRESOLVED",
+  "transaction-db": "UNRESOLVED"
+ },
+ "conflicts": [],
+ "engine": {
+  "engine_sha256": "4e0c1efcefb02b2faf8a000bfe444cd4eb0febb28e206bb01f421d68f9c6b430",
+  "environment": "results/raw/ENVIRONMENT.txt (sys.executable, versions, pip freeze)",
+  "git_head": "bbe7585c4e4933ca0bd3c1713ceb9804d3d6614d",
+  "python": "3.14.6 | packaged by Anaconda, Inc. | (main, Jul  9 2026, 14:29:05) [MSC v.1942 64 bit (AMD64)]",
+  "reach_sha256": "f5540dd3b15c50a2973f267efd3f8aab501f925b97f36e028de1bef1af4e7a41",
+  "relate_cli": "Relate v1.4.0\nLicense: Apache 2.0 (binary)",
+  "relate_package": "1.4.0",
+  "rules_v5_sha256": "1e528132e0290bc08b03ba5c226a5cd47725afd91c3353388a9de8281e111bda",
+  "store_sha256": "229fdd9b6f28dd706ce577fa9e6046a85ef8a69c2cc7ac672b50454a601ef786"
+ },
+ "graph": "provider_reference/graphs/G2.json",
+ "graph_sha256": "eada8d960af6bbe207e0e2f34bb2c1f3ab2199ca86e1ecc0168dcc289feaf533",
+ "kind": "primary",
+ "primary": "G2",
+ "providers_agree": true,
+ "restricted_hops": "in_scope",
+ "store_path": "C:\\Users\\danzi\\AppData\\Local\\Temp\\scopemoat-provref-pelwceek\\G2.rl",
+ "store_sha256": "f8a6f0108539e3f1aa32d7152f6f0a8c44e2b7f6b1111408a3791e2952b24b2b",
+ "systems": [
+  "cde-project",
+  "cloud-dlp",
+  "dataflow",
+  "ecommerce-db",
+  "ecommerce-webapp",
+  "fulfillment-service",
+  "inventory-db",
+  "looker",
+  "pubsub",
+  "transaction-db"
+ ],
+ "worst": {
+  "cde-project": {
+   "category": "CDE",
+   "path": [],
+   "reason": "stores or processes card data",
+   "rule": "R1",
+   "segment": ""
+  },
+  "cloud-dlp": {
+   "category": "other in scope",
+   "path": [
+    "cloud-dlp",
+    "dataflow",
+    "pubsub"
+   ],
+   "reason": "reaches CDE through open links (cloud-dlp -> dataflow -> pubsub)",
+   "rule": "R4",
+   "segment": ""
+  },
+  "dataflow": {
+   "category": "other in scope",
+   "path": [
+    "dataflow",
+    "pubsub"
+   ],
+   "reason": "connected to CDE system (dataflow -> pubsub)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "ecommerce-db": {
+   "category": "other in scope",
+   "path": [
+    "ecommerce-db",
+    "ecommerce-webapp",
+    "inventory-db",
+    "dataflow",
+    "pubsub"
+   ],
+   "reason": "reaches CDE through open links (ecommerce-db -> ecommerce-webapp -> inventory-db -> dataflow -> pubsub)",
+   "rule": "R4",
+   "segment": ""
+  },
+  "ecommerce-webapp": {
+   "category": "other in scope",
+   "path": [
+    "ecommerce-webapp",
+    "inventory-db",
+    "dataflow",
+    "pubsub"
+   ],
+   "reason": "reaches CDE through open links (ecommerce-webapp -> inventory-db -> dataflow -> pubsub)",
+   "rule": "R4",
+   "segment": ""
+  },
+  "fulfillment-service": {
+   "category": "other in scope",
+   "path": [
+    "fulfillment-service",
+    "pubsub"
+   ],
+   "reason": "connected to CDE system (fulfillment-service -> pubsub)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "inventory-db": {
+   "category": "other in scope",
+   "path": [
+    "inventory-db",
+    "dataflow",
+    "pubsub"
+   ],
+   "reason": "reaches CDE through open links (inventory-db -> dataflow -> pubsub)",
+   "rule": "R4",
+   "segment": ""
+  },
+  "looker": {
+   "category": "other in scope",
+   "path": [
+    "looker",
+    "transaction-db",
+    "dataflow",
+    "pubsub"
+   ],
+   "reason": "reaches CDE through open links (looker -> transaction-db -> dataflow -> pubsub)",
+   "rule": "R4",
+   "segment": ""
+  },
+  "pubsub": {
+   "category": "CDE",
+   "path": [
+    "pubsub",
+    "cde-project"
+   ],
+   "reason": "unrestricted connectivity to card data system (pubsub -> cde-project)",
+   "rule": "R2",
+   "segment": ""
+  },
+  "transaction-db": {
+   "category": "other in scope",
+   "path": [
+    "transaction-db",
+    "dataflow",
+    "pubsub"
+   ],
+   "reason": "reaches CDE through open links (transaction-db -> dataflow -> pubsub)",
+   "rule": "R4",
+   "segment": ""
+  }
+ }
+}

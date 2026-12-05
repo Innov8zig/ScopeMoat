@@ -1,0 +1,10 @@
+sys.executable: C:\Users\danzi\Tools\ScopeGuard\.venv\Scripts\python.exe
+python: 3.14.6 | packaged by Anaconda, Inc. | (main, Jul  9 2026, 14:29:05) [MSC v.1942 64 bit (AMD64)]
+relate package: 1.4.0
+relate --version: Relate v1.4.0
+License: Apache 2.0 (binary)
+git HEAD: bbe7585c4e4933ca0bd3c1713ceb9804d3d6614d
+
+C:\Users\danzi\Tools\ScopeGuard\.venv\Scripts\python.exe -m pip freeze:
+PyYAML==6.0.3
+relate-db==1.4.0

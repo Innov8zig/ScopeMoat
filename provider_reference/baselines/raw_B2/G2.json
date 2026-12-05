@@ -1,0 +1,48 @@
+{
+ "best": {},
+ "best_relate": {},
+ "classes_python": {
+  "cde-project": "CDE",
+  "cloud-dlp": "OUT",
+  "dataflow": "OUT",
+  "ecommerce-db": "OUT",
+  "ecommerce-webapp": "OUT",
+  "fulfillment-service": "OUT",
+  "inventory-db": "OUT",
+  "looker": "OUT",
+  "pubsub": "OTHER",
+  "transaction-db": "OUT"
+ },
+ "classes_relate": {
+  "cde-project": "CDE",
+  "cloud-dlp": "OUT",
+  "dataflow": "OUT",
+  "ecommerce-db": "OUT",
+  "ecommerce-webapp": "OUT",
+  "fulfillment-service": "OUT",
+  "inventory-db": "OUT",
+  "looker": "OUT",
+  "pubsub": "OTHER",
+  "transaction-db": "OUT"
+ },
+ "conflicts": [],
+ "graph": "provider_reference/graphs/G2.json",
+ "kind": "primary",
+ "note": "mechanical baseline B2; no engine ran",
+ "primary": "G2",
+ "providers_agree": true,
+ "restricted_hops": "n/a",
+ "systems": [
+  "cde-project",
+  "cloud-dlp",
+  "dataflow",
+  "ecommerce-db",
+  "ecommerce-webapp",
+  "fulfillment-service",
+  "inventory-db",
+  "looker",
+  "pubsub",
+  "transaction-db"
+ ],
+ "worst": {}
+}

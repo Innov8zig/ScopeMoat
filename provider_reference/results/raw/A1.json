@@ -1,0 +1,227 @@
+{
+ "best": {
+  "Network-Prod-Account": {
+   "category": "other in scope",
+   "path": [
+    "Network-Prod-Account",
+    "PCI-Workload-Prod-Account"
+   ],
+   "reason": "connected to CDE system (Network-Prod-Account -> PCI-Workload-Prod-Account)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "PCI-Workload-Prod-Account": {
+   "category": "CDE",
+   "path": [],
+   "reason": "stores or processes card data",
+   "rule": "R1",
+   "segment": ""
+  },
+  "Security-Tooling-Prod-Account": {
+   "category": "other in scope",
+   "path": [
+    "Security-Tooling-Prod-Account",
+    "PCI-Workload-Prod-Account"
+   ],
+   "reason": "provides security services to CDE system (Security-Tooling-Prod-Account -> PCI-Workload-Prod-Account)",
+   "rule": "R3",
+   "segment": ""
+  },
+  "Shared-Services-Prod-Account": {
+   "category": "other in scope",
+   "path": [
+    "Shared-Services-Prod-Account",
+    "PCI-Workload-Prod-Account"
+   ],
+   "reason": "connected to CDE system (Shared-Services-Prod-Account -> PCI-Workload-Prod-Account)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "internet": {
+   "category": "other in scope",
+   "path": [
+    "internet",
+    "PCI-Workload-Prod-Account"
+   ],
+   "reason": "connected to CDE system (internet -> PCI-Workload-Prod-Account)",
+   "rule": "R2C",
+   "segment": ""
+  }
+ },
+ "best_relate": {
+  "Network-Prod-Account": {
+   "category": "other in scope",
+   "path": [
+    "Network-Prod-Account",
+    "PCI-Workload-Prod-Account"
+   ],
+   "reason": "connected to CDE system (Network-Prod-Account -> PCI-Workload-Prod-Account)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "PCI-Workload-Prod-Account": {
+   "category": "CDE",
+   "path": [],
+   "reason": "stores or processes card data",
+   "rule": "R1",
+   "segment": ""
+  },
+  "Security-Tooling-Prod-Account": {
+   "category": "other in scope",
+   "path": [
+    "Security-Tooling-Prod-Account",
+    "PCI-Workload-Prod-Account"
+   ],
+   "reason": "provides security services to CDE system (Security-Tooling-Prod-Account -> PCI-Workload-Prod-Account)",
+   "rule": "R3",
+   "segment": ""
+  },
+  "Shared-Services-Prod-Account": {
+   "category": "other in scope",
+   "path": [
+    "Shared-Services-Prod-Account",
+    "PCI-Workload-Prod-Account"
+   ],
+   "reason": "connected to CDE system (Shared-Services-Prod-Account -> PCI-Workload-Prod-Account)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "internet": {
+   "category": "other in scope",
+   "path": [
+    "internet",
+    "PCI-Workload-Prod-Account"
+   ],
+   "reason": "connected to CDE system (internet -> PCI-Workload-Prod-Account)",
+   "rule": "R2C",
+   "segment": ""
+  }
+ },
+ "classes_python": {
+  "Log-Archive-Prod-Account": "UNRESOLVED",
+  "Management-Account": "OUT",
+  "Network-Prod-Account": "OTHER",
+  "Network-Test-Account": "OUT",
+  "Non-PCI-Workload-Prod-Account": "OUT",
+  "Non-PCI-Workload-Test-Account": "OUT",
+  "Other-Accounts": "OUT",
+  "PCI-Workload-Prod-Account": "CDE",
+  "PCI-Workload-Test-Account": "OUT",
+  "Security-Tooling-Prod-Account": "OTHER",
+  "Security-Tooling-Test-Account": "OUT",
+  "Shared-Services-Prod-Account": "OTHER",
+  "Shared-Services-Test-Account": "OUT",
+  "internet": "OTHER"
+ },
+ "classes_relate": {
+  "Log-Archive-Prod-Account": "UNRESOLVED",
+  "Management-Account": "OUT",
+  "Network-Prod-Account": "OTHER",
+  "Network-Test-Account": "OUT",
+  "Non-PCI-Workload-Prod-Account": "OUT",
+  "Non-PCI-Workload-Test-Account": "OUT",
+  "Other-Accounts": "OUT",
+  "PCI-Workload-Prod-Account": "CDE",
+  "PCI-Workload-Test-Account": "OUT",
+  "Security-Tooling-Prod-Account": "OTHER",
+  "Security-Tooling-Test-Account": "OUT",
+  "Shared-Services-Prod-Account": "OTHER",
+  "Shared-Services-Test-Account": "OUT",
+  "internet": "OTHER"
+ },
+ "conflicts": [],
+ "engine": {
+  "engine_sha256": "4e0c1efcefb02b2faf8a000bfe444cd4eb0febb28e206bb01f421d68f9c6b430",
+  "environment": "results/raw/ENVIRONMENT.txt (sys.executable, versions, pip freeze)",
+  "git_head": "bbe7585c4e4933ca0bd3c1713ceb9804d3d6614d",
+  "python": "3.14.6 | packaged by Anaconda, Inc. | (main, Jul  9 2026, 14:29:05) [MSC v.1942 64 bit (AMD64)]",
+  "reach_sha256": "f5540dd3b15c50a2973f267efd3f8aab501f925b97f36e028de1bef1af4e7a41",
+  "relate_cli": "Relate v1.4.0\nLicense: Apache 2.0 (binary)",
+  "relate_package": "1.4.0",
+  "rules_v5_sha256": "1e528132e0290bc08b03ba5c226a5cd47725afd91c3353388a9de8281e111bda",
+  "store_sha256": "229fdd9b6f28dd706ce577fa9e6046a85ef8a69c2cc7ac672b50454a601ef786"
+ },
+ "graph": "provider_reference/graphs/A1.json",
+ "graph_sha256": "950b5c6941e74392dc83a04ad59474c9da0cd8d8c6f8c5d08ced3b5f28072f93",
+ "kind": "primary",
+ "primary": "A1",
+ "providers_agree": true,
+ "restricted_hops": "in_scope",
+ "store_path": "C:\\Users\\danzi\\AppData\\Local\\Temp\\scopemoat-provref-4b7ar1kq\\A1.rl",
+ "store_sha256": "a1471421eb35a233f6964aa475ea869468be078ebb2575e1893cbd2cde638cf1",
+ "systems": [
+  "Log-Archive-Prod-Account",
+  "Management-Account",
+  "Network-Prod-Account",
+  "Network-Test-Account",
+  "Non-PCI-Workload-Prod-Account",
+  "Non-PCI-Workload-Test-Account",
+  "Other-Accounts",
+  "PCI-Workload-Prod-Account",
+  "PCI-Workload-Test-Account",
+  "Security-Tooling-Prod-Account",
+  "Security-Tooling-Test-Account",
+  "Shared-Services-Prod-Account",
+  "Shared-Services-Test-Account",
+  "internet"
+ ],
+ "worst": {
+  "Log-Archive-Prod-Account": {
+   "category": "CDE",
+   "path": [
+    "Log-Archive-Prod-Account",
+    "PCI-Workload-Prod-Account"
+   ],
+   "reason": "unrestricted connectivity to card data system (Log-Archive-Prod-Account -> PCI-Workload-Prod-Account)",
+   "rule": "R2",
+   "segment": ""
+  },
+  "Network-Prod-Account": {
+   "category": "other in scope",
+   "path": [
+    "Network-Prod-Account",
+    "Log-Archive-Prod-Account"
+   ],
+   "reason": "connected to CDE system (Network-Prod-Account -> Log-Archive-Prod-Account)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "PCI-Workload-Prod-Account": {
+   "category": "CDE",
+   "path": [],
+   "reason": "stores or processes card data",
+   "rule": "R1",
+   "segment": ""
+  },
+  "Security-Tooling-Prod-Account": {
+   "category": "other in scope",
+   "path": [
+    "Security-Tooling-Prod-Account",
+    "PCI-Workload-Prod-Account"
+   ],
+   "reason": "provides security services to CDE system (Security-Tooling-Prod-Account -> PCI-Workload-Prod-Account)",
+   "rule": "R3",
+   "segment": ""
+  },
+  "Shared-Services-Prod-Account": {
+   "category": "other in scope",
+   "path": [
+    "Shared-Services-Prod-Account",
+    "PCI-Workload-Prod-Account"
+   ],
+   "reason": "connected to CDE system (Shared-Services-Prod-Account -> PCI-Workload-Prod-Account)",
+   "rule": "R2C",
+   "segment": ""
+  },
+  "internet": {
+   "category": "other in scope",
+   "path": [
+    "internet",
+    "PCI-Workload-Prod-Account"
+   ],
+   "reason": "connected to CDE system (internet -> PCI-Workload-Prod-Account)",
+   "rule": "R2C",
+   "segment": ""
+  }
+ }
+}

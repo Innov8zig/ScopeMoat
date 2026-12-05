@@ -1,0 +1,27 @@
+{
+ "best": {},
+ "best_relate": {},
+ "classes_python": {
+  "api-gateway": "OTHER",
+  "cde-vpc-resources": "CDE",
+  "non-cde-resource-via-api-gateway": "OUT"
+ },
+ "classes_relate": {
+  "api-gateway": "OTHER",
+  "cde-vpc-resources": "CDE",
+  "non-cde-resource-via-api-gateway": "OUT"
+ },
+ "conflicts": [],
+ "graph": "provider_reference/graphs/variants/A3_r5_gw_noncde.json",
+ "kind": "variant",
+ "note": "mechanical baseline B2; no engine ran",
+ "primary": "A3",
+ "providers_agree": true,
+ "restricted_hops": "n/a",
+ "systems": [
+  "api-gateway",
+  "cde-vpc-resources",
+  "non-cde-resource-via-api-gateway"
+ ],
+ "worst": {}
+}

@@ -119,6 +119,25 @@ def _relate_classes():
     return code == 0, short(line_with(out, "states identical") or out.strip()[-120:]), s
 
 
+@check("Google PCI on GKE blueprint reconstruction (W3): every label matches and both providers agree")
+def _w3():
+    code, out, s = run([PY, "-m", "experiments.w3_gke.run"], 300)
+    return code == 0, short(line_with(out, "Result:") or out.strip()[-120:]), s
+
+
+@check("PCI SSC 2017 scoping examples: 8 of 10 labels matched, none looser than the SSC (documented result)")
+def _ssc2017():
+    code, out, s = run([PY, "-m", "experiments.ssc_examples.run"], 300)
+    ok = "Result: 8/10" in out and "Looser than the SSC: 0;" in out
+    return ok, short(line_with(out, "Looser than") or out.strip()[-120:]), s
+
+
+@check("PCI SSC 2024 modern-architecture examples: every scored label matches and both providers agree")
+def _ssc2024():
+    code, out, s = run([PY, "-m", "experiments.ssc_2024.run"], 300)
+    return code == 0, short(line_with(out, "Result:") or out.strip()[-120:]), s
+
+
 @check("Browser explorer data is current with the engine at this checkout")
 def _explorer():
     code, out, s = run([PY, "-m", "explorer.build_export", "--check"], 300)

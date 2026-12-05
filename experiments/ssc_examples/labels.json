@@ -1,0 +1,13 @@
+{
+ "source": "PCI SSC, Information Supplement: Guidance for PCI DSS Scoping and Network Segmentation, v1.1, May 2017, https://listings.pcisecuritystandards.org/documents/Guidance-PCI-DSS-Scoping-and-Segmentation_v1_1.pdf",
+ "written": "2026-12-04, before the engine was run on this model",
+ "mapping": {"CDE Systems": "CDE", "Connected-to and/or Security-Impacting": "OTHER", "Out-of-Scope (segmentation verified)": "OUT", "Out-of-Scope only after segmentation is verified, verification not recorded": "UNRESOLVED"},
+ "labels": {
+  "cde-app":      {"label": "CDE",   "ssc": "CDE Systems: stores, processes or transmits CHD (pp. 11-12; Examples 1 and 2)"},
+  "shared-svc":   {"label": "OTHER", "ssc": "Example 1, Shared Services: connected-to/security-impacting, in scope (pp. 15-17)"},
+  "jump-box":     {"label": "OTHER", "ssc": "Example 2, Jump Box in Shared Services: connected-to/security-impacting, in scope (pp. 18-23)"},
+  "admin-ws":     {"label": "OTHER", "ssc": "Example 2, Admin Workstation reaching the CDE only through the jump box: security-impacting, in scope (pp. 18-23)"},
+  "corp-pc":      {"label_by_variant": {"segmentation_verified": "OUT", "verification_not_recorded": "UNRESOLVED"},
+                   "ssc": "Examples 1 and 2, other Corporate LAN systems: out of scope only after segmentation is tested and verified (pp. 15-17, 23)"}
+ }
+}

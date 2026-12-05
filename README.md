@@ -57,7 +57,7 @@ A shallow clone skips the T4 rescore; a ZIP download (no git) skips the T4 and T
 ## How it uses Relate
 
 - **Mode: single file.** The baseline `graph/brightline.rl` is committed to the repo and opened read-only. Each check copies it into an in-memory Relate database and tests the change in a transaction that is rolled back. No server runs.
-- **The graph:** fictional systems with zones, network links (`CONNECTS_TO`, with segmentation) and data flows (`SENDS`, `PAN` or `TOKEN`). For each check ScopeMoat writes per-direction `REACH` evidence and runs one Cypher 25 path query (`PATH_QUERY` in [scopemoat/reach.py](scopemoat/reach.py)) before and after the change.
+- **The graph:** fictional systems with zones, network links (`CONNECTS_TO`, with segmentation) and data flows (`SENDS`, `PAN` or `TOKEN`). For each check ScopeMoat writes per-direction `REACH` evidence and runs Relate's Cypher 25 queries for every in-scope class before and after the change ([scopemoat/relate_scope.py](scopemoat/relate_scope.py); the transit path query is `PATH_QUERY` in [scopemoat/reach.py](scopemoat/reach.py)).
 - **The same file serves** the commit hook, `gate --explain`, the diagram above, Relate's own read-only MCP server (`relate serve --mcp stdio --database graph/brightline.rl --read-only`) and the browser explorer, which runs Relate's WebAssembly build.
 
 ### What Relate decides, and what Python decides
@@ -65,12 +65,13 @@ A shallow clone skips the T4 rescore; a ZIP download (no git) skips the T4 and T
 | Decision | Who makes it |
 |---|---|
 | Which network links the staged Compose file adds | Python ([scopemoat/compose.py](scopemoat/compose.py)) |
-| Which systems reach card data through other systems, and by which path | Relate: one Cypher query over `graph/brightline.rl` |
-| Which edit opened the new path | Relate's row (`changes` column) |
-| The other scoping rules, and BLOCK, PASS or REVIEW REQUIRED | Python rules ([scopemoat/rules_v5.py](scopemoat/rules_v5.py)), mapped to the PCI SSC guidance in [provider_reference/RULE_TO_SSC.md](provider_reference/RULE_TO_SSC.md) |
+| Which systems are in scope on recorded facts (card data systems, the CDE, systems connected to it or securing it, and systems that reach it through others), before and after the change | Relate: Cypher queries over `graph/brightline.rl` ([scopemoat/relate_scope.py](scopemoat/relate_scope.py)) |
+| Which path puts a system in scope, and which edit opened it | Relate's row (`path` and `changes` columns) |
+| BLOCK or PASS | Relate's in-scope classes. The Python rules ([scopemoat/rules_v5.py](scopemoat/rules_v5.py), mapped to the PCI SSC guidance in [provider_reference/RULE_TO_SSC.md](provider_reference/RULE_TO_SSC.md)) compute the same classes independently; if the two disagree, or Relate cannot answer, the gate returns REVIEW REQUIRED |
+| REVIEW REQUIRED for unresolved evidence (the worst case, every unrecorded fact treated as open) | Python rules. Relate does not run this search: on Brightline it explores more than two million trails |
 | Refusing the commit | Git, through the local pre-commit hook |
 
-No AI decides scope. [experiments/relate_classes.py](experiments/relate_classes.py) is a second implementation of every in-scope class in Cypher, and `verify.py` checks that it agrees with the Python rules. In this implementation, without Relate the demo change drops to REVIEW REQUIRED and loses its path. Substituting ScopeMoat's separate Python search for Relate reproduces BLOCK and the same path for this case, but without the Relate path line or the "Opened by" attribution. Run `.venv/bin/python experiments/relate_ablation.py` with `shipped`, `no_relate` or `python_transit` ([experiments/relate_ablation.py](experiments/relate_ablation.py)).
+No AI decides scope. Relate's queries and the Python rules are two implementations of the same rules, and the gate needs both to agree; `verify.py` checks that they agree on every frozen state. Without Relate the demo change drops to REVIEW REQUIRED and loses its path. Replacing only Relate's transit query with ScopeMoat's separate Python search still gives BLOCK, because the in-scope classes still come from Relate's queries. Run `.venv/bin/python experiments/relate_ablation.py` with `shipped` (BLOCK), `no_relate` (REVIEW REQUIRED) or `python_transit` (BLOCK) ([experiments/relate_ablation.py](experiments/relate_ablation.py)).
 
 ## Checked against published answer keys
 
@@ -156,7 +157,7 @@ Records under `blind/`, `t3/runs/`, `t4/runs/` and `provider_reference/results/`
 
 - Claude (Anthropic) helped write and test the code and the documents. claude-sonnet-5-5 is the coding agent under test in `t3/`, `t4/` and `t5/`.
 - ChatGPT (OpenAI) reviewed the engine and the Relate integration in hostile review rounds. Codex (OpenAI) independently re-ran the benchmark scorer's freeze candidates.
-- No model decides a verdict: Relate finds the paths, and Python applies the scoping policy.
+- No model decides a verdict: Relate's Cypher computes the in-scope classes and paths, the Python rules recheck them, and Python handles unresolved evidence.
 
 ## License and notices
 

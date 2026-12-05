@@ -65,7 +65,7 @@ A shallow clone skips the T4 rescore; a ZIP download (no git) skips the T4 and T
 | Decision | Who makes it |
 |---|---|
 | Which network links the staged Compose file adds | Python ([scopemoat/compose.py](scopemoat/compose.py)) |
-| Which systems are in scope on recorded facts (card data systems, the CDE, systems connected to it or securing it, and systems that reach it through others), before and after the change | Relate: Cypher queries over `graph/brightline.rl` ([scopemoat/relate_scope.py](scopemoat/relate_scope.py)) |
+| Which systems are in scope on recorded facts (card data systems, the CDE, systems connected to it or securing it, and systems that reach it through others), before and after the change | Relate: Cypher queries over an in-memory Relate database that ScopeMoat loads from `graph/brightline.rl` (systems, data flows, security services) plus the per-direction `REACH` evidence it writes ([scopemoat/relate_scope.py](scopemoat/relate_scope.py)) |
 | Which path puts a system in scope, and which edit opened it | Relate's row (`path` and `changes` columns) |
 | BLOCK or PASS | Relate's in-scope classes. The Python rules ([scopemoat/rules_v5.py](scopemoat/rules_v5.py), mapped to the PCI SSC guidance in [provider_reference/RULE_TO_SSC.md](provider_reference/RULE_TO_SSC.md)) compute the same classes independently; if the two disagree, or Relate cannot answer, the gate returns REVIEW REQUIRED |
 | REVIEW REQUIRED for unresolved evidence (the worst case, every unrecorded fact treated as open) | Python rules. Relate does not run this search: on Brightline it explores more than two million trails |

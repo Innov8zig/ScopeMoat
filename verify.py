@@ -72,6 +72,8 @@ def _path():
 
 @check("Recorded agent run: clean-checkout replay asserts the exact claim (9 checks)")
 def _replay():
+    if no_git():
+        return None, NO_GIT_MSG, 0.0
     code, out, s = run([PY, "-m", "t3.clean_replay", TRACE], 300)
     passes = sum(1 for ln in out.splitlines() if ln.lstrip().startswith("[PASS]"))
     last = out.strip().splitlines()[-1] if out.strip() else ""
@@ -90,9 +92,17 @@ def _review():
 SHALLOW_MSG = "needs full git history: clone without --depth (not a ZIP download), or run git fetch --unshallow"
 
 
+NO_GIT_MSG = "needs a git clone (this copy has no .git, e.g. a ZIP download)"
+
+
+def no_git():
+    """True when this copy has no .git at ROOT (for example a ZIP download)."""
+    return not os.path.exists(os.path.join(ROOT, ".git"))
+
+
 def missing_history(pin):
     """True when the T4 pin cannot be checked: no .git, a shallow clone, or the pinned commit is absent."""
-    if not os.path.exists(os.path.join(ROOT, ".git")):
+    if no_git():
         return True
     code, out, _ = run(["git", "rev-parse", "--is-shallow-repository"], 60)
     if code != 0 or out.strip() == "true":
@@ -215,6 +225,8 @@ def _provref_fresh():
 
 @check("Browser explorer data is current with the engine at this checkout")
 def _explorer():
+    if no_git():
+        return None, NO_GIT_MSG, 0.0
     code, out, s = run([PY, "-m", "explorer.build_export", "--check"], 300)
     return code == 0, short(out.strip().splitlines()[-1].split("(")[0]) if out.strip() else f"exit {code}", s
 

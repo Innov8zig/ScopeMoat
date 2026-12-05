@@ -35,7 +35,7 @@ Use a full `git clone`: not `--depth 1`, and not a ZIP download. You need Python
 4. `.venv/bin/python verify.py`
 5. Optional, the Relate CLI 1.4.0: `curl -sSfL https://relatedb.ai/install.sh | bash` (Windows: `irm https://relatedb.ai/install.ps1 | iex`), then open a new terminal and run `relate --version`.
 
-`verify.py` prints `ScopeMoat verify: 18 checks` and ends with `verify: PASS (0 failed)`. With the Relate CLI from step 5: 18 PASS. Without it: 17 PASS and 1 SKIPPED (Relate's MCP server check). In a shallow clone or a ZIP download, the T4 rescore prints SKIPPED: "needs full git history". Without Node.js, two browser checks print SKIPPED. No API key, no network, no spend.
+`verify.py` prints `ScopeMoat verify: 18 checks` and ends with `verify: PASS (0 failed)`. With the Relate CLI from step 5: 18 PASS. Without it: 17 PASS and 1 SKIPPED (Relate's MCP server check). In a shallow clone the T4 rescore prints SKIPPED (needs full git history). A ZIP download has no git, so the T4 rescore, the recorded-run replay and the explorer data check print SKIPPED; use git clone for the full result. Without Node.js, two browser checks print SKIPPED. No API key, no network, no spend.
 
 ## Outside answer keys
 

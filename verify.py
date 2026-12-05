@@ -5,7 +5,8 @@ No API key, no network, no spend. Leaves tracked files unchanged (the replay wri
 which is git-ignored; the T4 rescore rewrites its report and the check requires it byte-identical).
 
 Exit 0 only if every required check passes. The browser parity check needs Node.js; without it, that
-line is SKIPPED and says how to run it, and the exit code is unaffected.
+line is SKIPPED and says how to run it, and the exit code is unaffected. The T4 rescore needs full git history
+(its frozen bundle is pinned to a commit); in a shallow clone or a ZIP download it is SKIPPED the same way.
 """
 import os
 import shutil
@@ -71,6 +72,8 @@ def _path():
 
 @check("Recorded agent run: clean-checkout replay asserts the exact claim (9 checks)")
 def _replay():
+    if no_git():
+        return None, NO_GIT_MSG, 0.0
     code, out, s = run([PY, "-m", "t3.clean_replay", TRACE], 300)
     passes = sum(1 for ln in out.splitlines() if ln.lstrip().startswith("[PASS]"))
     last = out.strip().splitlines()[-1] if out.strip() else ""
@@ -86,8 +89,33 @@ def _review():
     return ok, f"exit {code}", s
 
 
+SHALLOW_MSG = "needs full git history: clone without --depth (not a ZIP download), or run git fetch --unshallow"
+
+
+NO_GIT_MSG = "needs a git clone (this copy has no .git, e.g. a ZIP download)"
+
+
+def no_git():
+    """True when this copy has no .git at ROOT (for example a ZIP download)."""
+    return not os.path.exists(os.path.join(ROOT, ".git"))
+
+
+def missing_history(pin):
+    """True when the T4 pin cannot be checked: no .git, a shallow clone, or the pinned commit is absent."""
+    if no_git():
+        return True
+    code, out, _ = run(["git", "rev-parse", "--is-shallow-repository"], 60)
+    if code != 0 or out.strip() == "true":
+        return True
+    code, _, _ = run(["git", "cat-file", "-e", pin + "^{commit}"], 60)
+    return code != 0
+
+
 @check("T4 benchmark: rescoring the recorded runs reproduces report.json byte for byte")
 def _t4():
+    from t4 import harness
+    if missing_history(harness.PIN):
+        return None, SHALLOW_MSG, 0.0
     code, out, s = run([PY, "-m", "t4.run", "score", "--batch", "live1"], 300)
     if code != 0:
         return False, f"score exit {code}: {short(out.strip()[-120:])}", s
@@ -132,7 +160,7 @@ def _ssc2017():
     return ok, short(line_with(out, "Looser than") or out.strip()[-120:]), s
 
 
-@check("PCI SSC 2024 modern-architecture examples: every scored label matches and both providers agree")
+@check("PCI SSC Modern Network Architectures supplement (Sept 2024) examples: every scored label matches and both providers agree")
 def _ssc2024():
     code, out, s = run([PY, "-m", "experiments.ssc_2024.run"], 300)
     return code == 0, short(line_with(out, "Result:") or out.strip()[-120:]), s
@@ -144,8 +172,61 @@ def _twin_replay():
     return code == 0, short(line_with(out, "Result:") or out.strip()[-120:]), s
 
 
+# Both provider-reference checks import provider_reference/run.py's own functions in a child process; nothing is
+# copied here, nothing under provider_reference/ is written (output goes to a temp folder that is then deleted),
+# and run.py's main() (the run-once entry point) is never called.
+PROVREF_RESCORE = r"""
+import json, os, shutil, sys, tempfile
+sys.path.insert(0, "provider_reference")
+import run as P
+tmp = tempfile.mkdtemp(prefix="scopemoat-verify-provref-")
+try:
+    out = P.score(os.path.join("provider_reference", "results", "raw"), tmp, echo=False)
+finally:
+    shutil.rmtree(tmp, ignore_errors=True)
+h = out["headline"]
+unres = sum(r["outcome"] == "other" and r["engine"] == "UNRESOLVED" for r in out["labels"])
+got = (h["match"], h["stricter"], h["looser"], unres, h["other"], h["denominator"])
+print("Rescored: %d match, %d stricter, %d looser, %d UNRESOLVED (other results: %d) of %d" % got)
+sys.exit(0 if got == (15, 3, 0, 7, 7, 25) else 1)
+"""
+
+PROVREF_FRESH = r"""
+import json, os, shutil, sys
+sys.path.insert(0, "provider_reference")
+import run as P
+bad, n = [], 0
+for name in P.PRIMARY:
+    with open(os.path.join("provider_reference", "results", "raw", name + ".json"), encoding="utf-8") as f:
+        committed = json.load(f)
+    rec = P.engine_raw(name, P.graph_path(name))
+    shutil.rmtree(os.path.dirname(rec["store_path"]), ignore_errors=True)
+    for key in ("classes_python", "classes_relate"):
+        if rec[key] != committed[key]:
+            bad.append("%s %s" % (name, key))
+    n += len(rec["classes_python"])
+print("Fresh run: %d graphs, %d systems; %s" % (len(P.PRIMARY), n,
+      "classes identical to the committed raw outputs" if not bad else "DIFFERENT: " + ", ".join(bad)))
+sys.exit(0 if not bad else 1)
+"""
+
+
+@check("Provider reference: rescoring committed outputs gives 15 match, 3 stricter, 0 looser, 7 UNRESOLVED of 25")
+def _provref_rescore():
+    code, out, s = run([PY, "-c", PROVREF_RESCORE], 120)
+    return code == 0, short(line_with(out, "Rescored:") or out.strip()[-120:]), s
+
+
+@check("Provider reference: a fresh engine run on the frozen graphs reproduces the committed classes")
+def _provref_fresh():
+    code, out, s = run([PY, "-c", PROVREF_FRESH], 300)
+    return code == 0, short(line_with(out, "Fresh run:") or out.strip()[-120:]), s
+
+
 @check("Browser explorer data is current with the engine at this checkout")
 def _explorer():
+    if no_git():
+        return None, NO_GIT_MSG, 0.0
     code, out, s = run([PY, "-m", "explorer.build_export", "--check"], 300)
     return code == 0, short(out.strip().splitlines()[-1].split("(")[0]) if out.strip() else f"exit {code}", s
 

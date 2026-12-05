@@ -129,12 +129,12 @@ The 40-case key was written by the author, 17 of those cases were used to develo
 - [G-DIR](provider_reference/GAPS.md): when a one-way connection's control is unstated, the stated direction is lost.
 - [G-SEG](provider_reference/GAPS.md): "a connection exists, its control is not stated" is recorded as missing evidence. All 7 UNRESOLVED provider labels come from it.
 - C6b default forwarding ([GAPS.md](provider_reference/GAPS.md), [RULE_TO_SSC.md](provider_reference/RULE_TO_SSC.md)): a restricted hop with no relay fact forwards under `in_scope`. This is ScopeMoat's policy, not SSC text. The demo BLOCK depends on it, and so do two sensitivity variants.
-- Segmentation is a recorded property, not linked to a test report. Firewalls, people and processes are not modeled. The commit gate understands one change type: services on plain Compose networks. Anything else is REVIEW REQUIRED, and `git commit --no-verify` skips the local hook.
+- Segmentation is a recorded property, not linked to a test report. Firewalls, people and processes are not modeled. The commit gate understands one change type: services on plain Compose networks. Anything else is REVIEW REQUIRED, and `git commit --no-verify` skips the local hook. The gate models network membership, not application settings such as a database URL in an environment variable. The local hook runs the engine in your working tree.
 - A scoping aid on modeled graphs, not a QSA assessment. PASS means "no modeled scope expansion".
 
 ## Pull request check
 
-The same gate runs on every pull request ([.github/workflows/scopemoat.yml](.github/workflows/scopemoat.yml), [ci/pr_check.py](ci/pr_check.py)). The result is the gate's own exit code: PASS succeeds, and BLOCK, REVIEW REQUIRED and ERROR fail. [Pull request #1](https://github.com/Innov8zig/ScopeMoat/pull/1) is the live demo. It is kept open and is not meant to be merged.
+The same gate runs on every pull request ([.github/workflows/scopemoat.yml](.github/workflows/scopemoat.yml), [ci/pr_check.py](ci/pr_check.py)). The result is the gate's own exit code: PASS succeeds, and BLOCK, REVIEW REQUIRED and ERROR fail. [Pull request #1](https://github.com/Innov8zig/ScopeMoat/pull/1) is the live demo. It is kept open and is not meant to be merged. The check runs the base branch's engine, and a pull request that changes the gate itself (`scopemoat/`, `scopeguard/`, `ci/`, `.github/`, `requirements.txt`) is held for review. GitHub runs a pull request's own workflow file, so changes under `.github/` still need a human reviewer.
 
 ## Files
 

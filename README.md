@@ -27,19 +27,25 @@ The recorded agent repair passes the same hook. It sets `ORDER_STATUS_SOURCE: da
 <a name="try-it-about-one-minute-from-clone-once-python-313-is-installed"></a>
 ## Reproduce
 
-Use a full `git clone`: not `--depth 1`, and not a ZIP download. You need Python 3.13 or newer and Git. On Windows, use `py -3 -m venv .venv` and `.\.venv\Scripts\python.exe`.
+Use a full `git clone`: not `--depth 1`, and not a ZIP download. You need Python 3.13 or newer and Git.
 
-1. `git clone https://github.com/Innov8zig/ScopeMoat` then `cd ScopeMoat`
-2. `python3 -m venv .venv`
-3. `.venv/bin/python -m pip install -r requirements.txt`
-4. `.venv/bin/python verify.py`
-5. Optional, the Relate CLI 1.4.0: `curl -sSfL https://relatedb.ai/install.sh | bash` (Windows: `irm https://relatedb.ai/install.ps1 | iex`), then open a new terminal and run `relate --version`.
+| Step | Linux / macOS | Windows (PowerShell) |
+|---|---|---|
+| 1. Clone | `git clone https://github.com/Innov8zig/ScopeMoat` then `cd ScopeMoat` | the same |
+| 2. Virtual environment | `python3 -m venv .venv` | `py -3 -m venv .venv` |
+| 3. Install | `.venv/bin/python -m pip install -r requirements.txt` | `.\.venv\Scripts\python.exe -m pip install -r requirements.txt` |
+| 4. Check every claim | `.venv/bin/python verify.py` | `.\.venv\Scripts\python.exe verify.py` |
+| 5. Optional: Relate CLI 1.4.0 | `curl -sSfL https://relatedb.ai/install.sh \| bash` | `irm https://relatedb.ai/install.ps1 \| iex` |
+
+After step 5, open a new terminal and run `relate --version`.
 
 `verify.py` prints `ScopeMoat verify: 19 checks` and ends with `verify: PASS (0 failed)`. With the Relate CLI from step 5: 19 PASS. Without it: 18 PASS and 1 SKIPPED (Relate's MCP server check). In a shallow clone the T4 rescore prints SKIPPED (needs full git history). A ZIP download has no git, so the T4 rescore, the recorded-run replay and the explorer data check print SKIPPED; use git clone for the full result. Without Node.js, two browser checks print SKIPPED. No API key, no network, no spend.
 
 ## Outside answer keys
 
 ScopeMoat's unchanged rules, scored against published answer keys (the SSC, AWS and Google rows) and against its author's own frozen keys (the 40 cases, the T4 agent benchmark and the twin). In W3, Google labels the 3 in-scope services; the 7 out-of-scope labels are the author's inference from cluster placement.
+
+Every graph in these rows was built by the author from the published text ([provider_reference/GAPS.md](provider_reference/GAPS.md): "built from the published sources listed in SOURCES.md"). For the AWS and Google rows, the labels were committed (563e140) before the graphs (3960950, tag `provider-ref-frozen-2026-12-04`) and before any engine run, the graphs had a cold review against the cited sources ([REVIEW.md](provider_reference/REVIEW.md)), and the run was scored once ([SCORING.md](provider_reference/SCORING.md) step 7: "No run is repeated to get a different number").
 
 | Answer key (full title, year) | Compared | Result | File |
 |---|---|---|---|
@@ -54,8 +60,11 @@ ScopeMoat's unchanged rules, scored against published answer keys (the SSC, AWS 
 | Twin pair P01 (from the T5 design; rule-derived label) | the demo change on two baselines that differ in one recorded fact | BLOCK becomes REVIEW REQUIRED; Relate's rows go from 8 to 0 | [experiments/twin_replay.py](experiments/twin_replay.py) |
 | T5 agent A/B | | pending; added from t5/ when the frozen run completes | [t5/README.md](t5/README.md) |
 
-How to read the result column:
+How to read the result column (classes as defined in [provider_reference/RULE_TO_SSC.md](provider_reference/RULE_TO_SSC.md)):
 
+- **CDE:** rules R1, R1S and R2: the system stores, processes or transmits account data, is on the same network segment as a system handling account data, or has unrestricted connectivity to one.
+- **OTHER:** "every other rule gives OTHER": in scope but not CDE, for example connected-to, providing security services to the CDE, or a usable access path to the CDE through another system.
+- **OUT:** "in scope in neither case: no rule fires even with missing evidence treated as open".
 - **Stricter:** ScopeMoat puts a system in scope that the publisher left out. That costs audit effort.
 - **Looser:** ScopeMoat puts a system out of scope where the publisher says it is in scope. This is the dangerous error, because card data goes unprotected.
 - **UNRESOLVED:** the source states no control on a connection. ScopeMoat withholds OUT and treats the system as in scope until evidence arrives.
@@ -64,7 +73,7 @@ B1 and B2 match more labels (18 and 20), yet they are worse: B1 is looser on 7 l
 
 ## What the graph tells an auditor, a company and a red team
 
-- **Auditor: the first fact to verify.** On the Brightline snapshot before the edit, all 7 transit paths share one hop, `orders-api -> checkout-api`, whose forwarding is unrecorded ([acceptance.py C1](acceptance.py), query [queries/chokepoint.cypher](queries/chokepoint.cypher)). Confirming that orders-api does not forward moves those 7 systems from OTHER to UNRESOLVED, not to OUT, because each still depends on other unrecorded facts ([acceptance.py C2](acceptance.py)).
+- **Auditor: the first fact to verify.** On the Brightline snapshot before the edit, all 7 transit paths share one hop, `orders-api -> checkout-api`, whose forwarding is unrecorded ([acceptance.py C1](acceptance.py), query [queries/chokepoint.cypher](queries/chokepoint.cypher)). Confirming that orders-api does not forward moves those 7 systems from OTHER to UNRESOLVED, not to OUT, because each still depends on other unrecorded facts ([acceptance.py C2](acceptance.py)). To see the shared hop yourself (needs the Relate CLI): `.venv/bin/python -m scopemoat export-reach graph/brightline.rl reach.rl`, then `relate --database reach.rl --read-only "$(cat queries/chokepoint.cypher)"`. The first of 8 rows is hop `orders-api->checkout-api`, `restricted`, relay `unrecorded`, 7 paths through it of 7. Windows and no-CLI versions: [docs/WALKTHROUGH.md step 5](docs/WALKTHROUGH.md#try-it-about-one-minute-from-clone-once-python-313-is-installed).
 - **Company: which missing fact clears which system.** Every UNRESOLVED label in the provider run lists the missing control it depends on, in the [UNRESOLVED table](provider_reference/RESULTS.md#other-results-unresolved-not-matched). One example: recording a control on the AWS API Gateway link moves `api-gateway` from UNRESOLVED to in scope, matching AWS ([sensitivity variants](provider_reference/RESULTS.md#a3_r5_cde_gw)). In W3, removing one recorded denial moves Google's 7 out-of-scope services to UNRESOLVED ([LABELS.md](experiments/w3_gke/LABELS.md)).
 - **Red team: the path, hop by hop.** For a changed system, `gate --explain` prints Relate's row for the path to the CDE. The row gives each hop's segmentation (`none`, then `restricted`) and marks which hop the edit added. [experiments/twin_replay.py](experiments/twin_replay.py) prints the same row, and shows the path disappearing when one forwarding fact is recorded.
 
@@ -80,7 +89,8 @@ B1 and B2 match more labels (18 and 20), yet they are worse: B1 is looser on 7 l
 
 ## Try the gate yourself
 
-- **In your clone:** run `.venv/bin/python -m scopemoat install-hook`, make the edit above, then `git add deploy/compose.yaml` and `git commit`. Git refuses the commit. `.venv/bin/python -m scopemoat gate --explain` prints the Cypher query and Relate's rows. `.venv/bin/python -m t3.clean_replay t3/runs/20261130T025027Z_bi_order_status/trace.json` replays the recorded proposal and repair in a temporary clone.
+- **Read-only, nothing changes in your clone:** `.venv/bin/python -m scopemoat check graph/brightline.rl changes/bi_to_orders.json --explain` (Windows: `.\.venv\Scripts\python.exe -m scopemoat check graph\brightline.rl changes\bi_to_orders.json --explain`). It exits 1 and prints `VERDICT:  BLOCK: 1 system(s) enter scope, 0 move into the CDE` and `Relate path: bi-dashboards -> orders-api -> checkout-api`, then the Cypher query with its parameters and Relate's rows before the change (7) and after it (8, the new one marking the added link in its `changes` column).
+- **With the commit gate, in your clone:** run `.venv/bin/python -m scopemoat install-hook`, make the edit above, then `git add deploy/compose.yaml` and `git commit`. Git refuses the commit. `.venv/bin/python -m scopemoat gate --explain` prints the Cypher query and Relate's rows. `.venv/bin/python -m t3.clean_replay t3/runs/20261130T025027Z_bi_order_status/trace.json` replays the recorded proposal and repair in a temporary clone.
 - **Step by step:** the full walkthrough is in [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md). It covers the commit gate's fail-closed rules, the `review` policy, the chokepoint query in Relate's CLI, where card data reappears, and the MCP servers.
 - **No install:** [pull request #1](https://github.com/Innov8zig/ScopeMoat/pull/1) fails the change and passes the repair in GitHub Actions. The [browser explorer](https://innov8zig.github.io/ScopeMoat/explorer/) reruns the hook's query in Relate's WebAssembly build.
 
@@ -100,7 +110,7 @@ B1 and B2 match more labels (18 and 20), yet they are worse: B1 is looser on 7 l
 | The other scoping rules, and BLOCK, PASS or REVIEW REQUIRED | Python rules ([scopemoat/rules_v5.py](scopemoat/rules_v5.py)), mapped to the PCI SSC guidance in [provider_reference/RULE_TO_SSC.md](provider_reference/RULE_TO_SSC.md) |
 | Refusing the commit | Git, through the local pre-commit hook |
 
-No AI decides scope. [experiments/relate_classes.py](experiments/relate_classes.py) is a second implementation of every in-scope class in Cypher, and `verify.py` checks that it agrees with the Python rules. Without Relate the demo change drops to REVIEW REQUIRED and loses its path ([experiments/relate_ablation.py](experiments/relate_ablation.py)).
+No AI decides scope. [experiments/relate_classes.py](experiments/relate_classes.py) is a second implementation of every in-scope class in Cypher, and `verify.py` checks that it agrees with the Python rules. In this implementation, without Relate the demo change drops to REVIEW REQUIRED and loses its path ([experiments/relate_ablation.py](experiments/relate_ablation.py)).
 
 ## Pull request check
 

@@ -9,7 +9,7 @@
       Write the Brightline baseline to a single-file Relate store
       (default graph/brightline.rl). --policy sets restricted_hops: whether a
       system that reaches the CDE only through a system with restricted CDE
-      access is in scope (in_scope, the default and PCI's starting point) or
+      access is in scope (in_scope, the default; ScopeMoat's conservative choice, not PCI SSC text) or
       REVIEW REQUIRED (review). The policy is stored in the baseline, so
       changing it is a reviewed store change.
   python -m scopemoat gate [--explain]

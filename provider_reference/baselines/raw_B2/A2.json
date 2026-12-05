@@ -1,0 +1,27 @@
+{
+ "best": {},
+ "best_relate": {},
+ "classes_python": {
+  "cde-account": "CDE",
+  "connected-account": "OTHER",
+  "out-of-scope-account": "OUT"
+ },
+ "classes_relate": {
+  "cde-account": "CDE",
+  "connected-account": "OTHER",
+  "out-of-scope-account": "OUT"
+ },
+ "conflicts": [],
+ "graph": "provider_reference/graphs/A2.json",
+ "kind": "primary",
+ "note": "mechanical baseline B2; no engine ran",
+ "primary": "A2",
+ "providers_agree": true,
+ "restricted_hops": "n/a",
+ "systems": [
+  "cde-account",
+  "connected-account",
+  "out-of-scope-account"
+ ],
+ "worst": {}
+}

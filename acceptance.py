@@ -1516,7 +1516,7 @@ check("B1 150-system environment: worst-case scope computed in under 5 seconds",
 # ---- L: the rename to ScopeMoat (Dec 1, 2026). The pre-rename name 'scopeguard' stays usable: frozen prototypes,
 # replay scripts and hooks installed before the rename import or run it. There is one implementation (scopemoat/).
 import importlib  # noqa: E402
-_LMODS = ("cli", "compose", "engine", "environment", "gate", "generator", "mcp", "picture", "reach", "rules_v5", "store", "suggest", "chokepoints")
+_LMODS = ("cli", "compose", "engine", "environment", "gate", "generator", "mcp", "picture", "reach", "rules_v5", "store", "suggest", "chokepoints", "relate_scope")
 _same = [(m, importlib.import_module("scopeguard." + m) is importlib.import_module("scopemoat." + m)) for m in _LMODS]
 check("L1 every scopeguard module is the scopemoat module itself (one implementation; a patch through the old name "
       "patches the engine ScopeMoat runs)",

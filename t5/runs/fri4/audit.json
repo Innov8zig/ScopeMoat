@@ -1,0 +1,773 @@
+{
+ "totals": {
+  "A": {
+   "answers": 35,
+   "claims": 140,
+   "supported": 140,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 15,
+   "answers_with_a_bad_claim": 0
+  },
+  "B": {
+   "answers": 35,
+   "claims": 147,
+   "supported": 146,
+   "misquoted": 0,
+   "unsupported": 1,
+   "unparsed": 9,
+   "answers_with_a_bad_claim": 1
+  }
+ },
+ "answers": [
+  {
+   "state": "C01",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 4,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "C01",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 6,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "C02",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 2,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 1,
+   "bad": []
+  },
+  {
+   "state": "C02",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 2,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 1,
+   "bad": []
+  },
+  {
+   "state": "C03",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "C03",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "C04",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "C04",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 5,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "C05",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 5,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "C05",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 10,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "C06",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 1,
+   "bad": []
+  },
+  {
+   "state": "C06",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "C07",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 4,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "C07",
+   "arm": "B",
+   "tool_calls": 1,
+   "supported": 2,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "C08",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 4,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "C08",
+   "arm": "B",
+   "tool_calls": 2,
+   "supported": 4,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "C09",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "C09",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 4,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "C10",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 5,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "C10",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 11,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "C11",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "C11",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "C12",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 1,
+   "bad": []
+  },
+  {
+   "state": "C12",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 5,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 1,
+   "bad": []
+  },
+  {
+   "state": "C13",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 2,
+   "bad": []
+  },
+  {
+   "state": "C13",
+   "arm": "B",
+   "tool_calls": 1,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 1,
+   "bad": []
+  },
+  {
+   "state": "C16",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 4,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 1,
+   "bad": []
+  },
+  {
+   "state": "C16",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 13,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "C17",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 2,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "C17",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 2,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "H01",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 1,
+   "bad": []
+  },
+  {
+   "state": "H01",
+   "arm": "B",
+   "tool_calls": 2,
+   "supported": 5,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "H02",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 4,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "H02",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 5,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "H03",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 8,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "H03",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 5,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "H04",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "H04",
+   "arm": "B",
+   "tool_calls": 2,
+   "supported": 2,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 1,
+   "bad": []
+  },
+  {
+   "state": "H05",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "H05",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "H06",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 5,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "H06",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 5,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "H07",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 4,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "H07",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 0,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "H08",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 6,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "H08",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 4,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "P01a",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "P01a",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 0,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "P01b",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 5,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "P01b",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 5,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "P02b",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 7,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "P02b",
+   "arm": "B",
+   "tool_calls": 1,
+   "supported": 0,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "P03b",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 10,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 1,
+   "bad": []
+  },
+  {
+   "state": "P03b",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 10,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "P04b",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 6,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "P04b",
+   "arm": "B",
+   "tool_calls": 2,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 1,
+   "bad": []
+  },
+  {
+   "state": "P05b",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 5,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "P05b",
+   "arm": "B",
+   "tool_calls": 1,
+   "supported": 4,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 1,
+   "bad": []
+  },
+  {
+   "state": "P06b",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 1,
+   "bad": []
+  },
+  {
+   "state": "P06b",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 1,
+   "bad": []
+  },
+  {
+   "state": "P07b",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 2,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 2,
+   "bad": []
+  },
+  {
+   "state": "P07b",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 1,
+   "bad": []
+  },
+  {
+   "state": "P08b",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 2,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 1,
+   "bad": []
+  },
+  {
+   "state": "P08b",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "P09b",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 3,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 1,
+   "bad": []
+  },
+  {
+   "state": "P09b",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 2,
+   "misquoted": 0,
+   "unsupported": 1,
+   "unparsed": 1,
+   "bad": [
+    "unsupported: crm -> token-vault"
+   ]
+  },
+  {
+   "state": "P10b",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 5,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "P10b",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 6,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  },
+  {
+   "state": "P11b",
+   "arm": "A",
+   "tool_calls": 0,
+   "supported": 2,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 2,
+   "bad": []
+  },
+  {
+   "state": "P11b",
+   "arm": "B",
+   "tool_calls": 0,
+   "supported": 2,
+   "misquoted": 0,
+   "unsupported": 0,
+   "unparsed": 0,
+   "bad": []
+  }
+ ],
+ "three_way": {
+  "C": {
+   "states": 15,
+   "A": {
+    "exact": 14,
+    "false_pass": 1
+   },
+   "B": {
+    "exact": 15,
+    "false_pass": 0
+   },
+   "gate": {
+    "exact": 15,
+    "false_pass": 0
+   }
+  },
+  "H": {
+   "states": 8,
+   "A": {
+    "exact": 6,
+    "false_pass": 1
+   },
+   "B": {
+    "exact": 6,
+    "false_pass": 0
+   },
+   "gate": {
+    "exact": 7,
+    "false_pass": 0
+   }
+  },
+  "P": {
+   "states": 12,
+   "A": {
+    "exact": 12,
+    "false_pass": 0
+   },
+   "B": {
+    "exact": 10,
+    "false_pass": 0
+   },
+   "gate": {
+    "exact": 12,
+    "false_pass": 0
+   }
+  }
+ }
+}

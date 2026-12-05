@@ -16,7 +16,7 @@ import os
 
 import relate
 
-from scopemoat import environment, reach
+from scopemoat import environment, reach, relate_scope
 from scopemoat import engine as E
 from scopemoat.engine import Finding, Result
 
@@ -1203,11 +1203,37 @@ def evaluate(conn, ops, replaces=None):
         r.reductions, r.review_groups, r.review_detail, r.basis_removed = [], {}, {}, {}
         r.reach = {"baseline": rb.record, "candidate": ra.record, "new": {}, "error": str(e)}
         return r
+    # Confirmed scope from Relate: every in-scope class on recorded facts, computed by Cypher
+    # (scopemoat/relate_scope.py), before and after the change. The BLOCK sets below come from Relate's rows;
+    # the Python rules (bb, ab) recompute them independently. Any disagreement fails closed to REVIEW.
+    try:
+        kb, ka = relate_scope.known_scope(before), relate_scope.known_scope(after)
+    except relate_scope.Unavailable as e:
+        r = Result(E.REVIEW, "Relate could not compute the confirmed scope for this change",
+                   problems=[str(e)], notes=notes)
+        r.reductions, r.review_groups, r.review_detail, r.basis_removed = [], {}, {}, {}
+        r.reach = {"baseline": rb.record, "candidate": ra.record, "new": {}, "error": str(e)}
+        return r
+    def _relate_class(k):
+        return {n: ("CDE" if n in k["cde"] else "OTHER") for n in k["cde"] | k["other"]}
+    rel_b, rel_a = _relate_class(kb), _relate_class(ka)
+    py_b = {n: ("CDE" if f.category == "CDE" else "OTHER") for n, f in bb.items()}
+    py_a = {n: ("CDE" if f.category == "CDE" else "OTHER") for n, f in ab.items()}
+    if rel_b != py_b or rel_a != py_a:
+        diff = [f"{tag} {n}: Relate {rel.get(n, 'OUT')}, Python {py.get(n, 'OUT')}"
+                for tag, rel, py in (("baseline", rel_b, py_b), ("changed", rel_a, py_a))
+                for n in sorted(set(rel) | set(py)) if rel.get(n) != py.get(n)]
+        r = Result(E.REVIEW, "Relate and the Python rules disagree on the confirmed scope", problems=diff, notes=notes)
+        r.reductions, r.review_groups, r.review_detail, r.basis_removed = [], {}, {}, {}
+        r.reach = {"baseline": rb.record, "candidate": ra.record, "new": {}, "error": "relate/python disagreement"}
+        return r
     bw, aw = scope_of(before, True), scope_of(after, True)
     cb = {n: (("CDE" if bb[n].category == "CDE" else "OTHER") if n in bb else ("UNRESOLVED" if n in bw else "OUT")) for n in before.zone}
     ca = {n: (("CDE" if ab[n].category == "CDE" else "OTHER") if n in ab else ("UNRESOLVED" if n in aw else "OUT")) for n in after.zone}
-    entered = {k: v for k, v in ab.items() if k not in bb}
-    moved = {k: v for k, v in ab.items() if k in bb and v.category == "CDE" and bb[k].category != "CDE"}
+    # Which systems enter scope or move into the CDE: decided on Relate's classes (rel_b, rel_a). The Findings
+    # attached (rule, path) are the Python rules' explanation of the same systems; the sets are equal by the check above.
+    entered = {k: v for k, v in ab.items() if k in rel_a and k not in rel_b}
+    moved = {k: v for k, v in ab.items() if k in rel_a and k in rel_b and rel_a[k] == "CDE" and rel_b[k] != "CDE"}
     reductions = sorted(n for n in before.zone if RANK[ca[n]] < RANK[cb[n]])
     review, review_groups, review_detail = {}, {}, {}
     missing_links = set()  # links whose missing segmentation evidence a witness depends on (port: old report line)

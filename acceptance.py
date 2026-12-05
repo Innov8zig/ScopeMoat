@@ -1516,7 +1516,7 @@ check("B1 150-system environment: worst-case scope computed in under 5 seconds",
 # ---- L: the rename to ScopeMoat (Dec 1, 2026). The pre-rename name 'scopeguard' stays usable: frozen prototypes,
 # replay scripts and hooks installed before the rename import or run it. There is one implementation (scopemoat/).
 import importlib  # noqa: E402
-_LMODS = ("cli", "compose", "engine", "environment", "gate", "generator", "mcp", "picture", "reach", "rules_v5", "store", "suggest", "chokepoints")
+_LMODS = ("cli", "compose", "engine", "environment", "gate", "generator", "mcp", "picture", "reach", "rules_v5", "store", "suggest", "chokepoints", "relate_scope")
 _same = [(m, importlib.import_module("scopeguard." + m) is importlib.import_module("scopemoat." + m)) for m in _LMODS]
 check("L1 every scopeguard module is the scopemoat module itself (one implementation; a patch through the old name "
       "patches the engine ScopeMoat runs)",
@@ -1824,6 +1824,112 @@ try:
           f"build exit {_c4b.returncode}, check exit {_c4c.returncode}; store {store.sha256(STORE)[:12]}")
 finally:
     shutil.rmtree(_c4dir, ignore_errors=True)
+
+# D: the gate consumes Relate's confirmed scope (scopemoat/relate_scope.py), the Python rules must agree, and any
+# disagreement or Relate failure refuses the change as REVIEW REQUIRED (never PASS). experiments/force_relate.py forces
+# Relate's answer in one process only.
+def _force(mode, *args):
+    return subprocess.run([sys.executable, "-m", "experiments.force_relate", mode, "--", *args], cwd=HERE,
+                          capture_output=True, text=True, encoding="utf-8", timeout=300)
+
+
+_d1 = _force("count", "check", "graph/brightline.rl", "changes/bi_to_orders.json")
+check("D1 the gate asks Relate for the confirmed scope on the baseline and on the changed graph (2 calls), and the demo "
+      "change is BLOCK with Relate's path",
+      _d1.returncode == 1 and "known_scope calls=2" in _d1.stderr and "VERDICT:  BLOCK: 1 system(s) enter scope" in _d1.stdout
+      and "Relate path: bi-dashboards -> orders-api -> checkout-api" in _d1.stdout,
+      f"exit {_d1.returncode}; {_d1.stderr.strip().splitlines()[-1] if _d1.stderr.strip() else 'no stderr'}")
+_d2 = _force("drop", "check", "graph/brightline.rl", "changes/bi_to_orders.json")
+check("D2 Relate's answer decides: if Relate's rows omit bi-dashboards, the same change is not BLOCK or PASS but REVIEW "
+      "REQUIRED (exit 2), naming the disagreement",
+      _d2.returncode == 2 and "Relate and the Python rules disagree on the confirmed scope" in _d2.stdout
+      and "changed bi-dashboards: Relate OUT, Python OTHER" in _d2.stdout,
+      f"exit {_d2.returncode}")
+_d3 = _force("add", "check", "graph/brightline.rl", "changes/bi_to_orders.json")
+check("D3 Python must agree: a system Relate adds that the Python rules do not put in scope makes the change REVIEW "
+      "REQUIRED (exit 2), naming it",
+      _d3.returncode == 2 and "changed wiki: Relate OTHER, Python OUT" in _d3.stdout, f"exit {_d3.returncode}")
+_d4 = _force("unavailable", "check", "graph/brightline.rl", "changes/bi_to_orders.json")
+check("D4 Relate unavailable: REVIEW REQUIRED (exit 2), never PASS",
+      _d4.returncode == 2 and "Relate could not compute the confirmed scope for this change" in _d4.stdout,
+      f"exit {_d4.returncode}")
+_d5dir = tempfile.mkdtemp(prefix="acc-force-hook-")
+try:
+    _d5 = os.path.join(_d5dir, "repo")
+    subprocess.run(["git", "clone", "-q", HERE, _d5], capture_output=True, timeout=300)
+    for _k, _v in (("user.email", "acc@example.com"), ("user.name", "acc")):
+        subprocess.run(["git", "config", _k, _v], cwd=_d5, capture_output=True)
+    subprocess.run([sys.executable, "-m", "scopemoat", "install-hook"], cwd=_d5, capture_output=True, timeout=120)
+    _hp = os.path.join(_d5, ".git", "hooks", "pre-commit")
+    with open(_hp, encoding="utf-8") as _f:
+        _hook = _f.read()
+    with open(_hp, "w", encoding="utf-8", newline="\n") as _f:
+        _f.write(_hook.replace("-m scopemoat gate", "-m experiments.force_relate drop -- gate"))
+    with open(os.path.join(HERE, "t3/runs/20261130T025027Z_bi_order_status/trace.json"), encoding="utf-8") as _f:
+        _comp = json.load(_f)["steps"][0]["compose"]
+    with open(os.path.join(_d5, "deploy", "compose.yaml"), "w", encoding="utf-8", newline="\n") as _f:
+        _f.write(_comp)
+    subprocess.run(["git", "add", "deploy/compose.yaml"], cwd=_d5, capture_output=True)
+    _head0 = subprocess.run(["git", "rev-parse", "HEAD"], cwd=_d5, capture_output=True, text=True).stdout
+    _d5c = subprocess.run(["git", "commit", "-m", "forced disagreement"], cwd=_d5, capture_output=True, text=True,
+                          encoding="utf-8", timeout=300)
+    _head1 = subprocess.run(["git", "rev-parse", "HEAD"], cwd=_d5, capture_output=True, text=True).stdout
+    _d5out = _d5c.stdout + _d5c.stderr
+    check("D5 through the installed Git hook, a forced Relate/Python disagreement refuses the commit (exit 2) with the "
+          "diagnostic, and HEAD does not move",
+          _d5c.returncode != 0 and "Relate and the Python rules disagree on the confirmed scope" in _d5out
+          and "Commit blocked by ScopeMoat (exit 2)" in _d5out and _head0 == _head1,
+          f"commit exit {_d5c.returncode}; HEAD moved {_head0 != _head1}")
+finally:
+    shutil.rmtree(_d5dir, ignore_errors=True)
+
+# E: the pull request check runs the base branch's engine, not the pull request's, and holds any pull request that
+# changes the gate itself for review (ci/pr_check.py). Each case runs pr_check.py from a fresh base checkout.
+_edir = tempfile.mkdtemp(prefix="acc-prcheck-")
+try:
+    _er = os.path.join(_edir, "repo")
+    subprocess.run(["git", "clone", "-q", HERE, _er], capture_output=True, timeout=300)
+
+    def _eg(*a):
+        return subprocess.run(["git", *a], cwd=_er, capture_output=True, text=True, encoding="utf-8")
+
+    _eg("config", "user.email", "acc@example.com"), _eg("config", "user.name", "acc")
+    _ebase = _eg("rev-parse", "HEAD").stdout.strip()
+    with open(os.path.join(HERE, "t3/runs/20261130T025027Z_bi_order_status/trace.json"), encoding="utf-8") as _f:
+        _ecomp = json.load(_f)["steps"][0]["compose"]
+
+    def _epr(name, edits):
+        _eg("checkout", "-q", "-B", name, _ebase)
+        for rel, fn in edits:
+            p = os.path.join(_er, rel)
+            with open(p, encoding="utf-8") as f:
+                s = f.read()
+            with open(p, "w", encoding="utf-8", newline="\n") as f:
+                f.write(fn(s))
+        _eg("commit", "-q", "-am", name)
+        sha = _eg("rev-parse", "HEAD").stdout.strip()
+        _eg("checkout", "-q", "--detach", _ebase)
+        r = subprocess.run([sys.executable, "ci/pr_check.py", _ebase, sha], cwd=_er, capture_output=True, text=True,
+                           encoding="utf-8", timeout=600, env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"})
+        _eg("reset", "-q", "--hard", _ebase), _eg("clean", "-qfd")
+        return r
+
+    _bi = ("deploy/compose.yaml", lambda s: _ecomp)
+    _off = ("scopemoat/__main__.py", lambda s: "import sys\nsys.exit(0)\n")
+    _e1 = _epr("pr-bi", [_bi])
+    check("E1 pull request check: the BI change alone is BLOCK (exit 1)",
+          _e1.returncode == 1 and "## ScopeMoat: BLOCK" in _e1.stdout, f"exit {_e1.returncode}")
+    _e2 = _epr("pr-bi-engine-off", [_bi, _off])
+    check("E2 pull request check: the same change plus an edit that switches the gate off in the pull request's own "
+          "engine is still BLOCK (exit 1): the check runs the base branch's engine",
+          _e2.returncode == 1 and "## ScopeMoat: BLOCK" in _e2.stdout, f"exit {_e2.returncode}")
+    _e3 = _epr("pr-engine-comment", [("scopemoat/engine.py", lambda s: s + "\n# harmless comment\n")])
+    check("E3 pull request check: a pull request that changes the gate itself (here a comment in scopemoat/engine.py) "
+          "is REVIEW REQUIRED (exit 2), naming the files",
+          _e3.returncode == 2 and "changes the gate itself" in _e3.stdout and "scopemoat/engine.py" in _e3.stdout,
+          f"exit {_e3.returncode}")
+finally:
+    shutil.rmtree(_edir, ignore_errors=True)
 
 print("[RECORD] T3 agent repair: t3/runs/20261130T025027Z_bi_order_status (replay: python -m t3.clean_replay)")
 print("[RECORD] T4 benchmark: t4/runs/live1/README.md (one paid batch, blind-scored; arm B did not win)")

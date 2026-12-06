@@ -123,9 +123,9 @@ def build(write=True):
         ]
     finally:
         reach.Provider.__call__ = orig
-    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True,
-                            text=True).stdout.strip() or "unknown"
-    data = {"schema": 1, "commit": commit, "engine": gate.engine_label(),
+    # No commit stamp: HEAD at export time is always the parent of the commit that contains the export, so it
+    # misled readers. The engine label (rules file and its sha256) and --check are the provenance.
+    data = {"schema": 1, "engine": gate.engine_label(),
             "store_sha256": store.sha256(STORE), "relate_db": "1.4.0", "scenarios": scenarios}
     text = json.dumps(data, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
     if write:
@@ -136,21 +136,20 @@ def build(write=True):
 
 
 def check():
-    """Exit 0 if explorer/data/scenarios.json matches what the engine at this checkout exports (the commit it
-    was recorded at may be an earlier one; everything else must be identical)."""
+    """Exit 0 if explorer/data/scenarios.json is identical to what the engine at this checkout exports."""
     _, _, fresh = build(write=False)
     try:
         committed = json.load(open(OUT, encoding="utf-8"))
     except (OSError, ValueError) as e:
         print(f"explorer data: cannot read {os.path.relpath(OUT, ROOT)}: {e}")
         return 1
-    fresh.pop("commit"), committed.pop("commit", None)
+    committed.pop("commit", None)  # exports made before v1.0.6 carried a commit stamp
     if fresh != committed:
         diff = [s["id"] for s, c in zip(fresh["scenarios"], committed.get("scenarios", [])) if s != c]
         print(f"explorer data: STALE (differs from the engine at this checkout: {', '.join(diff) or 'header'}); "
               "rerun python -m explorer.build_export")
         return 1
-    print("explorer data: current (identical to the engine's export at this checkout, apart from the recorded commit)")
+    print("explorer data: current (identical to the engine's export at this checkout)")
     return 0
 
 
@@ -160,7 +159,7 @@ if __name__ == "__main__":
     path, digest, data = build()
     states = sum(len(s["states"]) for s in data["scenarios"])
     print(f"wrote {os.path.relpath(path, ROOT)} (sha256 {digest}): {len(data['scenarios'])} scenarios, "
-          f"{states} Relate states, commit {data['commit']}")
+          f"{states} Relate states, engine {data['engine']}")
     for s in data["scenarios"]:
         print(f"  {s['id']}: {s['verdict']}; new paths: {', '.join(s['new']) or 'none'}; rows baseline "
               f"{len(s['states']['baseline']['rows'])}, candidate {len(s['states']['candidate']['rows'])}")

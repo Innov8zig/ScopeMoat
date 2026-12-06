@@ -30,12 +30,47 @@ ALLOWED_BUILD_KEYS = ("context", "dockerfile", "args", "target", "labels")
 
 
 class _StrictLoader(yaml.SafeLoader):
-    """SafeLoader that refuses duplicate mapping keys (YAML would keep only the last)."""
+    """SafeLoader that refuses duplicate mapping keys (YAML would keep only the last). YAML merge keys
+    (`<<: *anchor`) are expanded as Compose expands them: keys written in the mapping win over merged ones,
+    and the merged result goes through the same allowlist as any other key."""
+
+
+_MERGE_TAG = "tag:yaml.org,2002:merge"
+
+# Read plain words the way Docker Compose does: only true/false are booleans. PyYAML follows YAML 1.1, where
+# yes/no/on/off/y/n are booleans too, so a network named `no` would otherwise become False.
+_BOOL_TAG = "tag:yaml.org,2002:bool"
+_StrictLoader.yaml_implicit_resolvers = {
+    first: [(tag, regexp) for tag, regexp in resolvers if tag != _BOOL_TAG]
+    for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()}
+_StrictLoader.add_implicit_resolver(
+    _BOOL_TAG, __import__("re").compile(r"^(?:true|True|TRUE|false|False|FALSE)$"), list("tTfF"))
+
+
+# Unquoted scalars Docker Compose (YAML 1.2) reads as numbers where PyYAML (YAML 1.1) keeps text, such as 1e3.
+# Resolving them as floats here makes them non-string names, which Compose rejects too; quoted, they stay names.
+_StrictLoader.add_implicit_resolver(
+    "tag:yaml.org,2002:float",
+    __import__("re").compile(r"^[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)[eE][-+]?[0-9]+$"), list("-+0123456789."))
+
+
+def _name_ok(key):
+    return isinstance(key, str)
+
+
+def _compose_tag(loader, tag_suffix, node):
+    raise Unsupported(f"the Compose YAML tag !{tag_suffix} (line {node.start_mark.line + 1}) is not modeled; "
+                      "it changes how values merge across files")
+
+
+_StrictLoader.add_multi_constructor("!", _compose_tag)
 
 
 def _no_duplicates(loader, node, deep=False):
     seen = set()
     for key_node, _ in node.value:
+        if key_node.tag == _MERGE_TAG:
+            continue  # expanded by SafeLoader.construct_mapping (flatten_mapping) below
         key = loader.construct_object(key_node, deep=deep)
         if key in seen:
             raise ComposeError(f"duplicate key '{key}' at line {key_node.start_mark.line + 1}; "
@@ -68,6 +103,10 @@ def _load(text):
         raise ComposeError("compose.yaml must be a mapping (an empty file is not a compose file)")
     if not isinstance(doc.get("services"), dict):
         raise ComposeError("top-level services must be present and be a mapping")
+    for section in ("services", "networks"):
+        bad = [k for k in (doc.get(section) or {}) if not _name_ok(k)] if isinstance(doc.get(section), dict) else []
+        if bad:
+            raise ComposeError(f"non-string key in {section}: {bad[0]!r} (Docker Compose rejects it too; quote the name)")
     for name, svc in doc["services"].items():
         if not isinstance(svc, dict):
             raise ComposeError(f"service '{name}' must be a mapping, not {type(svc).__name__}")
@@ -112,6 +151,8 @@ def memberships(text):
         if attached in (None, [], {}):
             attached = ["default"]  # compose attaches services with no or empty networks to default
         if isinstance(attached, dict):
+            if not all(_name_ok(n) for n in attached):
+                raise ComposeError(f"service '{name}': non-string network name (quote it)")
             for net, opts in attached.items():
                 if opts not in (None, {}):
                     raise Unsupported(f"service '{name}' sets options on network '{net}', which are not modeled")

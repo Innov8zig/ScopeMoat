@@ -1,15 +1,21 @@
 """Transit reachability decided by Relate (Cypher), for the v5 rule R4/R4R on known facts.
 
 The v5 rules (rules_v5.py) put a system in scope through R4/R4R when, on recorded evidence alone, it can open
-traffic toward a neighbour that forwards it, hop by hop, into the CDE. Since Nov 30 the known-facts version of
-that rule is not computed in Python. For the baseline and for the candidate (baseline with the change applied),
-this module writes the per-direction evidence into the Relate working copy inside a transaction that is always
-rolled back, then asks Relate one Cypher question:
+traffic toward a neighbour that forwards it, hop by hop, into the CDE. For the known-facts case (best case, no
+resolved facts), this module's Cypher answer supplies the R4/R4R members and the paths the verdict shows
+(rules_v5.scope_of called with a Provider). For the baseline and for the candidate (baseline with the change
+applied), this module writes the per-direction evidence into the Relate working copy inside a transaction that
+is always rolled back, then asks Relate one Cypher question:
 
     which systems outside the current scope reach a CDE system over eligible hops, and by which path?
 
 Python then applies the existing policy to Relate's answer (a system the candidate reaches and the baseline
-does not enters scope: BLOCK). Relate finds the path; Python never recomputes it.
+does not enters scope: BLOCK). Python computes transit paths itself in three cases only, none of which replaces
+Relate's rows: (1) the independent second opinion on the same known facts (rules_v5.evaluate calls scope_of
+without a Provider; only its classes are compared with Relate's, and its paths are not shown); (2) the worst
+case, with missing evidence treated as open (scope_of(worst=True), behind UNRESOLVED); (3) the resolved-fact
+witness searches behind REVIEW REQUIRED (rules_v5._witnesses; the route in an [RD] line comes from Python).
+Every row Relate returns is schema-checked here (Provider._validate) before it is used.
 
 Evidence written per direction x -> y (one REACH relationship, rid "x->y"), taken from the v5 model unchanged:
   seg     none | restricted | missing | validated     (direction-aware: per-initiator evidence, flat zones, flows)

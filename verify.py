@@ -312,16 +312,21 @@ def main():
     before = tracked_changes()
     print(f"ScopeMoat verify: {len(CHECKS)} checks, Python {sys.version.split()[0]}, {sys.platform}")
     failed = 0
+    optional = {"PASS": 0, "FAIL": 0, "SKIPPED": 0}
     for name, required, fn in CHECKS:
         ok, detail, secs = fn()
         tag = "SKIPPED" if ok is None else ("PASS" if ok else "FAIL")
         if ok is False and required:
             failed += 1
+        if not required:
+            optional[tag] += 1
         print(f"[{tag}] {name} ({secs:.1f} s): {detail}")
     after = tracked_changes()
     if before is not None and after is not None and after != before:
         failed += 1
         print("[FAIL] Tracked files changed during verification: " + "; ".join(after))
+    print(f"optional checks (browser parity, MCP; not counted below): {optional['PASS']} PASS, "
+          f"{optional['FAIL']} FAIL, {optional['SKIPPED']} SKIPPED")
     print(f"verify: {'PASS' if not failed else 'FAIL'} ({failed} failed). Scoping aid on the modeled graph only, "
           "not a QSA assessment; Brightline data fictional.")
     return 0 if not failed else 1

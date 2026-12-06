@@ -82,8 +82,9 @@ def plan():
 def known_scope(m):
     """{'cde': set, 'other': set, 'transit': {system: path}} on recorded facts, computed by Relate queries."""
     data = inputs(m)
-    c = relate.connect(":memory:")
+    c = None
     try:
+        c = relate.connect(":memory:")
         for q, k in LOAD:
             c.execute(q, {k: data[k]})
         chd = {r["system"] for r in c.execute(R1_QUERY)}
@@ -97,8 +98,13 @@ def known_scope(m):
         transit = {r["system"]: r["path"] for r in c.execute(reach.PATH_QUERY % {"max_hops": data["max_hops"]},
                    {"eligible": list(reach.ELIGIBLE), "policy": m.policy, "skip": skip})}
         return {"cde": cde, "other": other | set(transit), "transit": transit}
+    except Unavailable:
+        raise
+    except Exception as e:  # any Relate failure: fail closed to REVIEW REQUIRED, as reach.Provider does
+        raise Unavailable(f"Relate query failed computing the confirmed scope: {type(e).__name__}: {e}") from e
     finally:
-        c.close()
+        if c is not None:
+            c.close()
 
 
 def classes(m, worst):

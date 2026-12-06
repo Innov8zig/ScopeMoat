@@ -150,16 +150,24 @@ IDENTITY_QUERIES = (
 )
 
 
-def graph_identity(conn):
-    """Fingerprint of the graph a connection actually holds (systems, links, flows, security relations, baseline
-    node), read with Cypher. Independent of the temporary REACH evidence: computed before anything is written."""
+def graph_rows(conn):
+    """The graph a connection actually holds, as [a, type, b, properties] rows (systems, links, flows, security
+    relations, baseline node), read with Cypher and sorted. Independent of the temporary REACH evidence."""
     rows = []
     for q in IDENTITY_QUERIES:
         for r in conn.execute(q):
             p = {k: v for k, v in (r["p"] or {}).items() if not k.startswith("reach_")}
             rows.append([r["a"], r["t"], r["b"], sorted(p.items())])
-    blob = json.dumps(sorted(rows, key=lambda x: json.dumps(x, sort_keys=True, default=str)), sort_keys=True, default=str)
-    return hashlib.sha256(blob.encode()).hexdigest()[:16]
+    return sorted(rows, key=lambda x: json.dumps(x, sort_keys=True, default=str))
+
+
+def identity_of(rows):
+    return hashlib.sha256(json.dumps(rows, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
+def graph_identity(conn):
+    """Fingerprint of the graph a connection actually holds (graph_rows). Computed before anything is written."""
+    return identity_of(graph_rows(conn))
 
 
 def token(state, rows, cde, skip, policy):

@@ -897,6 +897,12 @@ try:
                                                  "bad_value:2")
     check("I13 a wrong segmentation value in Relate's link read while judging is REVIEW REQUIRED (exit 2), never PASS",
           _code13 == 2, f"exit {_code13}: {_v13[:90]}")
+    # I14 (v1.0.14): on the commit gate's own path (pre-commit hook and PR check), a failing Relate query before the
+    # engine runs is REVIEW REQUIRED, not ERROR (v1.0.12 stopped with ERROR, exit 3, at gate.py's known-service query).
+    _gate_demo = _rf.gate_cases()[0]
+    _code14, _v14, _, _, _, _out14 = _rf.run_matching(_gate_demo, "MATCH (s:System) RETURN s.name AS n", "raise", occurrence=1)
+    check("I14 a failing Relate query on the commit gate's path is REVIEW REQUIRED (exit 2), not ERROR",
+          _code14 == 2 and "Relate could not read the baseline for this commit" in _out14, f"exit {_code14}: {_v14[:90]}")
     check("I12 a duplicated Relate row while judging is REVIEW REQUIRED (exit 2), not ERROR",
           _code == 2 and "answered differently than when the store was opened" in _out, f"exit {_code}: {_v[:90]}")
 

@@ -279,6 +279,16 @@ def _parity():
     return code == 0, short(line_with(out, "Parity:")) or short(out.strip()[-120:]), s
 
 
+@check("Browser explorer: each state holds exactly the two graphs the gate queried (path query and class queries, every node and relationship)", required=False)
+def _same_graph():
+    if no_git():
+        return None, NO_GIT_MSG, 0.0
+    if not shutil.which("node"):
+        return None, "Node.js not found; run `python -m explorer.same_graph` where Node is installed", 0.0
+    code, out, s = run([PY, "-m", "explorer.same_graph"], 300)
+    return code == 0, short(line_with(out, "same graph:")) or short(out.strip()[-120:]), s
+
+
 @check("Browser scope page: its data is current with the engine at this checkout")
 def _classes_data():
     code, out, s = run([PY, "-m", "explorer.build_classes", "--check"], 300)

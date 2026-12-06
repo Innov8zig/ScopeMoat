@@ -9,7 +9,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const engineHash = () => ((data.engine || "").match(/sha256 ([0-9a-f]{12})/) || [, "unknown"])[1];
 const TAB = { proposal: "1. Proposed change", repair: "2. Agent's repair", review: "3. Missing evidence (segmented variant)" };
 
-let data, current, live = null;
+let data, current, live = null, liveClass = null;
 
 function verdictClass(v) { return v.startsWith("BLOCK") ? "BLOCK" : v.startsWith("PASS") ? "PASS" : "REVIEW"; }
 
@@ -88,7 +88,7 @@ function drawGraph(s) {
 
 function show(id) {
   current = data.scenarios.find((s) => s.id === id);
-  live = null;
+  live = null; liveClass = null;
   document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", t.dataset.id === id));
   const v = current.output.find((l) => l.startsWith("VERDICT:")) || current.verdict;
   $("verdict").innerHTML = `${esc(v.replace(/^VERDICT:\s*/, ""))}`;
@@ -142,9 +142,11 @@ function explore(name) {
 }
 
 function runCypher() {
-  const { db } = ensureLive();
+  const classes = $("cygraph").value === "classes";
+  if (classes && !liveClass) liveClass = loadState(RelateDb, current.states.candidate, "class_graph");
+  const { db } = classes ? liveClass : ensureLive();
   let env;
-  try { env = JSON.parse(db.execute($("cypher").value, null)); } catch (e) { $("cyout").innerHTML = `<p class="bad">${esc(e.message)}</p>`; live = null; return; }
+  try { env = JSON.parse(db.execute($("cypher").value, null)); } catch (e) { $("cyout").innerHTML = `<p class="bad">${esc(e.message)}</p>`; if (classes) liveClass = null; else live = null; return; }
   if (env.error) { $("cyout").innerHTML = `<p class="bad">${esc(env.error)}</p>`; return; }
   const cols = env.columns;
   $("cyout").innerHTML = `<p class="note">${env.rows.length} rows, ${env.elapsed_ms.toFixed(1)} ms</p><table><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>` +

@@ -1029,8 +1029,8 @@ try:
           and not any("Relate" in p for p in _er.problems),
           f"verdict {_er.verdict if _er else None} (from the other v5 rules); error {(getattr(_er, 'reach', None) or {}).get('error', '?')}")
 
-    # K6: data dependency at the gate boundary. (a) Python transit disabled: the BLOCK and its path still come
-    # from Relate. (b) Relate's answer replaced by an empty one: BI no longer enters scope through R4/R4R.
+    # K6: data dependency at the gate boundary. (a) Python's own transit search disabled: Relate alone cannot
+    # BLOCK. (b) Relate's path query answers nothing: Python alone cannot BLOCK. Both are REVIEW (v1.0.5).
     def _judge_blocked():
         c = store.open_baseline(STORE)[0]
         try:
@@ -1049,12 +1049,13 @@ try:
         _no_cy = _judge_blocked()
     finally:
         _reach.PATH_QUERY = _orig_q
-    check("K6 the verdict depends on Relate's answer: with Python's transit table disabled the BLOCK and path stand; "
-          "with Relate's answer emptied, BI does not enter scope",
-          _no_py.verdict == BLOCK and _no_py.entered_scope.get("bi-dashboards") is not None
-          and _no_py.entered_scope["bi-dashboards"].path == ["bi-dashboards", "orders-api", "checkout-api"]
-          and "bi-dashboards" not in _no_cy.entered_scope and (getattr(_no_cy, "reach", None) or {}).get("error", "x") is None,
-          f"python off: {_no_py.verdict} {list(_no_py.entered_scope)}; relate empty: {_no_cy.verdict} {list(_no_cy.entered_scope)}")
+    # v1.0.5: both opinions are required. Either side alone cannot BLOCK or PASS the BI change.
+    check("K6 both opinions are required: with Python's own transit search disabled, or with Relate's path query "
+          "emptied, the BI change is REVIEW REQUIRED naming bi-dashboards, never BLOCK or PASS on one side alone",
+          _no_py.verdict == REVIEW and any("bi-dashboards: Relate OTHER, Python OUT" in p for p in _no_py.problems)
+          and _no_cy.verdict == REVIEW and any("bi-dashboards: Relate OUT, Python OTHER" in p for p in _no_cy.problems)
+          and "bi-dashboards" not in (getattr(_no_cy, "entered_scope", None) or {}),
+          f"python off: {_no_py.verdict} {_no_py.problems[:1]}; relate empty: {_no_cy.verdict} {_no_cy.problems[:1]}")
 
     # K9-K12: ChatGPT review of b63611d (Nov 30)
     def _mini(g, name):
@@ -1201,7 +1202,7 @@ try:
         if _row["system"] == "bi-dashboards":
             _row["path"] = ["bi-dashboards", "relate-said-this", "checkout-api"]
     _m8b = _pic.mermaid(_r8b, _ops8) or ""
-    _m8c = _pic.mermaid(_no_cy, _ops8) or ""
+    _m8c = _pic.mermaid(_er, []) or ""  # a successful query with no new reachability (K5)
     # names that differ only in punctuation keep distinct nodes: a-b -> a_b -> b is drawn as two nodes, not a self-loop
     _g8 = {"description": "K8", "graph": {"systems": [
         {"name": n, "zone": z, "stores_pan": p, "processes_pan": p}
@@ -1882,6 +1883,51 @@ try:
           f"commit exit {_d5c.returncode}; HEAD moved {_head0 != _head1}")
 finally:
     shutil.rmtree(_d5dir, ignore_errors=True)
+
+# D6-D8 (v1.0.5): the second opinion is independent of Relate. A consistent wrong Relate transit answer (the class
+# queries and the path rows both wrong, so they agree with each other) is caught only by ScopeMoat's own Python
+# transit search. On v1.0.4 the same injected addition gave BLOCK with 2 systems (the Python side reused Relate's
+# path query), and the omission was held only by the worst case.
+_d6 = _force("transit-drop", "check", "graph/brightline.rl", "changes/bi_to_orders.json")
+check("D6 independent Python transit: Relate's transit rows omit bi-dashboards in every answer; the gate is REVIEW "
+      "REQUIRED (exit 2) because Python's own search still finds it",
+      _d6.returncode == 2 and "Relate and the Python rules disagree on the confirmed scope" in _d6.stdout
+      and "changed bi-dashboards: Relate OUT, Python OTHER" in _d6.stdout, f"exit {_d6.returncode}")
+_d7 = _force("transit-add", "check", "graph/brightline.rl", "changes/bi_to_orders.json")
+check("D7 independent Python transit: Relate's transit answer adds wiki consistently (class queries and path rows); "
+      "the gate is REVIEW REQUIRED (exit 2) because Python's own search does not find it",
+      _d7.returncode == 2 and "Relate and the Python rules disagree on the confirmed scope" in _d7.stdout
+      and "changed wiki: Relate OTHER, Python OUT" in _d7.stdout, f"exit {_d7.returncode}")
+for _mode, _who in (("transit-drop", "changed bi-dashboards: Relate OUT, Python OTHER"),
+                    ("transit-add", "changed wiki: Relate OTHER, Python OUT")):
+    _d8dir = tempfile.mkdtemp(prefix="acc-force-transit-")
+    try:
+        _d8 = os.path.join(_d8dir, "repo")
+        subprocess.run(["git", "clone", "-q", HERE, _d8], capture_output=True, timeout=300)
+        for _k, _v in (("user.email", "acc@example.com"), ("user.name", "acc")):
+            subprocess.run(["git", "config", _k, _v], cwd=_d8, capture_output=True)
+        subprocess.run([sys.executable, "-m", "scopemoat", "install-hook"], cwd=_d8, capture_output=True, timeout=120)
+        _hp = os.path.join(_d8, ".git", "hooks", "pre-commit")
+        with open(_hp, encoding="utf-8") as _f:
+            _hook = _f.read()
+        with open(_hp, "w", encoding="utf-8", newline="\n") as _f:
+            _f.write(_hook.replace("-m scopemoat gate", f"-m experiments.force_relate {_mode} -- gate"))
+        with open(os.path.join(HERE, "t3/runs/20261130T025027Z_bi_order_status/trace.json"), encoding="utf-8") as _f:
+            _comp = json.load(_f)["steps"][0]["compose"]
+        with open(os.path.join(_d8, "deploy", "compose.yaml"), "w", encoding="utf-8", newline="\n") as _f:
+            _f.write(_comp)
+        subprocess.run(["git", "add", "deploy/compose.yaml"], cwd=_d8, capture_output=True)
+        _h0 = subprocess.run(["git", "rev-parse", "HEAD"], cwd=_d8, capture_output=True, text=True).stdout
+        _c = subprocess.run(["git", "commit", "-m", f"forced {_mode}"], cwd=_d8, capture_output=True, text=True,
+                            encoding="utf-8", timeout=300)
+        _h1 = subprocess.run(["git", "rev-parse", "HEAD"], cwd=_d8, capture_output=True, text=True).stdout
+        _out = _c.stdout + _c.stderr
+        check(f"D8 through the installed Git hook, {_mode} is REVIEW REQUIRED (exit 2), names the mismatch, and HEAD "
+              "does not move",
+              _c.returncode != 0 and _who in _out and "Commit blocked by ScopeMoat (exit 2)" in _out and _h0 == _h1,
+              f"commit exit {_c.returncode}; HEAD moved {_h0 != _h1}")
+    finally:
+        shutil.rmtree(_d8dir, ignore_errors=True)
 
 # E: the pull request check runs the base branch's engine, not the pull request's, and holds any pull request that
 # changes the gate itself for review (ci/pr_check.py). Each case runs pr_check.py from a fresh base checkout.

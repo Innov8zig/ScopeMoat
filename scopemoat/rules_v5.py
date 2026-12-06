@@ -276,8 +276,9 @@ def scope_of(m, worst, extra=None, transit=None):
 
 
 def _python_transit(m, scope, cde, d, nbrs, possible, label, leaving):
-    """v5 transit (R4/R4R) computed in Python: used for the worst case and for resolved-fact searches (REVIEW).
-    The known-facts case in evaluate() asks Relate instead (scopemoat/reach.py)."""
+    """v5 transit (R4/R4R) computed in Python: used for the worst case, for resolved-fact searches (REVIEW), and
+    since v1.0.5 as the independent second opinion on the known-facts case, which evaluate() also asks Relate for
+    (scopemoat/reach.py, scopemoat/relate_scope.py)."""
     relay = m.directions()[1]
     # C2b: nxt[(n, u, t)] set if n forwards traffic that entered from u labelled t onward to the CDE; fixed point
     labels = {"any", "unknown"} | {v["op"] for v in d.values()} | {o for r in relay.values() for o in r["ops"]}
@@ -1205,7 +1206,7 @@ def evaluate(conn, ops, replaces=None):
         return r
     # Confirmed scope from Relate: every in-scope class on recorded facts, computed by Cypher
     # (scopemoat/relate_scope.py), before and after the change. The BLOCK sets below come from Relate's rows;
-    # the Python rules (bb, ab) recompute them independently. Any disagreement fails closed to REVIEW.
+    # the Python rules recompute them independently (ib, ia below). Any disagreement fails closed to REVIEW.
     try:
         kb, ka = relate_scope.known_scope(before), relate_scope.known_scope(after)
     except relate_scope.Unavailable as e:
@@ -1216,9 +1217,15 @@ def evaluate(conn, ops, replaces=None):
         return r
     def _relate_class(k):
         return {n: ("CDE" if n in k["cde"] else "OTHER") for n in k["cde"] | k["other"]}
+
+    def _py_class(sc):
+        return {n: ("CDE" if f.category == "CDE" else "OTHER") for n, f in sc.items()}
     rel_b, rel_a = _relate_class(kb), _relate_class(ka)
-    py_b = {n: ("CDE" if f.category == "CDE" else "OTHER") for n, f in bb.items()}
-    py_a = {n: ("CDE" if f.category == "CDE" else "OTHER") for n, f in ab.items()}
+    # The second opinion is independent of Relate: every class, transit (R4/R4R) included, from ScopeMoat's own
+    # Python search on the same recorded facts, with no Relate query and no Relate rows (v1.0.5). bb/ab keep
+    # Relate's paths as the evidence the verdict shows.
+    ib, ia = scope_of(before, False), scope_of(after, False)
+    py_b, py_a = _py_class(ib), _py_class(ia)
     if rel_b != py_b or rel_a != py_a:
         diff = [f"{tag} {n}: Relate {rel.get(n, 'OUT')}, Python {py.get(n, 'OUT')}"
                 for tag, rel, py in (("baseline", rel_b, py_b), ("changed", rel_a, py_a))
@@ -1226,6 +1233,16 @@ def evaluate(conn, ops, replaces=None):
         r = Result(E.REVIEW, "Relate and the Python rules disagree on the confirmed scope", problems=diff, notes=notes)
         r.reductions, r.review_groups, r.review_detail, r.basis_removed = [], {}, {}, {}
         r.reach = {"baseline": rb.record, "candidate": ra.record, "new": {}, "error": "relate/python disagreement"}
+        return r
+    # Relate's path rows (reach.Provider) must give the same classes as Relate's class queries (relate_scope).
+    if _py_class(bb) != rel_b or _py_class(ab) != rel_a:
+        diff = [f"{tag} {n}: class queries {rel.get(n, 'OUT')}, path rows {pr.get(n, 'OUT')}"
+                for tag, rel, pr in (("baseline", rel_b, _py_class(bb)), ("changed", rel_a, _py_class(ab)))
+                for n in sorted(set(rel) | set(pr)) if rel.get(n) != pr.get(n)]
+        r = Result(E.REVIEW, "Relate's class queries and its path rows disagree on the confirmed scope",
+                   problems=diff, notes=notes)
+        r.reductions, r.review_groups, r.review_detail, r.basis_removed = [], {}, {}, {}
+        r.reach = {"baseline": rb.record, "candidate": ra.record, "new": {}, "error": "relate class/path disagreement"}
         return r
     bw, aw = scope_of(before, True), scope_of(after, True)
     cb = {n: (("CDE" if bb[n].category == "CDE" else "OTHER") if n in bb else ("UNRESOLVED" if n in bw else "OUT")) for n in before.zone}

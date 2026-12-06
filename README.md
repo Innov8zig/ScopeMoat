@@ -124,7 +124,7 @@ Records under `blind/`, `t3/runs/`, `t4/runs/` and `provider_reference/results/`
 
 - Claude (Anthropic) helped write and test the code and the documents. claude-sonnet-5-5 is the coding agent under test in `t3/`, `t4/` and `t5/`.
 - ChatGPT (OpenAI) reviewed the engine and the Relate integration in hostile review rounds. Codex (OpenAI) independently re-ran the benchmark scorer's freeze candidates.
-- No model decides a verdict: Relate's Cypher computes the in-scope classes and paths, the Python rules recheck them, and Python handles unresolved evidence.
+- No model decides a verdict: Relate's Cypher computes the in-scope classes and paths, Python independently recomputes the confirmed classes and validates Relate's path rows, and Python handles unresolved evidence.
 
 ## License and notices
 

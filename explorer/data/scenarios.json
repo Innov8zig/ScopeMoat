@@ -1,5 +1,4 @@
 {
- "commit": "4fa3a78",
  "engine": "scopemoat/engine.py (committed; rules v5: scopemoat/rules_v5.py sha256 4397ba00a496)",
  "relate_db": "1.4.0",
  "scenarios": [

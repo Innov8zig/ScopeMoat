@@ -6,6 +6,7 @@ const ZONE_LABEL = { office: "office", marketing: "marketing", analytics: "analy
                      app: "applications", dmz: "DMZ", cde: "CDE" };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const engineHash = () => ((data.engine || "").match(/sha256 ([0-9a-f]{12})/) || [, "unknown"])[1];
 const TAB = { proposal: "1. Proposed change", repair: "2. Agent's repair", review: "3. Missing evidence (segmented variant)" };
 
 let data, current, live = null;
@@ -93,7 +94,7 @@ function show(id) {
   $("verdict").innerHTML = `${esc(v.replace(/^VERDICT:\s*/, ""))}`;
   $("verdict").style.color = { BLOCK: "var(--block)", PASS: "var(--pass)", REVIEW: "var(--review)" }[verdictClass(current.verdict)];
   $("output").textContent = current.output.filter((l) => !l.startsWith("Coverage:")).join("\n");
-  $("cmd").textContent = `Recorded from: ${current.command} (exported at commit ${data.commit}).`;
+  $("cmd").textContent = `Recorded from: ${current.command} (engine ${engineHash()}).`;
   $("query").textContent = current.states.candidate.query;
   $("params").textContent = "params: " + JSON.stringify(current.states.candidate.params);
   $("runout").innerHTML = ""; $("cyout").innerHTML = ""; $("sysout").textContent = "Click a system in the picture."; $("sysTitle").textContent = "Explore a system";
@@ -158,7 +159,7 @@ async function main() {
     $("provenance").innerHTML = `<span class="bad">Could not start Relate in this browser: ${esc(e.message)}.</span> Open this page over http(s) (for example GitHub Pages, or <code>python -m http.server</code> in the repo and visit /explorer/), not as a local file.`;
     return;
   }
-  $("provenance").textContent = `Relate WebAssembly 1.4.0 loaded. Scenarios exported from the engine at commit ${data.commit} (python -m explorer.build_export --check confirms they still match the engine at any later commit); store sha256 ${data.store_sha256.slice(0, 12)}; engine ${data.engine}.`;
+  $("provenance").textContent = `Relate WebAssembly 1.4.0 loaded. Scenarios exported from the engine with rules sha256 ${engineHash()} (python -m explorer.build_export --check confirms they match the engine at any checkout); store sha256 ${data.store_sha256.slice(0, 12)}; engine ${data.engine}.`;
   $("tabs").innerHTML = data.scenarios.map((s) => `<button class="tab" role="tab" data-id="${s.id}">${esc(TAB[s.id] || s.title)}<span class="tag ${verdictClass(s.verdict)}">${esc(verdictClass(s.verdict))}</span></button>`).join("");
   document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => show(t.dataset.id)));
   $("run").disabled = false; $("cy").disabled = false;

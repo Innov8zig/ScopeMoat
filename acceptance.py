@@ -311,6 +311,7 @@ import hashlib  # noqa: E402
 import shutil  # noqa: E402
 import tempfile  # noqa: E402
 from scopemoat import store  # noqa: E402
+from scopemoat import compose  # noqa: E402
 
 STORE = os.path.join(HERE, "graph", "brightline.rl")
 
@@ -415,6 +416,17 @@ store.build(GATE_STORE, overrides={("checkout-api", "orders-api"): "validated"},
 
 
 GATE_OUTPUTS = []  # every gate run in this file, for J5's universal labelling check
+
+
+def clone_here(dest):
+    """A Git repository at dest holding this checkout: a git clone, or, from a copy with no .git (a ZIP or
+    release-archive download), the files copied into a new repository with one commit."""
+    if os.path.exists(os.path.join(HERE, ".git")):
+        subprocess.run(["git", "clone", "-q", HERE, dest], capture_output=True, timeout=300)
+        return
+    shutil.copytree(HERE, dest, ignore=shutil.ignore_patterns("__pycache__", ".venv", "venv"))
+    for args in (["init", "-q"], ["add", "-A"], [*GIT_ID, "commit", "-q", "--no-verify", "-m", "snapshot"]):
+        subprocess.run(["git", *args], cwd=dest, capture_output=True, timeout=300)
 
 
 class Repo:
@@ -794,6 +806,59 @@ try:
     code, out = nul.gate()
     check("I6 staged empty compose.yaml (file present, no content): ERROR",
           code == 3 and "must be a mapping" in out, f"exit {code}")
+
+    # I8 (v1.0.6): YAML merge keys (`<<: *anchor`) are expanded the way Docker Compose expands them (checked
+    # against `docker compose config`), instead of failing as unreadable YAML (ERROR exit 3).
+    BI = "    image: brightline/bi:5.3\n    networks: [bi-net]\n"
+    mrg = Repo(); repos.append(mrg)
+    mrg.stage("x-checkout: &checkout\n  networks: [bi-net, checkout-net]\n" +
+              BASE_COMPOSE.replace(BI, "    image: brightline/bi:5.3\n    <<: *checkout\n"))
+    code, out = mrg.gate()
+    check("I8 a merge key that puts BI on checkout-net is judged like the direct edit (T2h): BLOCK, names bi-dashboards",
+          code == 1 and "bi-dashboards" in out and "VERDICT:  PASS" not in out, f"exit {code}")
+    mrg.stage("x-checkout: &checkout\n  networks: [bi-net, checkout-net]\n" +
+              BASE_COMPOSE.replace(BI, "    image: brightline/bi:5.3\n    <<: *checkout\n    networks: [bi-net]\n"))
+    code, out = mrg.gate()
+    check("I8 a key written in the service overrides the merged one, as in Compose: no change, PASS",
+          code == 0, f"exit {code}")
+    mrg.stage("x-host: &host\n  network_mode: host\n" +
+              BASE_COMPOSE.replace(BI, "    image: brightline/bi:5.3\n    networks: [bi-net]\n    <<: *host\n"))
+    code, out = mrg.gate()
+    check("I8 a merged key outside the allowlist (network_mode) is REVIEW REQUIRED, as if written directly",
+          code == 2 and "network_mode" in out, f"exit {code}")
+    mrg.stage(BASE_COMPOSE.replace(BI, "    image: brightline/bi:5.3\n    networks: [bi-net]\n    networks: [orders-db-net]\n    <<: {}\n"))
+    code, out = mrg.gate()
+    check("I8 a merge key does not mask a duplicate written key: still ERROR",
+          code == 3 and "duplicate key 'networks'" in out and "VERDICT:  PASS" not in out, f"exit {code}")
+
+    # I9 (v1.0.6): names read the way Docker Compose (YAML 1.2) reads them, found by
+    # experiments/compose_differential.py against `docker compose config`.
+    def _members(text):
+        try:
+            return compose.memberships(text)
+        except (compose.ComposeError, compose.Unsupported) as e:
+            return f"{type(e).__name__}: {e}"
+    _words = _members("services:\n  a: {image: a, networks: [no, off]}\n  b: {image: b, networks: [no]}\n"
+                      "networks:\n  no:\n  off:\n")
+    check("I9 networks named no and off are names, as in Compose (YAML 1.1 would read them as false): a and b share 'no'",
+          isinstance(_words, dict) and _words.get("no") == {"a", "b"} and _words.get("off") == {"a"}, str(_words))
+    _nums = [_members(f"services:\n  a: {{image: a, networks: {{{k}: {{}}}}}}\nnetworks:\n  {k}:\n") for k in ("1e3", "0123", "true")]
+    check("I9 network names Compose reads as numbers or booleans (1e3, 0123, true) are ERROR, as Compose rejects them",
+          all(isinstance(m, str) and m.startswith("ComposeError") and "non-string" in m for m in _nums), str(_nums))
+    tag = Repo(); repos.append(tag)
+    tag.stage(BASE_COMPOSE.replace(BI, "    image: brightline/bi:5.3\n    networks: !reset [bi-net]\n"))
+    code, out = tag.gate()
+    check("I9 Compose's !reset / !override merge tags are REVIEW REQUIRED naming the tag, never PASS",
+          code == 2 and "!reset" in out, f"exit {code}")
+    import shutil as _sh
+    if _sh.which("docker") and subprocess.run(["docker", "compose", "version"], capture_output=True).returncode == 0:
+        _df = subprocess.run([sys.executable, "-m", "experiments.compose_differential", "300", "7"], cwd=HERE,
+                             capture_output=True, text=True, timeout=600)
+        check("I9 differential: 300 generated Compose files (anchors, merge keys, overrides, YAML 1.1 words, tags) read "
+              "by the gate and by `docker compose config`: no file the gate reads differently from Compose",
+              _df.returncode == 0, (_df.stdout.splitlines() or ["no output"])[0], required=False)
+    else:
+        pending("I9 differential against docker compose config", "docker compose not installed")
 
     def note_only(repo):
         with open(os.path.join(repo.dir, "note.txt"), "w") as _n:
@@ -1857,7 +1922,7 @@ check("D4 Relate unavailable: REVIEW REQUIRED (exit 2), never PASS",
 _d5dir = tempfile.mkdtemp(prefix="acc-force-hook-")
 try:
     _d5 = os.path.join(_d5dir, "repo")
-    subprocess.run(["git", "clone", "-q", HERE, _d5], capture_output=True, timeout=300)
+    clone_here(_d5)
     for _k, _v in (("user.email", "acc@example.com"), ("user.name", "acc")):
         subprocess.run(["git", "config", _k, _v], cwd=_d5, capture_output=True)
     subprocess.run([sys.executable, "-m", "scopemoat", "install-hook"], cwd=_d5, capture_output=True, timeout=120)
@@ -1903,7 +1968,7 @@ for _mode, _who in (("transit-drop", "changed bi-dashboards: Relate OUT, Python 
     _d8dir = tempfile.mkdtemp(prefix="acc-force-transit-")
     try:
         _d8 = os.path.join(_d8dir, "repo")
-        subprocess.run(["git", "clone", "-q", HERE, _d8], capture_output=True, timeout=300)
+        clone_here(_d8)
         for _k, _v in (("user.email", "acc@example.com"), ("user.name", "acc")):
             subprocess.run(["git", "config", _k, _v], cwd=_d8, capture_output=True)
         subprocess.run([sys.executable, "-m", "scopemoat", "install-hook"], cwd=_d8, capture_output=True, timeout=120)
@@ -1934,7 +1999,7 @@ for _mode, _who in (("transit-drop", "changed bi-dashboards: Relate OUT, Python 
 _edir = tempfile.mkdtemp(prefix="acc-prcheck-")
 try:
     _er = os.path.join(_edir, "repo")
-    subprocess.run(["git", "clone", "-q", HERE, _er], capture_output=True, timeout=300)
+    clone_here(_er)
 
     def _eg(*a):
         return subprocess.run(["git", *a], cwd=_er, capture_output=True, text=True, encoding="utf-8")
@@ -1982,7 +2047,7 @@ finally:
 _qdir = tempfile.mkdtemp(prefix="acc-quirk1-")
 try:
     _qr = os.path.join(_qdir, "repo")
-    subprocess.run(["git", "clone", "-q", HERE, _qr], capture_output=True, timeout=300)
+    clone_here(_qr)
     with open(os.path.join(_qr, "deploy", "compose.yaml"), encoding="utf-8") as _f:
         _qs = _f.read()
     _qi = _qs.index("  bi-dashboards:")

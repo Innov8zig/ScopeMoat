@@ -1220,8 +1220,13 @@ def evaluate(conn, ops, replaces=None):
     try:
         E.validate_graph(conn)
         before = Model.from_conn(conn)
-    except ValueError:
-        raise  # an invalid graph is an input error (ERROR), as before
+    except ValueError as e:
+        from scopemoat import store
+        if conn not in store.VALIDATED:
+            raise  # an invalid graph is an input error (ERROR), as before
+        # this graph passed the same checks when the store was opened: Relate now answers differently
+        return Result(E.REVIEW, "Relate answered differently than when the store was opened and checked",
+                      problems=[f"{type(e).__name__}: {e}"], notes=notes)
     except Exception as e:  # any Relate failure reading the model: fail closed
         return Result(E.REVIEW, "Relate could not read the model for this change",
                       problems=[f"{type(e).__name__}: {e}"], notes=notes)

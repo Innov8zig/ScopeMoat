@@ -84,13 +84,14 @@
         <div id="sysout" class="note">Click a system in the picture.</div>
       </div>
       <div class="card">
-        <h2>Try your own Cypher (the REACH evidence graph, with the change)</h2>
+        <h2>Try your own Cypher (the graphs the gate queried, with the change)</h2>
         <textarea id="cypher">MATCH (s:System {name: 'bi-dashboards'})-[r:REACH]->(t:System)
 RETURN t.name AS to, r.seg AS segmentation, r.relay AS forwards, r.change AS added_by_change
 ORDER BY to</textarea>
+        <label class="note">Graph: <select id="cygraph"><option value="path">path query: the store copy plus REACH evidence</option><option value="classes">in-scope class queries: Relate's scope computation</option></select></label>
         <button class="run" id="cy" disabled>Run</button>
         <div id="cyout"></div>
-        <p class="note">This is the evidence the gate's query reads: System nodes (name, reach_cde) and per-direction REACH relationships (seg, relay, op, ops, change). Zones, links and data flows stay in graph/brightline.rl. Runs on a private in-memory copy in this tab; nothing is stored or sent anywhere.</p>
+        <p class="note">The gate asks Relate in two databases, and each choice above is the whole of one, as the gate held it when it ran its transit query. Path query: systems, links (CONNECTS_TO), data flows (SENDS), security relations (SECURES), the baseline and the per-direction REACH evidence (seg, relay, op, ops, change). In-scope class queries (these decide BLOCK or PASS): systems, data flows, security relations and the REACH evidence, with the CDE marked. <code>python -m explorer.same_graph</code> checks both against the gate's, node for node. Runs on a private in-memory copy in this tab; nothing is stored or sent anywhere.</p>
       </div>
       <div class="card">
         <h2>The query (exactly as the gate runs it)</h2>

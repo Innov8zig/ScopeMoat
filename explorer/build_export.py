@@ -22,6 +22,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
+import relate.connection  # noqa: E402
 from scopemoat import cli, gate, reach, store  # noqa: E402
 from scopemoat import rules_v5 as engine  # noqa: E402
 
@@ -46,6 +47,39 @@ def _capture():
     return orig
 
 
+GRAPH_NODES = "MATCH (n) RETURN id(n) AS i, labels(n) AS l, properties(n) AS p"
+GRAPH_RELS = "MATCH (a)-[r]->(b) RETURN id(a) AS a, id(b) AS b, type(r) AS t, properties(r) AS p"
+
+
+def _capture_graphs(graphs):
+    """Keep, for each transit query, the whole graph the connection held just before it ran: the store copy
+    reach.py queried (keyed by the ReachRevision token it wrote into that graph), and the in-memory database
+    relate_scope.known_scope computes the in-scope classes in (in call order: before, then after the change).
+    Wraps Connection.execute for one run only."""
+    orig = relate.connection.Connection.execute
+    marker = reach.PATH_QUERY.split("%")[0].strip()[:60]
+
+    def wrapped(self, q, *a, **k):
+        if isinstance(q, str) and q.strip().startswith(marker):
+            raw = list(orig(self, GRAPH_NODES))
+            index = {r["i"]: n for n, r in enumerate(sorted(raw, key=lambda r: json.dumps(
+                [sorted(r["l"]), dict(r["p"] or {})], sort_keys=True, default=str)))}
+            nodes = [None] * len(raw)
+            for r in raw:
+                nodes[index[r["i"]]] = {"labels": sorted(r["l"]), "p": dict(r["p"] or {})}
+            rels = sorted(({"a": index[r["a"]], "b": index[r["b"]], "t": r["t"], "p": dict(r["p"] or {})}
+                           for r in orig(self, GRAPH_RELS)), key=lambda e: json.dumps(e, sort_keys=True, default=str))
+            toks = [n["p"].get("token") for n in nodes if "ReachRevision" in n["labels"]]
+            if len(toks) == 1:
+                graphs[toks[0]] = {"nodes": nodes, "rels": rels}
+            elif not toks:  # relate_scope.known_scope's in-memory database: before, then after the change
+                graphs.setdefault("_classes", []).append({"nodes": nodes, "rels": rels})
+        return orig(self, q, *a, **k)
+
+    relate.connection.Connection.execute = wrapped
+    return orig
+
+
 def _graph(conn):
     systems = [dict(r["p"]) for r in conn.execute("MATCH (s:System) RETURN properties(s) AS p ORDER BY s.name")]
     links = [{"a": r["a"], "b": r["b"], "seg": r["seg"]} for r in conn.execute(
@@ -60,8 +94,9 @@ def _categories(found):
     return {n: f.category for n, f in (found or {}).items()}
 
 
-def _scenario(sid, title, command, run):
+def _scenario(sid, title, command, run, graphs):
     lines = []
+    graphs["_classes"] = []
     code, verdict, result, graph = run(lines.append)
     rec = result.reach if result is not None else None
     if not rec or rec.get("error") or not rec.get("baseline") or not rec.get("candidate"):
@@ -71,6 +106,12 @@ def _scenario(sid, title, command, run):
         r = rec[state]
         states[state] = {k: r[k] for k in ("revision", "graph_identity", "query", "params", "rows",
                                            "evidence", "cde", "systems")}
+        if r["revision"] not in graphs:
+            raise SystemExit(f"{sid}/{state}: no graph captured at the transit query")
+        states[state]["graph"] = graphs[r["revision"]]
+    if len(graphs["_classes"]) != 2:
+        raise SystemExit(f"{sid}: expected 2 class-query graphs (before, after), captured {len(graphs['_classes'])}")
+    states["baseline"]["class_graph"], states["candidate"]["class_graph"] = graphs["_classes"]
     return {"id": sid, "title": title, "command": command, "exit": code, "verdict": verdict, "output": lines,
             "before": _categories(result.before), "after": _categories(result.after),
             "new": sorted(rec["new"]), "graph": graph, "states": states}
@@ -107,22 +148,25 @@ def build(write=True):
             return cli.EXIT[result.verdict], result.verdict, result, graph
         return run
 
+    graphs = {}
     orig = _capture()
+    orig_exec = _capture_graphs(graphs)
     try:
         scenarios = [
             _scenario("proposal", "The proposed change: BI dashboards join the orders network",
                       "git commit (pre-commit hook) on the recorded proposal, replayed by t3.clean_replay",
-                      gate_run(proposal)),
+                      gate_run(proposal), graphs),
             _scenario("repair", "The agent's recorded repair: BI reads order status from the warehouse replica",
                       "git commit (pre-commit hook) on the recorded repair, replayed by t3.clean_replay",
-                      gate_run(repair)),
+                      gate_run(repair), graphs),
             _scenario("review", "Same change, forwarding facts not recorded: REVIEW REQUIRED",
                       "python -m scopemoat check fixtures/t1_segmented.json changes/bi_to_orders.json",
                       check_run(os.path.join(ROOT, "fixtures", "t1_segmented.json"),
-                                os.path.join(ROOT, "changes", "bi_to_orders.json"))),
+                                os.path.join(ROOT, "changes", "bi_to_orders.json")), graphs),
         ]
     finally:
         reach.Provider.__call__ = orig
+        relate.connection.Connection.execute = orig_exec
     # No commit stamp: HEAD at export time is always the parent of the commit that contains the export, so it
     # misled readers. The engine label (rules file and its sha256) and --check are the provenance.
     data = {"schema": 1, "engine": gate.engine_label(),

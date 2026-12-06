@@ -37,15 +37,15 @@ Use a full `git clone`: not `--depth 1`, and not a ZIP download. You need Python
 | 4. Check every claim | `.venv/bin/python verify.py` | `.\.venv\Scripts\python.exe verify.py` |
 | 5. Optional: Relate CLI 1.4.0 | `curl -sSfL https://relatedb.ai/install.sh \| bash`, then open a new terminal and run `relate --version` | `irm https://relatedb.ai/install.ps1 \| iex`, then open a new terminal and run `relate --version` |
 
-Without the Relate CLI: 20 PASS, 1 SKIPPED.<br>
-With it: 21 PASS.
+Without the Relate CLI: 21 PASS, 1 SKIPPED.<br>
+With it: 22 PASS.
 
-A shallow clone skips one agent-benchmark rescore. A ZIP download (no git) skips both agent rescores, the recorded-run replay and the explorer data check: 16 PASS, 4 SKIPPED with the Relate CLI, 15 PASS, 5 SKIPPED without it. Without Node.js, two browser checks print SKIPPED.
+A shallow clone skips one agent-benchmark rescore. A ZIP download (no git) skips both agent rescores, the recorded-run replay and the explorer data and same-graph checks: 17 PASS, 5 SKIPPED with the Relate CLI, 16 PASS, 6 SKIPPED without it. Without Node.js, three browser checks print SKIPPED.
 
 ## Explore it in Relate (no export, one command)
 
 - **With the Relate CLI:** `relate --database graph/brightline.rl --read-only "$(cat queries/card_data_reappears.cypher)"` (Windows: `relate --database graph\brightline.rl --read-only (Get-Content queries\card_data_reappears.cypher -Raw)`). **Without the CLI:** `.venv/bin/python -c "import relate; c=relate.connect('graph/brightline.rl', read_only=True); print(list(c.execute(open('queries/card_data_reappears.cypher').read())))"` (Windows: the same with `.\.venv\Scripts\python.exe`; keep the forward slashes inside the Python string). Expected: one row, `token-vault` -> `chargeback-tool`, "dispute handling, reads PAN", zone `cde`.
-- **No install:** the [browser explorer](https://innov8zig.github.io/ScopeMoat/explorer/)'s "Try your own Cypher" box, which runs Relate's WebAssembly build on the REACH evidence graph.
+- **No install:** the [browser explorer](https://innov8zig.github.io/ScopeMoat/explorer/)'s "Try your own Cypher" box, which runs Relate's WebAssembly build on the two graphs the gate queried, the path-query graph and the in-scope class graph (`python -m explorer.same_graph` checks both node for node).
 
 ## Try the gate yourself
 

@@ -11,6 +11,7 @@ instead of being skipped, so the engine never judges a partial graph.
 """
 import hashlib
 import os
+import weakref
 
 import relate
 
@@ -76,6 +77,11 @@ def _copy(src, dst):
         )
 
 
+# Working connections whose graph passed validate_graph when the store was opened. A later ValueError from the
+# same checks on one of these is Relate answering differently, not an invalid input (rules_v5.evaluate: REVIEW).
+VALIDATED = weakref.WeakSet()
+
+
 def open_baseline(path):
     """Return (in-memory working connection, info dict) for a stored baseline."""
     if not os.path.isfile(path):
@@ -95,9 +101,16 @@ def open_baseline(path):
             _copy(src, work)
             # the working copy must hold exactly the stored graph: two independent reads, one per connection
             from scopemoat import reach
-            if reach.graph_identity(src) != reach.graph_identity(work):
+            src_rows = reach.graph_rows(src)
+            if reach.identity_of(src_rows) != reach.graph_identity(work):
                 raise ValueError(f"{path}: the in-memory copy does not match the stored graph")
+            # the header read above must agree with the Baseline node in those rows
+            base = [dict(r[3]) for r in src_rows if r[1] == "Baseline"]
+            if len(base) != 1 or any(base[0].get(k) != meta[0][f] for k, f in
+                                     (("name", "name"), ("description", "description"), ("schema_version", "v"))):
+                raise ValueError(f"{path}: the Baseline header read does not match the stored graph")
             engine.validate_graph(work)
+            VALIDATED.add(work)
         except Exception:
             work.close()
             raise

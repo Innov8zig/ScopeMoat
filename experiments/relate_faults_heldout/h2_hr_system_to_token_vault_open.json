@@ -1,0 +1,12 @@
+{
+ "description": "held-out fault-injection change written after v1.0.11's fix (clean verdict BLOCK)",
+ "ops": [
+  {
+   "op": "add",
+   "rel": "CONNECTS_TO",
+   "source": "hr-system",
+   "target": "token-vault",
+   "segmentation": "none"
+  }
+ ]
+}

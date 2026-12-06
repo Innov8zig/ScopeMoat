@@ -889,6 +889,16 @@ try:
         _i11.append((_mode, _rf.kind(_v), _rf.kind(_v) == _want and "VERDICT:  PASS" not in _out))
     check("I11 an empty or short Relate answer while reading the graph is caught (ERROR or REVIEW REQUIRED), never PASS",
           all(ok for _, _, ok in _i11), str(_i11))
+    # I12 (v1.0.12): a duplicated row in the system-name check while judging is Relate answering differently from
+    # when the store was opened and validated: REVIEW REQUIRED, not ERROR (v1.0.11 stopped with ERROR, exit 3).
+    _code, _v, _, _, _, _out = _rf.run_matching(_block, "MATCH (s:System) RETURN s.name AS n", "dup_row", occurrence=1)
+    # I13 (v1.0.12): a plausible wrong value (a link's segmentation) in Relate's answer while judging is caught
+    _code13, _v13, _, _, _, _ = _rf.run_matching(_block, "MATCH (a:System)-[r:CONNECTS_TO]->(b:System) RETURN a.name AS a, b.na",
+                                                 "bad_value:2")
+    check("I13 a wrong segmentation value in Relate's link read while judging is REVIEW REQUIRED (exit 2), never PASS",
+          _code13 == 2, f"exit {_code13}: {_v13[:90]}")
+    check("I12 a duplicated Relate row while judging is REVIEW REQUIRED (exit 2), not ERROR",
+          _code == 2 and "answered differently than when the store was opened" in _out, f"exit {_code}: {_v[:90]}")
 
     def note_only(repo):
         with open(os.path.join(repo.dir, "note.txt"), "w") as _n:

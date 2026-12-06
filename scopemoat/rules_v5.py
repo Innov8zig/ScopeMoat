@@ -41,7 +41,7 @@ class Model:
         m = cls()
         m.source_identity, m.identity_problem = None, None
         try:
-            first = reach.graph_identity(conn)
+            first = reach.graph_rows(conn)
         except Exception as e:
             first, m.identity_problem = None, f"the graph fingerprint could not be read: {type(e).__name__}: {e}"
         for r in conn.execute("MATCH (s:System) RETURN s.name AS n, s.zone AS z, s.stores_pan AS s, s.processes_pan AS p, "
@@ -63,14 +63,52 @@ class Model:
         m.policy = E.hop_policy(conn)
         if first is not None:
             try:
-                second = reach.graph_identity(conn)
+                second = reach.graph_rows(conn)
             except Exception as e:
                 second, m.identity_problem = None, f"the graph fingerprint could not be read: {type(e).__name__}: {e}"
             if second is not None and second != first:
                 m.identity_problem = "the graph changed while the model was being read"
             elif second is not None:
-                m.source_identity = first
+                gap = m._disagrees_with(first)
+                if gap:  # the model reads and the fingerprint reads are independent: they must describe one graph
+                    m.identity_problem = f"the model read from Relate does not match the graph's own rows ({gap})"
+                else:
+                    m.source_identity = reach.identity_of(first)
         return m
+
+    def _disagrees_with(self, rows):
+        """Rebuild the model from the fingerprint rows (graph_rows) and name the first part that differs."""
+        zone, pan, common, links, flows, secures, policy = {}, set(), set(), [], [], [], E.DEFAULT_HOP_POLICY
+        for a, t, b, props in rows:
+            p = dict(props)
+            if t == "":
+                zone[a] = p.get("zone")
+                if p.get("forwarding") == "common":
+                    common.add(a)
+                if p.get("stores_pan") or p.get("processes_pan"):
+                    pan.add(a)
+            elif t == "CONNECTS_TO":
+                links.append({"a": a, "b": b, "segmentation": p.get("segmentation"),
+                              "from": json.loads(p["from_json"]) if p.get("from_json") else {},
+                              "operation": p.get("operation") or "any",
+                              "relay": json.loads(p["relay_json"]) if p.get("relay_json") else {}})
+            elif t == "SENDS":
+                flows.append({"source": a, "target": b, "data": p.get("data"), "mechanism": p.get("mechanism") or "unknown"})
+            elif t == "SECURES":
+                secures.append((a, b))
+            elif t == "Baseline" and p.get("restricted_hops"):
+                policy = p["restricted_hops"]
+
+        def same(x, y):
+            key = lambda v: json.dumps(v, sort_keys=True, default=str)
+            return sorted(map(key, x)) == sorted(map(key, y))
+        for name, ok in (("systems", zone == self.zone), ("PAN systems", pan == self.pan),
+                         ("common forwarders", common == self.common), ("links", same(links, self.links)),
+                         ("data flows", same(flows, self.flows)), ("security relations", same(secures, self.secures)),
+                         ("hop policy", policy == self.policy)):
+            if not ok:
+                return name
+        return None
 
     def conflicts_now(self):
         self.directions()
@@ -1178,9 +1216,17 @@ def evaluate(conn, ops, replaces=None):
     _EVAL_START[0] = _time.time()
     BUDGET_INFO.clear()
     BUDGET_INFO["searched"] = False
-    E.validate_graph(conn)
     ops, problems, notes = _normalize(ops)
-    before = Model.from_conn(conn)
+    try:
+        E.validate_graph(conn)
+        before = Model.from_conn(conn)
+    except ValueError:
+        raise  # an invalid graph is an input error (ERROR), as before
+    except Exception as e:  # any Relate failure reading the model: fail closed
+        return Result(E.REVIEW, "Relate could not read the model for this change",
+                      problems=[f"{type(e).__name__}: {e}"], notes=notes)
+    if before.source_identity is None:
+        return Result(E.REVIEW, "Relate could not confirm the model it read", problems=[before.identity_problem], notes=notes)
     for op in ops:
         for end in ("source", "target"):
             if op.get(end) not in before.zone:
@@ -1319,7 +1365,14 @@ def evaluate(conn, ops, replaces=None):
         verdict, summary = E.REVIEW, f"{len(review)} system(s) gain access whose effect on the CDE depends on unresolved evidence"
     else:
         verdict, summary = E.PASS, E.PASS_TEXT
-    removed, deps = _replaced(conn, ops, replaces)
+    try:
+        removed, deps = _replaced(conn, ops, replaces)
+    except Exception as e:  # any Relate failure or malformed answer building this report: fail closed
+        r = Result(E.REVIEW, "Relate could not build the report for this change",
+                   problems=[f"{type(e).__name__}: {e}"], notes=notes)
+        r.reductions, r.review_groups, r.review_detail, r.basis_removed = [], {}, {}, {}
+        r.reach = {"baseline": rb.record, "candidate": ra.record, "new": {}, "error": str(e)}
+        return r
     r = Result(verdict, summary, entered, moved, review, sorted(missing_links) if review else [], [], removed, deps,
                bb, ab, notes)
     r.review_groups = review_groups

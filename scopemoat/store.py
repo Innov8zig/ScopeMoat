@@ -93,6 +93,10 @@ def open_baseline(path):
         work = relate.connect(":memory:")
         try:
             _copy(src, work)
+            # the working copy must hold exactly the stored graph: two independent reads, one per connection
+            from scopemoat import reach
+            if reach.graph_identity(src) != reach.graph_identity(work):
+                raise ValueError(f"{path}: the in-memory copy does not match the stored graph")
             engine.validate_graph(work)
         except Exception:
             work.close()

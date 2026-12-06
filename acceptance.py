@@ -860,6 +860,36 @@ try:
     else:
         pending("I9 differential against docker compose config", "docker compose not installed")
 
+    # I10 (v1.0.11): any failing Relate query in the confirmed-scope step fails closed to REVIEW REQUIRED
+    # (exit 2), like a failing transit query already did; before v1.0.11 it stopped with ERROR (exit 3).
+    _probe = ("import sys, runpy\n"
+              "sys.argv = ['scopemoat', 'check', 'graph/brightline.rl', 'changes/bi_to_orders.json']\n"
+              "from scopemoat import relate_scope\n"
+              "setattr(relate_scope, sys.argv_q, 'MATCH (n:System RETURN n')\n")
+    _i10 = []
+    for _q in ("R1_QUERY", "R2C_QUERY", "R3_QUERY", "MARK_CDE"):
+        _code = _probe.replace("sys.argv_q", repr(_q)) + "runpy.run_module('scopemoat', run_name='__main__')\n"
+        _p = subprocess.run([sys.executable, "-c", _code], cwd=HERE, capture_output=True, text=True, timeout=300,
+                            env={**os.environ, "PYTHONPATH": HERE})
+        _i10.append((_q, _p.returncode, "Relate could not compute the confirmed scope" in _p.stdout
+                     and "ProgrammingError" in _p.stdout and "VERDICT:  PASS" not in _p.stdout))
+    check("I10 a failing Relate query in any confirmed-scope step is REVIEW REQUIRED (exit 2) naming the error, never PASS or ERROR",
+          all(rc == 2 and ok for _, rc, ok in _i10), str(_i10))
+
+    # I11 (v1.0.11): a quietly wrong Relate answer is never trusted. Before v1.0.11 an empty answer to the store
+    # copy's relationship read, or to the model's link read, turned this BLOCK into PASS (experiments/relate_faults.py
+    # sweeps every query in every mode; this checks the two that did).
+    from experiments import relate_faults as _rf
+    _block = os.path.join(HERE, "changes", "bi_to_orders.json")
+    _i11 = []
+    for _needle, _mode, _want in (("MATCH (a)-[r]->(b) RETURN id(a)", "empty", "ERROR"),
+                                  ("MATCH (a:System)-[r:CONNECTS_TO]->(b:System) RETURN a.name AS a, b.na", "empty", "REVIEW REQUIRED"),
+                                  ("MATCH (a:System)-[r:CONNECTS_TO]->(b:System) RETURN a.name AS a, b.na", "drop_row", "REVIEW REQUIRED")):
+        _code, _v, _, _, _, _out = _rf.run_matching(_block, _needle, _mode)
+        _i11.append((_mode, _rf.kind(_v), _rf.kind(_v) == _want and "VERDICT:  PASS" not in _out))
+    check("I11 an empty or short Relate answer while reading the graph is caught (ERROR or REVIEW REQUIRED), never PASS",
+          all(ok for _, _, ok in _i11), str(_i11))
+
     def note_only(repo):
         with open(os.path.join(repo.dir, "note.txt"), "w") as _n:
             _n.write("review")
@@ -1442,19 +1472,20 @@ try:
           f"compose path free {not os.path.exists(os.path.join(kg.dir, 'deploy', 'compose.yaml'))}")
     # K15: the model and its fingerprint come from one snapshot; a fingerprint failure is REVIEW, not ERROR
     _orig_gi = _reach.graph_identity
+    _orig_gr = _reach.graph_rows  # Model.from_conn reads the fingerprint rows (v1.0.11)
     _calls = {"n": 0}
-    def _gi_with_write(conn):
+    def _gr_with_write(conn):
         _calls["n"] += 1
         if _calls["n"] == 2:  # after the model's reads, before the closing fingerprint
             conn.execute("MATCH (:System {name:'s'})-[r:CONNECTS_TO]-(:System {name:'a'}) DELETE r")
-        return _orig_gi(conn)
+        return _orig_gr(conn)
     _c15, _ = _cli.load_baseline(_mini(_g12a, "k15"))
     try:
-        _reach.graph_identity = _gi_with_write
+        _reach.graph_rows = _gr_with_write
         try:
             _m15 = _v5.Model.from_conn(_c15)
         finally:
-            _reach.graph_identity = _orig_gi
+            _reach.graph_rows = _orig_gr
         try:
             _v5.scope_of(_m15, False, transit=_reach.Provider(_c15, "baseline"))
             _stale = "accepted"

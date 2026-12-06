@@ -206,13 +206,18 @@ def judge(conn, head_text, staged_text, out=print, explain=False, picture=None, 
         names = compose.services(head_text) | compose.services(staged_text)
     except compose.Unsupported as e:
         return _review(out, f"{COMPOSE} uses a setting ScopeMoat does not model", [str(e)]), engine.REVIEW, None
-    known = {r["n"] for r in conn.execute("MATCH (s:System) RETURN s.name AS n")}
-    unknown = sorted(names - known)
+    try:  # any Relate failure or malformed answer before the engine runs: fail closed to REVIEW, as evaluate() does
+        known = {r["n"] for r in conn.execute("MATCH (s:System) RETURN s.name AS n")}
+        unknown = sorted(names - known)
+        if not unknown:
+            store_backed, contradictions = _overlay_head(conn, head_links)
+    except Exception as e:
+        return (_review(out, "Relate could not read the baseline for this commit", [f"{type(e).__name__}: {e}"]),
+                engine.REVIEW, None)
     if unknown:
         return (_review(out, f"{COMPOSE} names services that are not in the model",
                         [f"unknown service '{n}'; add it to the store (with review) first" for n in unknown]),
                 engine.REVIEW, None)
-    store_backed, contradictions = _overlay_head(conn, head_links)
     if contradictions:
         return _review(out, f"{COMPOSE} at HEAD disagrees with the baseline store", contradictions), engine.REVIEW, None
 

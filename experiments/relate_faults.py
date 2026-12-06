@@ -15,8 +15,10 @@ Rules (a run that breaks either is a FAIL):
   1. A faulted run that ends in PASS or BLOCK must print exactly what the clean run printed.
   2. A faulted run that changes the output while ScopeMoat judges the change (after the store is open) must end in
      REVIEW REQUIRED. Changes while the store is being opened may end in ERROR (exit 3), which also refuses a commit.
-Usage: python -m experiments.relate_faults [--heldout] [CHANGE.json ...]
-  default: the 5 shipped changes and 2 generated PASS changes; --heldout: experiments/relate_faults_heldout/*.json
+Usage: python -m experiments.relate_faults [--heldout | --gate | CHANGE.json ...]
+  default: `scopemoat check` on the 5 shipped changes and 2 generated PASS changes;
+  --heldout: `scopemoat check` on experiments/relate_faults_heldout/*.json;
+  --gate: the commit gate (`scopemoat gate`, what the pre-commit hook and the PR check run) on 3 staged commits
 """
 import contextlib
 import io
@@ -123,7 +125,15 @@ def run(change, target=-1, mode=None):
     try:
         with contextlib.redirect_stdout(buf):
             try:
-                code = cli.main(["check", STORE, change])
+                if os.path.isdir(change):  # a gate case: a Git repo with a staged compose change
+                    cwd = os.getcwd()
+                    os.chdir(change)
+                    try:
+                        code = cli.main(["gate"])
+                    finally:
+                        os.chdir(cwd)
+                else:
+                    code = cli.main(["check", STORE, change])
             except SystemExit as e:
                 code = e.code
             except Exception:
@@ -193,6 +203,39 @@ def changes_under_test():
     return shipped + extra
 
 
+def gate_cases():
+    """Commit-gate cases, as `git commit` runs them: a repo holding the store and compose.yaml at HEAD, with a
+    staged compose change. The demo proposal (BLOCK), its recorded repair, and a commit that leaves compose alone."""
+    import shutil
+    import subprocess
+    trace = json.load(open(os.path.join(HERE, "t3", "runs", "20261130T025027Z_bi_order_status", "trace.json")))
+    proposal = trace["steps"][0]["compose"].replace("ScopeGuard", "ScopeMoat")
+    repair = [s for s in trace["steps"] if s.get("by") == "model" and s.get("compose")][-1]["compose"].replace(
+        "ScopeGuard", "ScopeMoat")
+    cases = []
+    for name, staged in (("gate_demo_proposal", proposal), ("gate_recorded_repair", repair), ("gate_no_compose_change", None)):
+        d = os.path.join(tempfile.mkdtemp(), name)
+        os.makedirs(os.path.join(d, "graph"))
+        os.makedirs(os.path.join(d, "deploy"))
+        shutil.copy(STORE, os.path.join(d, "graph", "brightline.rl"))
+        shutil.copy(os.path.join(HERE, "deploy", "compose.yaml"), os.path.join(d, "deploy", "compose.yaml"))
+        git = lambda *a: subprocess.run(["git", "-c", "user.name=f", "-c", "user.email=f@f", *a], cwd=d,
+                                        capture_output=True, check=True)
+        git("init", "-q")
+        git("add", "-A")
+        git("commit", "-q", "-m", "baseline")
+        if staged is None:
+            with open(os.path.join(d, "note.txt"), "w") as f:
+                f.write("x")
+            git("add", "note.txt")
+        else:
+            with open(os.path.join(d, "deploy", "compose.yaml"), "w", newline="\n") as f:
+                f.write(staged)
+            git("add", "deploy/compose.yaml")
+        cases.append(d)
+    return cases
+
+
 def heldout():
     d = os.path.join(HERE, "experiments", "relate_faults_heldout")
     return sorted(os.path.join(d, f) for f in os.listdir(d) if f.endswith(".json"))
@@ -200,7 +243,7 @@ def heldout():
 
 def main():
     args = sys.argv[1:]
-    changes = heldout() if args == ["--heldout"] else (args or changes_under_test())
+    changes = heldout() if args == ["--heldout"] else gate_cases() if args == ["--gate"] else (args or changes_under_test())
     total, bad = {}, []
     for ch in changes:
         v0, tally, failures = sweep(ch)

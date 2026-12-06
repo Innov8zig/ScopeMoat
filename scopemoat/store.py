@@ -116,7 +116,11 @@ def open_baseline(path):
             raise
     finally:
         src.close()
-    return work, {"description": meta[0]["description"], "sha256": digest, "policy": engine.hop_policy(work)}
+    policy = engine.hop_policy(work)
+    if policy != (base[0].get("restricted_hops") or engine.DEFAULT_HOP_POLICY):  # checked against the stored rows
+        work.close()
+        raise ValueError(f"{path}: the hop policy read does not match the stored graph")
+    return work, {"description": meta[0]["description"], "sha256": digest, "policy": policy}
 
 
 def signature(conn):

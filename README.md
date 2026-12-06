@@ -37,8 +37,8 @@ Use a full `git clone`: not `--depth 1`, and not a ZIP download. You need Python
 | 4. Check every claim | `.venv/bin/python verify.py` | `.\.venv\Scripts\python.exe verify.py` |
 | 5. Optional: Relate CLI 1.4.0 | `curl -sSfL https://relatedb.ai/install.sh \| bash`, then open a new terminal and run `relate --version` | `irm https://relatedb.ai/install.ps1 \| iex`, then open a new terminal and run `relate --version` |
 
-Without the Relate CLI: 19 PASS, 1 SKIPPED.<br>
-With it: 20 PASS.
+Without the Relate CLI: 20 PASS, 1 SKIPPED.<br>
+With it: 21 PASS.
 
 A shallow clone skips one agent-benchmark rescore. A ZIP download (no git) skips both agent rescores, the recorded-run replay and the explorer data check: 16 PASS, 4 SKIPPED with the Relate CLI, 15 PASS, 5 SKIPPED without it. Without Node.js, two browser checks print SKIPPED.
 
@@ -59,6 +59,7 @@ A shallow clone skips one agent-benchmark rescore. A ZIP download (no git) skips
 - **Mode: single file.** The baseline `graph/brightline.rl` is committed to the repo and opened read-only. Each check copies it into an in-memory Relate database and tests the change in a transaction that is rolled back. No server runs.
 - **The graph:** fictional systems with zones, network links (`CONNECTS_TO`, with segmentation) and data flows (`SENDS`, `PAN` or `TOKEN`). For each check ScopeMoat writes per-direction `REACH` evidence and runs Relate's Cypher 25 queries for every in-scope class before and after the change ([scopemoat/relate_scope.py](scopemoat/relate_scope.py); the transit path query is `PATH_QUERY` in [scopemoat/reach.py](scopemoat/reach.py)).
 - **The same file serves** the commit hook, `gate --explain`, the diagram above, Relate's own read-only MCP server (`relate serve --mcp stdio --database graph/brightline.rl --read-only`) and the browser explorer, which runs Relate's WebAssembly build.
+- **Schema and change history in Relate.** [queries/schema.cypher](queries/schema.cypher) declares 8 constraints that Relate enforces on a copy of the store, and [docs/schema.svg](docs/schema.svg) is drawn from Relate's own `CALL db.schema.visualization()` (`.venv/bin/python -m experiments.schema_check`). [queries/scope_drift.cypher](queries/scope_drift.cypher) answers "what entered scope between two snapshots" in one Cypher query: `.venv/bin/python -m experiments.scope_drift diff experiments/scope_drift/X_baseline.rl experiments/scope_drift/Y_bi_to_orders.rl` prints one row: bi-dashboards enters scope, NONE -> OTHER, with the gate's path.
 
 ### What Relate decides, and what Python decides
 

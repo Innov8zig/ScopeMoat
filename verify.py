@@ -300,6 +300,12 @@ def _markdown_copy():
     return code == 0, short(line_with(out, "markdown copy:") or out.strip()[-120:]), s
 
 
+@check("Store schema: queries/schema.cypher constraints hold on a copy of graph/brightline.rl, docs/schema.svg is Relate's db.schema.visualization()", required=False)
+def _schema():
+    code, out, s = run([PY, "-m", "experiments.schema_check"], 120)
+    return code == 0, short(line_with(out, "SCHEMA:") + " | " + line_with(out, "graph/brightline.rl sha256"), 160), s
+
+
 @check("Relate's own MCP server serves the store read-only (rejects a write, store unchanged)", required=False)
 def _relate_mcp():
     if not shutil.which("relate"):
@@ -325,7 +331,7 @@ def main():
     if before is not None and after is not None and after != before:
         failed += 1
         print("[FAIL] Tracked files changed during verification: " + "; ".join(after))
-    print(f"optional checks (browser parity, MCP; not counted below): {optional['PASS']} PASS, "
+    print(f"optional checks (browser parity, schema, MCP; not counted below): {optional['PASS']} PASS, "
           f"{optional['FAIL']} FAIL, {optional['SKIPPED']} SKIPPED")
     print(f"verify: {'PASS' if not failed else 'FAIL'} ({failed} failed). Scoping aid on the modeled graph only, "
           "not a QSA assessment; Brightline data fictional.")

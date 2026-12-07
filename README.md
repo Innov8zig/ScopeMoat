@@ -38,7 +38,9 @@ Use a full `git clone`: not `--depth 1`, and not a ZIP download. You need Python
 | 5. Optional: Relate CLI 1.4.0 | `curl -sSfL https://relatedb.ai/install.sh \| bash`, then open a new terminal and run `relate --version` | `irm https://relatedb.ai/install.ps1 \| iex`, then open a new terminal and run `relate --version` |
 
 Without the Relate CLI: 21 PASS, 1 SKIPPED.<br>
-With it: 22 PASS.
+With it (1.4.0): 22 PASS.
+
+The installer in step 5 fetches the newest Relate CLI (1.5.0 since Dec 1, 2026). ScopeMoat was built and checked on Relate 1.4.0, and `requirements.txt` pins relate-db 1.4.0. On 1.5.0 the `.rl` stores open read-only and give the same answer to every published query (checked with relate-db 1.5.0); only the Markdown copy in `graph/brightline-md` needs a one-time step first ([docs/WALKTHROUGH.md](docs/WALKTHROUGH.md#the-same-model-as-markdown-notes)).
 
 A shallow clone skips one agent-benchmark rescore. A ZIP download (no git) skips both agent rescores, the recorded-run replay and the explorer data and same-graph checks: 17 PASS, 5 SKIPPED with the Relate CLI, 16 PASS, 6 SKIPPED without it. Without Node.js, three browser checks print SKIPPED.
 
@@ -78,7 +80,7 @@ No AI decides scope. Relate computes confirmed scope and supplies the path shown
 ## Checked against answer keys
 
 - **Published answer keys.** Result: against keys it did not write (PCI SSC's scoping examples, 2017: 8 of 10 matched, 2 stricter; 2024: 15 of 15; AWS and Google's PCI reference architectures, 25 labels: 15 match, 3 stricter, 7 UNRESOLVED), ScopeMoat never put a system out of scope that the publisher put in scope (0 looser). Key limitation: every graph was built by the author from the published text, and the 7 UNRESOLVED labels are held for review because the source states no control (publishers label 4 of them in scope). [Full tables](docs/EVALUATION.md#checked-against-published-answer-keys)
-- **The author's own keys.** Result: on 40 frozen cases it passed none of the changes the key blocks or holds for review (0 false PASS); a one-hop check passed 15 and plain reachability 16. Key limitation: the author wrote that key and used 17 of the cases to develop the rules, and two agent experiments, giving an agent the gate's output or a raw Relate query tool, showed no demonstrated improvement in the agent's decisions. ScopeMoat's value is enforcement at commit time and a path a reviewer can check, not a smarter agent. [Full tables](docs/EVALUATION.md#checked-against-the-authors-own-keys)
+- **The author's own keys.** Result: on 40 frozen cases it passed none of the changes the key blocks or holds for review (0 false PASS); a one-hop check passed 15 and plain reachability 16. Key limitation: the author wrote that key and used 17 of the cases to develop the rules, and three agent experiments, giving an agent the gate's output, a raw Relate query tool, or Relate's MCP server (W1, 176 Claude Code and Codex sessions), showed no demonstrated improvement in the agent's decisions. ScopeMoat's value is enforcement at commit time and a path a reviewer can check, not a smarter agent. [Full tables](docs/EVALUATION.md#checked-against-the-authors-own-keys)
 
 ## What the graph tells an auditor, a company and a red team
 
@@ -113,7 +115,7 @@ The same gate runs on every pull request ([.github/workflows/scopemoat.yml](.git
 | `graph/brightline.rl`, `queries/` | the Relate store (single file) and the published Cypher |
 | `deploy/compose.yaml`, `changes/`, `fixtures/` | the file the gate checks, change files, alternate baselines |
 | `provider_reference/` | AWS and Google reference architectures: graphs, labels, scorer, results, baselines, [GAPS.md](provider_reference/GAPS.md) |
-| `experiments/` | PCI SSC 2017 and 2024 examples, the Google GKE reconstruction, a replayed twin, the Relate ablation, the Cypher rules |
+| `experiments/` | PCI SSC 2017 and 2024 examples, the Google GKE reconstruction, a replayed twin, the Relate ablation, the Cypher rules, the W1 agent runs and the scale sweep |
 | `t3/`, `t4/`, `t5/` | the recorded agent run and replay, the agent benchmark, the pre-registered agent A/B |
 | `blind/` | the frozen 40-case comparison with simpler checks |
 | `explorer/` | the browser explorer and scope page (Relate WebAssembly) |
@@ -123,7 +125,7 @@ Records under `blind/`, `t3/runs/`, `t4/runs/` and `provider_reference/results/`
 
 ## How this was built (AI use)
 
-- Claude (Anthropic) helped write and test the code and the documents. claude-sonnet-5-5 is the coding agent under test in `t3/`, `t4/` and `t5/`.
+- Claude (Anthropic) helped write and test the code and the documents. claude-sonnet-5-5 is the coding agent under test in `t3/`, `t4/` and `t5/`. Claude Code and Codex are the coding agents under test in `experiments/w1/`.
 - ChatGPT (OpenAI) reviewed the engine and the Relate integration in hostile review rounds. Codex (OpenAI) independently re-ran the benchmark scorer's freeze candidates.
 - No model decides a verdict: Relate's Cypher computes the in-scope classes and paths, Python independently recomputes the confirmed classes and validates Relate's path rows, and Python handles unresolved evidence.
 

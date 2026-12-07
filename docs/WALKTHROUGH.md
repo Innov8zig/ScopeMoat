@@ -241,6 +241,8 @@ Open the folder in Obsidian or any Markdown viewer to read the model as linked n
 relate --database graph/brightline-md --read-only "MATCH (s:System {name: 'checkout-api'})-[r:CONNECTS_TO]-(n) RETURN n.name AS neighbour, r.segmentation AS link ORDER BY neighbour"
 ```
 
+On Relate 1.5.0 and later (what the installer fetches today), a read-only open of this folder stops and asks for one writable open first: 1.5.0 adds its own lock-marker files to a directory store at the first writable open (Relate 1.5.0 release notes, #1056). To query the notes on 1.5.0, copy the folder, open the copy once without `--read-only`, then query the copy read-only; it returns the same rows (checked with relate-db 1.5.0). The `.rl` files need no such step.
+
 `python -m experiments.markdown_parity` opens both stores read-only and compares every node, every relationship with its properties, and the answers to the published queries; `verify.py` reruns it. The gate itself reads only `graph/brightline.rl`. A Markdown store is easy to review in a pull request, but a model change still goes through the `.rl` file and the gate.
 
 ### From a clone (full experience, including the commit gate)

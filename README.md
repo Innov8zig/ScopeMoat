@@ -117,7 +117,7 @@ The Relate graph answers where cardholder data can flow; the enforcement point s
 
 ScopeMoat never handles card data itself; services/payments/ is a placeholder CDE declared so the hook can be demonstrated. Every decision goes to an append-only audit trail (`.scopemoat/audit.jsonl`). 19 tests cover blocks, allows and false positives. The script fails open on its own errors.
 
-Check it yourself: `python -m pytest -q tests` and `python demo_block.py`. On Mac/Linux, change python to python3 in that file. [evidence/enforcement-proof.txt](evidence/enforcement-proof.txt) holds the raw output, including a deny on this repo's own `scopemoat/gate.py`.
+Check it yourself: `python -m pytest -q tests` and `python demo_block.py`. On Mac/Linux, change python to python3 in your .claude/settings.json. [evidence/enforcement-proof.txt](evidence/enforcement-proof.txt) holds the raw output, including a deny on this repo's own `scopemoat/gate.py`.
 
 ![ScopeMoat hook denying card-number handling outside the CDE](evidence/scopemoat-hook-demo.png)
 

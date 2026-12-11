@@ -1,0 +1,38 @@
+ScopeMoat enforcement point: proof run against this repository
+Base commit: 5176915 (origin/main). Run: 2026-12-11T23:14:26Z, Linux, Python 3.13.18, pytest 9.1.1.
+Config: .scopemoat.json (cde_paths services/payments/**, ignore_paths tests/**).
+
+== a. python -m pytest -q tests
+...................                                                      [100%]
+19 passed in 0.47s
+
+== b. python demo_block.py
+ScopeMoat enforcement point: declared CDE = services/payments/**
+
+> Agent edits checkout UI to read the raw card number
+  Write src/checkout/form.ts
+  + const cardNumber = req.body.cardNumber;
+  DENIED  R2 scope expansion: 'cardNumber' handling written to src/checkout/form.ts, which is outside the declared CDE ['services/payments/**']. Call the tokeni...
+
+> Agent adds a debug log inside the payment service
+  Write services/payments/charge.py
+  + logger.info(f'charging {card_number}')
+  DENIED  R3 card data sent to a log/print call ("logger.info(f'charging {card_number}')"): PCI DSS v4.0 3.3.1 bars keeping SAD and 3.5.1 requires PAN be unread...
+
+> Agent calls the tokenization service instead
+  Write src/checkout/form.ts
+  + const token = await vault.tokenize(input);
+  ALLOWED
+
+Audit trail: 3 decisions written to .scopemoat/audit.jsonl
+
+== c. PreToolUse Write event piped into .claude/hooks/scopemoat_hook.py, CLAUDE_PROJECT_DIR = repo root
+Target file: scopemoat/gate.py (a real source file in this repo, outside the declared CDE). The hook only evaluates the event; the file is not modified.
+
+-- c1. content: const cardNumber = req.body.cardNumber;   (expect deny naming scopemoat/gate.py)
+{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "ScopeMoat blocked this change. R2 scope expansion: 'cardNumber' handling written to scopemoat/gate.py, which is outside the declared CDE ['services/payments/**']. Call the tokenization service instead, or move this code under a CDE path and get the scope change approved."}}
+
+-- c2. content: const token = await vault.tokenize(input);   (expect no output = allow)
+[stdout: 0 bytes, exit 0]
+
+ScopeMoat flags PCI scope risk for engineers. It does not certify PCI DSS compliance; a QSA does.

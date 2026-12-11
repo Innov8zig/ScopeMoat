@@ -100,11 +100,28 @@ Scope labels used below: CDE (stores, processes or transmits card data), OTHER (
 - "A connection exists, its control is not stated" is recorded as missing evidence. All 7 UNRESOLVED provider labels come from it ([GAPS.md](provider_reference/GAPS.md)).
 - Default forwarding: a restricted hop with no recorded relay fact forwards under `in_scope`. This applies the SSC's "in scope until verified" principle but is not an SSC rule. The demo BLOCK depends on it, and so do two sensitivity variants ([RULE_TO_SSC.md](provider_reference/RULE_TO_SSC.md)).
 - Segmentation is a recorded property, not linked to a test report. Firewalls, people and processes are not modeled. The commit gate understands one change type: services on plain Compose networks. Anything else is REVIEW REQUIRED, and `git commit --no-verify` skips the local hook. The gate models network membership, not application settings such as a database URL in an environment variable. The local hook runs the engine in your working tree.
+- The enforcement point is a pattern check, not a security boundary. It matches known card-field names and Luhn-valid numbers, so renamed variables slip through. The CDE-path rule does not apply to Bash commands, so a shell redirect can write a file without it, and it checks only Write, Edit, MultiEdit and Bash calls.
 - A scoping aid on modeled graphs, not a QSA assessment. PASS means "no modeled scope expansion".
 
 ## Pull request check
 
 The same gate runs on every pull request ([.github/workflows/scopemoat.yml](.github/workflows/scopemoat.yml), [ci/pr_check.py](ci/pr_check.py)). The result is the gate's own exit code: PASS succeeds, and BLOCK, REVIEW REQUIRED and ERROR fail. [Pull request #1](https://github.com/Innov8zig/ScopeMoat/pull/1) is the live demo. It is kept open and is not meant to be merged. The check runs the base branch's engine, and a pull request that changes the gate itself (`scopemoat/`, `scopeguard/`, `ci/`, `.github/`, `requirements.txt`) is held for review. GitHub runs a pull request's own workflow file, so changes under `.github/` still need a human reviewer.
+
+## Enforcement point
+
+The Relate graph answers where cardholder data can flow; the enforcement point stops an agent from changing that answer without approval. A Claude Code PreToolUse hook ([.claude/hooks/scopemoat_hook.py](.claude/hooks/scopemoat_hook.py), registered in [.claude/settings.json](.claude/settings.json)) checks every Write, Edit, MultiEdit and Bash call before it runs, and denies three kinds of change with a reason the agent can act on:
+
+- Scope expansion: card-data handling written outside the CDE declared in [.scopemoat.json](.scopemoat.json). The agent is told to call the tokenization service instead.
+- Card data in logs, which conflicts with PCI DSS v4.0 3.3.1 and 3.5.1.
+- Live card numbers: Luhn-valid numbers that are not published test cards.
+
+ScopeMoat never handles card data itself; services/payments/ is a placeholder CDE declared so the hook can be demonstrated. Every decision goes to an append-only audit trail (`.scopemoat/audit.jsonl`). 19 tests cover blocks, allows and false positives, and the hook fails open on its own errors.
+
+Check it yourself: `python -m pytest -q tests` and `python demo_block.py`. On Mac/Linux, change python to python3 in .claude/settings.json. [evidence/enforcement-proof.txt](evidence/enforcement-proof.txt) holds the raw output, including a deny on this repo's own `scopemoat/gate.py`.
+
+![ScopeMoat hook denying card-number handling outside the CDE](evidence/scopemoat-hook-demo.png)
+
+ScopeMoat flags scope risk for engineers. It does not certify PCI compliance; a QSA does.
 
 ## Files
 

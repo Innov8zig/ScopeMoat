@@ -1,0 +1,4 @@
+{
+  "cde_paths": ["services/payments/**"],
+  "ignore_paths": ["tests/**"]
+}

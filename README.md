@@ -106,6 +106,22 @@ Scope labels used below: CDE (stores, processes or transmits card data), OTHER (
 
 The same gate runs on every pull request ([.github/workflows/scopemoat.yml](.github/workflows/scopemoat.yml), [ci/pr_check.py](ci/pr_check.py)). The result is the gate's own exit code: PASS succeeds, and BLOCK, REVIEW REQUIRED and ERROR fail. [Pull request #1](https://github.com/Innov8zig/ScopeMoat/pull/1) is the live demo. It is kept open and is not meant to be merged. The check runs the base branch's engine, and a pull request that changes the gate itself (`scopemoat/`, `scopeguard/`, `ci/`, `.github/`, `requirements.txt`) is held for review. GitHub runs a pull request's own workflow file, so changes under `.github/` still need a human reviewer.
 
+## Enforcement point
+
+The Relate graph answers where cardholder data can flow; the enforcement point stops an agent from changing that answer without approval. A Claude Code PreToolUse hook ([.claude/hooks/scopemoat_hook.py](.claude/hooks/scopemoat_hook.py), registered in [.claude/settings.json](.claude/settings.json)) checks every Write, Edit, MultiEdit and Bash call before it runs, and denies three kinds of change with a reason the agent can act on:
+
+- Scope expansion: card-data handling written outside the CDE declared in [.scopemoat.json](.scopemoat.json). The agent is told to call the tokenization service instead.
+- Card data in logs, which conflicts with PCI DSS v4.0 3.3.1 and 3.5.1.
+- Live card numbers: Luhn-valid numbers that are not published test cards.
+
+ScopeMoat never handles card data itself; services/payments/ is a placeholder CDE declared so the hook can be demonstrated. Every decision goes to an append-only audit trail (`.scopemoat/audit.jsonl`). 19 tests cover blocks, allows and false positives, and the hook fails open on its own errors.
+
+Check it yourself: `python -m pytest -q tests` and `python demo_block.py`. On Mac/Linux, change python to python3 in .claude/settings.json. [evidence/enforcement-proof.txt](evidence/enforcement-proof.txt) holds the raw output, including a deny on this repo's own `scopemoat/gate.py`.
+
+![ScopeMoat hook denying card-number handling outside the CDE](evidence/scopemoat-hook-demo.png)
+
+ScopeMoat flags scope risk for engineers. It does not certify PCI compliance; a QSA does.
+
 ## Files
 
 | Path | What it is |

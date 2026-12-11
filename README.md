@@ -111,13 +111,13 @@ The same gate runs on every pull request ([.github/workflows/scopemoat.yml](.git
 
 The Relate graph answers where cardholder data can flow; the enforcement point stops an agent from changing that answer without approval. A Claude Code PreToolUse hook ([.claude/hooks/scopemoat_hook.py](.claude/hooks/scopemoat_hook.py), turned on by copying [.claude/settings.example.json](.claude/settings.example.json) to .claude/settings.json) checks every Write, Edit, MultiEdit and Bash call before it runs, and denies three kinds of change with a reason the agent can act on:
 
-- Scope expansion: card-data handling written outside the CDE declared in [.scopemoat.json](.scopemoat.json). The agent is told to call the tokenization service instead.
+- Scope expansion: card-data handling written outside the CDE declared in [.scopemoat.json](.scopemoat.json).
 - Card data in logs, which conflicts with PCI DSS v4.0 3.3.1 and 3.5.1.
 - Live card numbers: Luhn-valid numbers that are not published test cards.
 
 ScopeMoat never handles card data itself; services/payments/ is a placeholder CDE declared so the hook can be demonstrated. Every decision goes to an append-only audit trail (`.scopemoat/audit.jsonl`). 19 tests cover blocks, allows and false positives. The script fails open on its own errors.
 
-Check it yourself: `python -m pytest -q tests` and `python demo_block.py`. On Mac/Linux, change python to python3 in your .claude/settings.json. [evidence/enforcement-proof.txt](evidence/enforcement-proof.txt) holds the raw output, including a deny on this repo's own `scopemoat/gate.py`.
+Check it yourself: `.venv/bin/python -m pip install pytest`, then `.venv/bin/python -m pytest -q tests` and `.venv/bin/python demo_block.py` (Windows: `.\.venv\Scripts\python.exe`). On Mac/Linux, change python to python3 in your .claude/settings.json. [evidence/enforcement-proof.txt](evidence/enforcement-proof.txt) holds the raw output, including a deny on this repo's own `scopemoat/gate.py`.
 
 ![ScopeMoat hook denying card-number handling outside the CDE](evidence/scopemoat-hook-demo.png)
 

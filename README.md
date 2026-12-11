@@ -100,6 +100,7 @@ Scope labels used below: CDE (stores, processes or transmits card data), OTHER (
 - "A connection exists, its control is not stated" is recorded as missing evidence. All 7 UNRESOLVED provider labels come from it ([GAPS.md](provider_reference/GAPS.md)).
 - Default forwarding: a restricted hop with no recorded relay fact forwards under `in_scope`. This applies the SSC's "in scope until verified" principle but is not an SSC rule. The demo BLOCK depends on it, and so do two sensitivity variants ([RULE_TO_SSC.md](provider_reference/RULE_TO_SSC.md)).
 - Segmentation is a recorded property, not linked to a test report. Firewalls, people and processes are not modeled. The commit gate understands one change type: services on plain Compose networks. Anything else is REVIEW REQUIRED, and `git commit --no-verify` skips the local hook. The gate models network membership, not application settings such as a database URL in an environment variable. The local hook runs the engine in your working tree.
+- The enforcement point is a pattern check, not a security boundary. It matches known card-field names and Luhn-valid numbers, so renamed variables slip through. The CDE-path rule does not apply to Bash commands, so a shell redirect can write a file without it, and it checks only Write, Edit, MultiEdit and Bash calls.
 - A scoping aid on modeled graphs, not a QSA assessment. PASS means "no modeled scope expansion".
 
 ## Pull request check
